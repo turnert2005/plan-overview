@@ -47,6 +47,16 @@ describe("an outcome as Azure DevOps names it", () => {
     expect(outcomeOf("NotApplicable")).toBe("notApplicable")
     for (const name of ["Unspecified", "None", "NotExecuted", "InProgress", "Paused", "NotImpacted", "", undefined]) expect(outcomeOf(name)).toBe("notRun")
   })
+
+  // The SDK's REST client asks for enumsAsNumbers, so a test point's outcome arrives as the number of
+  // the Outcome enum of azure-devops-extension-api/TestPlan.
+  it("sorts each number of the Outcome enum the same way", () => {
+    expect(outcomeOf(2)).toBe("passed")
+    for (const n of [3, 4, 5, 6, 9, 10]) expect(outcomeOf(n)).toBe("failed")
+    expect(outcomeOf(7)).toBe("blocked")
+    expect(outcomeOf(11)).toBe("notApplicable")
+    for (const n of [0, 1, 8, 12, 13, 14, 99]) expect(outcomeOf(n)).toBe("notRun")
+  })
 })
 
 describe("counting outcomes", () => {

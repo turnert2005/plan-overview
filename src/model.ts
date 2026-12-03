@@ -93,10 +93,13 @@ export interface Runs {
 
 const FAILED = new Set(["failed", "error", "timeout", "aborted", "inconclusive", "warning"])
 
-// Sorts an outcome as Azure DevOps names it into the five the page shows. A result that never ran,
-// is running or is paused counts as not run.
-export function outcomeOf(name: string | undefined): Outcome {
-  const key = (name ?? "").toLowerCase()
+// The names of the Outcome enum of azure-devops-extension-api/TestPlan, by number.
+const OUTCOME_NAMES = ["Unspecified", "None", "Passed", "Failed", "Inconclusive", "Timeout", "Aborted", "Blocked", "NotExecuted", "Warning", "Error", "NotApplicable", "Paused", "InProgress", "NotImpacted"]
+
+// Sorts an outcome as Azure DevOps names it, or as the number of its enum, into the five the page
+// shows. A result that never ran, is running or is paused counts as not run.
+export function outcomeOf(name: string | number | undefined): Outcome {
+  const key = (typeof name === "number" ? OUTCOME_NAMES[name] ?? "" : name ?? "").toLowerCase()
   if (key === "passed") return "passed"
   if (FAILED.has(key)) return "failed"
   if (key === "blocked") return "blocked"
