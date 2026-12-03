@@ -175,7 +175,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 8 | Since yesterday, and builds and configurations, test-first. | Done 2026-12-03. |
 | 9 | The sign-off record and its print view, test-first. | Done 2026-12-03, with the print view drawn in task 10. |
 | 10 | The drawing of every section in both views, with escaping, test-first. | Done 2026-12-03. |
-| 11 | The hub glue: the plan picker and its URL, the REST and Analytics reads, and storage. | Not started. |
+| 11 | The hub glue: the plan picker and its URL, the REST and Analytics reads, and storage. | Done 2026-12-03. |
 | 12 | A local preview in light and dark in both views, and the listing assets. | The preview is done 2026-12-03, and the listing assets are next. |
 | 13 | Package the .vsix. | Not started. |
 | 14 | A test plan in the sandbox with every section filled. | Not started. |
@@ -195,6 +195,9 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 - Who may write the extension's data storage in an organization, which Microsoft does not document.
 - How many days of trend the sandbox plan shows, since Analytics takes one snapshot a day and cannot be backdated.
 - Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
+- Whether the data storage names an etag or a conflict when a save loses a race, since the page reads that to offer a second save.
+- Whether a plan's start and end dates arrive as midnight in the viewer's time zone or in UTC, since the page rounds them to the nearest day.
+- Whether the plan's own work item links to its suites as well as its tasks.
 
 ## Progress notes
 
@@ -210,3 +213,5 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-03 | An invented sample plan fills every section, for the preview and the drawing tests. |
 | 2026-12-03 | Task 10 draws every section in both views, with the criteria editor and the sign-off sheet, and 137 tests pass. |
 | 2026-12-03 | The preview showed that the page's colors must resolve where the theme variables are set, so a container that sets its own carries `po-theme`. |
+| 2026-12-03 | Task 11 adds the adapter from Azure DevOps answers to the model and the hub glue, and 166 tests pass. |
+| 2026-12-03 | A read the page can do without, such as the trend or yesterday's states, leaves a note on the page when it fails instead of stopping the page. |
