@@ -14,7 +14,16 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 |---|---|---|
 | Facts and counts | `src/model.ts` | Sorts outcomes, counts each suite's points and counts each case's runs. |
 | Go/no-go | `src/gonogo.ts` | Finds the Bugs that hold the go-live, checks each exit criterion and reads a team's saved settings. |
-| Page | `src/hub.ts` | Connects the parts to Azure DevOps. |
+| What is needed | `src/needs.ts` | Ranks the Bugs by cases blocked and lists the retest queue and the blocked cases. |
+| Trend | `src/trend.ts` | Reads the Analytics trend and forecasts the points that pass by the end date. |
+| Changes | `src/changes.ts` | Finds what changed since yesterday and counts outcomes by build and configuration. |
+| Sign-off | `src/signoff.ts` | Makes, reads and adds sign-offs. |
+| Overview | `src/overview.ts` | Gathers every section from the plan's facts. |
+| Drawing | `src/render.ts` | Draws the one-page view, the tab view and the print sheet. |
+| Charts | `src/chart.ts` | Draws the outcome bar and the trend. |
+| Criteria editor | `src/editor.ts` | Draws the exit criteria form and checks it before a save. |
+| Adapter | `src/adapt.ts` | Turns Azure DevOps answers into the plan's facts. |
+| Page | `src/hub.ts` | Reads the plan, draws it and saves settings and sign-offs. |
 | Preview | `src/preview.ts` | Draws the page with an invented plan, for a check on screen. |
 
 A team's exit criteria are stored once per plan in the extension's own data storage, as `{ version: 1, criteria: [...], readyForRetest: "Resolved" }`.
@@ -25,7 +34,7 @@ A Resolved Bug still holds the go-live until it is Closed.
 
 ```bash
 npm install
-npm test           # outcomes, counts, the go/no-go and saved settings
+npm test           # the model, the go/no-go, every section, the drawing and the adapter
 npm run typecheck
 npm run preview    # screenshots of static/preview.html in light and dark, to out/preview/
 npm run package    # tests, build, then a .vsix in out/
@@ -45,4 +54,4 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
-| 0.1.0 | In development | The data model and the go/no-go, with tests. |
+| 0.1.0 | In development | Every section in both views, the hub glue and the listing, with tests. |
