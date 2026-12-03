@@ -1,0 +1,126 @@
+// What the plan still needs (src/needs.ts): the Bugs ranked by the cases they hold, the retest queue
+// and the blocked cases, each with its owner. Every case, Bug and person here is invented.
+
+import { describe, expect, it } from "vitest"
+
+import { blockedList, rankBugs, retestQueue } from "../src/needs"
+import type { Bug, Point, Result } from "../src/model"
+
+const point = (id: number, caseId: number, outcome: Point["outcome"], configuration = "Chrome", tester = "Tester A"): Point => ({
+  id, suiteId: 1, caseId, caseTitle: `Case ${caseId}`, configuration, tester: { name: tester }, outcome,
+})
+
+const bug = (id: number, severity: number | null, state: string, stateCategory: Bug["stateCategory"], caseIds: number[], assignee = "Developer A"): Bug => ({
+  id, title: `Bug ${id}`, state, stateCategory, severity, assignedTo: { name: assignee }, targetDate: null, caseIds,
+})
+
+const result = (id: number, pointId: number | null, caseId: number, outcome: Result["outcome"], completed: string, comment = ""): Result => ({
+  id, runId: 1, pointId, caseId, outcome, completed, configuration: "Chrome", build: null, comment, bugIds: [],
+})
+
+const POINTS = [
+  point(1, 101, "failed"),
+  point(2, 101, "blocked", "Edge"),
+  point(3, 102, "failed", "Chrome", "Tester B"),
+  point(4, 103, "passed"),
+  point(5, 104, "blocked", "Chrome", "Tester B"),
+  point(6, 105, "blocked"),
+  point(7, 106, "notRun"),
+]
+
+describe("the Bugs, ranked by the cases they hold", () => {
+  const bugs = [
+    bug(11, 3, "Active", "InProgress", [102]),
+    bug(12, 2, "Resolved", "Resolved", [101, 102]),
+    bug(13, 1, "Active", "InProgress", [102]),
+    bug(14, 1, "Closed", "Completed", [101, 102, 103]),
+    bug(15, null, "New", "Proposed", [103]),
+  ]
+  const rows = rankBugs(bugs, POINTS, 2)
+
+  it("ranks by cases held failed or blocked, then by severity, then by id", () => {
+    expect(rows.map(r => r.bug.id)).toEqual([12, 13, 11, 15, 14])
+  })
+
+  it("counts the cases a Bug holds, not its points, and counts none for a Closed Bug", () => {
+    expect(rows.map(r => r.held)).toEqual([2, 1, 1, 0, 0])
+  })
+
+  it("lists the cases each Bug fails, with their titles", () => {
+    expect(rows[0].cases).toEqual([{ caseId: 101, title: "Case 101" }, { caseId: 102, title: "Case 102" }])
+    expect(rows[4].cases.map(c => c.caseId)).toEqual([101, 102, 103])
+  })
+
+  it("marks which Bugs hold the go-live at the plan's level", () => {
+    expect(rows.map(r => [r.bug.id, r.holds])).toEqual([[12, true], [13, true], [11, false], [15, false], [14, false]])
+    expect(rankBugs(bugs, POINTS, null).every(r => !r.holds)).toBe(true)
+  })
+
+  it("names a case the plan's points do not hold by its id", () => {
+    expect(rankBugs([bug(16, 2, "Active", "InProgress", [999])], POINTS, 2)[0].cases).toEqual([{ caseId: 999, title: "Case 999" }])
+  })
+})
+
+describe("the retest queue", () => {
+  const bugs = [
+    bug(21, 2, "Resolved", "Resolved", [101]),
+    bug(22, 3, "Active", "InProgress", [102]),
+    bug(23, 2, "resolved", "Resolved", [104]),
+    bug(24, 2, "Resolved", "Resolved", [103]),
+  ]
+
+  it("holds each failed or blocked point whose case links a Bug in the ready-for-retest state, owned by its tester", () => {
+    const queue = retestQueue(POINTS, bugs, "Resolved")
+    expect(queue.map(r => [r.caseId, r.configuration, r.outcome, r.bugs.map(b => b.id), r.owner?.name])).toEqual([
+      [101, "Chrome", "failed", [21], "Tester A"],
+      [101, "Edge", "blocked", [21], "Tester A"],
+      [104, "Chrome", "blocked", [23], "Tester B"],
+    ])
+  })
+
+  it("leaves out a passed point, and matches the state with any case and spacing", () => {
+    expect(retestQueue(POINTS, bugs, "  RESOLVED ").map(r => r.caseId)).toEqual([101, 101, 104])
+  })
+
+  it("follows the team's own ready-for-retest state", () => {
+    expect(retestQueue(POINTS, [bug(25, 2, "Ready to test", "Resolved", [102])], "Ready to test").map(r => r.caseId)).toEqual([102])
+    expect(retestQueue(POINTS, bugs, "Ready to test")).toEqual([])
+  })
+})
+
+describe("the blocked cases", () => {
+  it("waits on the case's open Bugs, each owned by its assignee", () => {
+    const bugs = [bug(31, 2, "Active", "InProgress", [101], "Developer B"), bug(32, 3, "Resolved", "Resolved", [101]), bug(33, 1, "Closed", "Completed", [101])]
+    const blocked = blockedList(POINTS, bugs, [])
+    const first = blocked.find(b => b.caseId === 101)!
+    expect(first.configuration).toBe("Edge")
+    expect(first.waitsOn).toEqual([
+      { kind: "bug", bug: bugs[0], owner: { name: "Developer B" } },
+      { kind: "bug", bug: bugs[1], owner: { name: "Developer A" } },
+    ])
+  })
+
+  it("with no open Bug, waits on the comment of the point's latest result, owned by the tester", () => {
+    const results = [
+      result(1, 5, 104, "blocked", "2026-12-01T10:00:00Z", "Waiting for a test account"),
+      result(2, 5, 104, "blocked", "2026-12-02T10:00:00Z", "Waiting for the payment sandbox"),
+      result(3, 5, 104, "blocked", "2026-11-30T10:00:00Z", "Older note"),
+    ]
+    const row = blockedList(POINTS, [], results).find(b => b.caseId === 104)!
+    expect(row.waitsOn).toEqual([{ kind: "note", text: "Waiting for the payment sandbox", owner: { name: "Tester B" } }])
+  })
+
+  it("matches a result with no point by its case and configuration", () => {
+    const row = blockedList(POINTS, [], [result(4, null, 105, "blocked", "2026-12-02T10:00:00Z", "Needs data")]).find(b => b.caseId === 105)!
+    expect(row.waitsOn).toEqual([{ kind: "note", text: "Needs data", owner: { name: "Tester A" } }])
+  })
+
+  it("says nothing is known when there is no open Bug and no comment, and the tester owns finding out", () => {
+    const row = blockedList(POINTS, [], [result(5, 6, 105, "blocked", "2026-12-02T10:00:00Z", "   ")]).find(b => b.caseId === 105)!
+    expect(row.waitsOn).toEqual([{ kind: "unknown", owner: { name: "Tester A" } }])
+  })
+
+  it("lists only blocked points, in the plan's order", () => {
+    expect(blockedList(POINTS, [], []).map(b => [b.caseId, b.configuration])).toEqual([[101, "Edge"], [104, "Chrome"], [105, "Chrome"]])
+  })
+})
