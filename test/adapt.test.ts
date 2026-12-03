@@ -1,0 +1,278 @@
+// The readers of Azure DevOps responses (src/adapt.ts). Each response here is invented in the shape
+// the REST clients return; no name, id or value comes from a real organization.
+
+import { describe, expect, it } from "vitest"
+
+import {
+  analyticsBase, bugIdsOf, bugsOf, caseLinksOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, personOf,
+  planChoices, planIdOf, planInfoOf, pointsOf, readLayout, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, textOf, trendUrl,
+} from "../src/adapt"
+import type { Result } from "../src/model"
+
+const caseItem = (id: number, links: [rel: string, target: number][]) => ({
+  id,
+  fields: { "System.WorkItemType": "Test Case", "System.Title": `Case ${id}` },
+  relations: links.map(([rel, target]) => ({ rel, url: `https://example.test/org/_apis/wit/workItems/${target}`, attributes: {} })),
+})
+
+const TESTED_BY = "Microsoft.VSTS.Common.TestedBy-Forward"
+const TESTS = "Microsoft.VSTS.Common.TestedBy-Reverse"
+
+describe("dates", () => {
+  it("reads the day picked, which Azure DevOps stores at midnight in the picker's time zone", () => {
+    expect(dayOf("2026-12-10T00:00:00Z")).toBe("2026-12-10")
+    expect(dayOf("2026-12-10T07:00:00Z")).toBe("2026-12-10")
+    expect(dayOf("2026-12-09T14:00:00Z")).toBe("2026-12-10")
+    expect(dayOf(new Date("2026-12-10T05:00:00Z"))).toBe("2026-12-10")
+  })
+
+  it("has no day for a missing, unreadable or placeholder date", () => {
+    expect(dayOf(undefined)).toBeNull()
+    expect(dayOf("")).toBeNull()
+    expect(dayOf("not a date")).toBeNull()
+    expect(dayOf("0001-01-01T00:00:00")).toBeNull()
+  })
+
+  it("writes a time as toISOString does, so two times compare as strings", () => {
+    expect(isoOf("2026-12-03T14:00:00Z")).toBe("2026-12-03T14:00:00.000Z")
+    expect(isoOf(new Date("2026-12-03T14:00:00.5Z"))).toBe("2026-12-03T14:00:00.500Z")
+    expect(isoOf(null)).toBeNull()
+  })
+
+  it("names today in the viewer's own time zone", () => {
+    expect(localDay(new Date(2026, 11, 3, 12))).toBe("2026-12-03")
+    expect(localDay(new Date(2026, 0, 5, 0, 1))).toBe("2026-01-05")
+  })
+})
+
+describe("people and text", () => {
+  it("reads a person from an identity or from a name with an address, and keeps no address", () => {
+    expect(personOf({ displayName: " Tester A " })).toEqual({ name: "Tester A" })
+    expect(personOf("Tester B <tester.b@example.test>")).toEqual({ name: "Tester B" })
+    expect(personOf({ displayName: "" })).toBeNull()
+    expect(personOf(undefined)).toBeNull()
+  })
+
+  it("turns a description written as HTML into its text", () => {
+    expect(textOf("<div>Shoppers can pay&nbsp;by card.</div><div>Ship by Friday &amp; no later.</div>")).toBe("Shoppers can pay by card.\nShip by Friday & no later.")
+    expect(textOf("Plain words stay as they are.")).toBe("Plain words stay as they are.")
+    expect(textOf(undefined)).toBe("")
+  })
+})
+
+describe("the plan and the picker", () => {
+  it("reads a plan's goal, dates, iteration and owner", () => {
+    expect(planInfoOf({
+      id: 41, name: "Checkout release", description: "<p>Pay by card.</p>",
+      startDate: "2026-11-23T00:00:00Z", endDate: new Date("2026-12-11T00:00:00Z"), iteration: "Store\\Release 4", owner: { displayName: "Tester A" },
+    })).toEqual({ id: 41, name: "Checkout release", goal: "Pay by card.", startDate: "2026-11-23", endDate: "2026-12-11", iteration: "Store\\Release 4", owner: { name: "Tester A" } })
+  })
+
+  it("offers every plan by name, and opens the active plan changed last", () => {
+    expect(planChoices([
+      { id: 3, name: "Release 10", state: "Active", updatedDate: "2026-12-01T10:00:00Z" },
+      { id: 4, name: "release 9", state: "Inactive", updatedDate: "2026-12-03T10:00:00Z" },
+      { id: 5, name: "Release 2", state: "Active", updatedDate: "2026-12-02T10:00:00Z" },
+    ])).toEqual({ plans: [{ id: 5, name: "Release 2" }, { id: 4, name: "release 9" }, { id: 3, name: "Release 10" }], defaultId: 5 })
+  })
+
+  it("opens the newest plan when none is active or dated, and none when there are no plans", () => {
+    expect(planChoices([{ id: 7, name: "B", state: "Inactive" }, { id: 9, name: "A", state: "Inactive" }]).defaultId).toBe(9)
+    expect(planChoices([])).toEqual({ plans: [], defaultId: null })
+  })
+
+  it("reads the plan the URL names, and nothing else", () => {
+    expect(planIdOf({ planId: "41" })).toBe(41)
+    expect(planIdOf({ planId: " 41 " })).toBe(41)
+    expect(planIdOf({ planId: "41abc" })).toBeNull()
+    expect(planIdOf({ planId: "0" })).toBeNull()
+    expect(planIdOf({})).toBeNull()
+    expect(planIdOf(undefined)).toBeNull()
+  })
+
+  it("keeps a viewer's choice of view, and opens the one-page view otherwise", () => {
+    expect(readLayout("tabs")).toBe("tabs")
+    expect(readLayout("page")).toBe("page")
+    expect(readLayout(undefined)).toBe("page")
+    expect(readLayout({ layout: "tabs" })).toBe("page")
+  })
+})
+
+describe("suites and points", () => {
+  it("reads each suite's parent and requirement", () => {
+    expect(suitesOf([
+      { id: 1, name: "Root" },
+      { id: 2, name: "Sign in", parentSuite: { id: 1 }, requirementId: 7 },
+      { id: 3, name: "Payment", parentSuite: { id: 1 }, requirementId: 0 },
+    ])).toEqual([
+      { id: 1, name: "Root", parentId: null, requirementId: null },
+      { id: 2, name: "Sign in", parentId: 1, requirementId: 7 },
+      { id: 3, name: "Payment", parentId: 1, requirementId: null },
+    ])
+  })
+
+  it("reads a point's suite, case, configuration, tester and outcome, by name or by number", () => {
+    expect(pointsOf([
+      { id: 1, testSuite: { id: 2 }, testCaseReference: { id: 101, name: "Sign in with email" }, configuration: { name: "Chrome" }, tester: { displayName: "Tester A" }, results: { outcome: "passed" } },
+      { id: 2, testCaseReference: { id: 102, name: "Reset a password" }, configuration: { name: "Edge" }, results: { outcome: 7 } },
+      { id: 3, testSuite: { id: 2 }, testCaseReference: { id: 103 }, results: {} },
+    ], 1)).toEqual([
+      { id: 1, suiteId: 2, caseId: 101, caseTitle: "Sign in with email", configuration: "Chrome", tester: { name: "Tester A" }, outcome: "passed" },
+      { id: 2, suiteId: 1, caseId: 102, caseTitle: "Reset a password", configuration: "Edge", tester: null, outcome: "blocked" },
+      { id: 3, suiteId: 2, caseId: 103, caseTitle: "Test case 103", configuration: "", tester: null, outcome: "notRun" },
+    ])
+  })
+
+  it("leaves out a point with no case", () => {
+    expect(pointsOf([{ id: 4, testSuite: { id: 2 }, results: { outcome: "passed" } }], 1)).toEqual([])
+  })
+})
+
+describe("results", () => {
+  it("reads a result's run, point, case, outcome, time, build, comment and Bugs, whose ids come as text", () => {
+    expect(resultsOf([{
+      id: 100000, testRun: { id: "12" }, testPoint: { id: "3" }, testCase: { id: "102" }, outcome: "Failed",
+      completedDate: "2026-12-03T14:00:00Z", configuration: { name: "Chrome" }, build: { id: "503", name: "4.2.3" },
+      comment: "Fails on the second page.", associatedBugs: [{ id: "202" }, { id: "x" }],
+    }], 12)).toEqual([{
+      id: 100000, runId: 12, pointId: 3, caseId: 102, outcome: "failed", completed: "2026-12-03T14:00:00.000Z",
+      configuration: "Chrome", build: { id: 503, number: "4.2.3" }, comment: "Fails on the second page.", bugIds: [202],
+    }])
+  })
+
+  it("takes the run asked for, a result with no point or build, and the start of a result not yet completed", () => {
+    expect(resultsOf([{ id: 100001, testCase: { id: "101" }, outcome: "InProgress", completedDate: "0001-01-01T00:00:00", startedDate: "2026-12-03T09:00:00Z" }], 12)).toEqual([{
+      id: 100001, runId: 12, pointId: null, caseId: 101, outcome: "notRun", completed: "2026-12-03T09:00:00.000Z", configuration: "", build: null, comment: "", bugIds: [],
+    }])
+  })
+
+  it("leaves out a result with no case or no time", () => {
+    expect(resultsOf([{ id: 1, outcome: "Passed", completedDate: "2026-12-03T09:00:00Z" }, { id: 2, testCase: { id: "101" }, outcome: "Passed" }], 12)).toEqual([])
+  })
+})
+
+describe("Bugs", () => {
+  const results = (bugIds: number[], caseId: number): Result => ({
+    id: caseId * 10, runId: 1, pointId: null, caseId, outcome: "failed", completed: "2026-12-03T09:00:00.000Z", configuration: "", build: null, comment: "", bugIds,
+  })
+
+  it("finds the work items each case links by Tests or Tested By, and no other link", () => {
+    const links = caseLinksOf([
+      caseItem(101, [[TESTS, 201], ["System.LinkTypes.Related", 205]]),
+      caseItem(102, [[TESTED_BY, 201], [TESTS, 202]]),
+      null,
+    ])
+    expect([...links]).toEqual([[201, [101, 102]], [202, [102]]])
+  })
+
+  it("asks for the Bugs the cases link and those the results are associated with, once each", () => {
+    expect(bugIdsOf(new Map([[202, [102]], [201, [101]]]), [results([203, 201], 103)])).toEqual([201, 202, 203])
+  })
+
+  it("puts each state in its category, and guesses from the name when the type's states could not be read", () => {
+    const categories = new Map([["Bug", new Map([["Closed", "Completed"], ["Fixed", "Resolved"]])]])
+    expect(stateCategoryOf("Bug", "Fixed", categories)).toBe("Resolved")
+    expect(stateCategoryOf("Bug", "Closed", categories)).toBe("Completed")
+    expect(stateCategoryOf("Bug", "Triage", categories)).toBe("InProgress")
+    expect(stateCategoryOf("Defect", "Closed", new Map())).toBe("Completed")
+    expect(stateCategoryOf("Defect", "Done", new Map())).toBe("Completed")
+    expect(stateCategoryOf("Defect", "Removed", new Map())).toBe("Removed")
+    expect(stateCategoryOf("Defect", "Resolved", new Map())).toBe("Resolved")
+    expect(stateCategoryOf("Defect", "New", new Map())).toBe("Proposed")
+    expect(stateCategoryOf("Defect", "Active", new Map())).toBe("InProgress")
+  })
+
+  it("reads each Bug with its severity, state, owner, target date and cases, and leaves out what is not a Bug", () => {
+    const items = [
+      { id: 201, fields: {
+        "System.WorkItemType": "Bug", "System.Title": "Card form rejects a valid card", "System.State": "Resolved",
+        "System.AssignedTo": { displayName: "Developer A" }, "Microsoft.VSTS.Common.Severity": "2 - High",
+        "Microsoft.VSTS.Scheduling.TargetDate": "2026-12-08T07:00:00Z",
+      } },
+      { id: 202, fields: { "System.WorkItemType": "Bug", "System.Title": "Receipt prints twice", "System.State": "Active", "Microsoft.VSTS.Scheduling.DueDate": "2026-12-09T00:00:00Z" } },
+      { id: 203, fields: { "System.WorkItemType": "Task", "System.Title": "Order test cards", "System.State": "Active" } },
+      null,
+    ]
+    const categories = new Map([["Bug", new Map([["Resolved", "Resolved"], ["Active", "InProgress"]])]])
+    expect(bugsOf(items, new Set(["Bug"]), categories, new Map([[201, [101, 102]]]), [results([201], 103), results([202], 104)])).toEqual([
+      { id: 201, title: "Card form rejects a valid card", state: "Resolved", stateCategory: "Resolved", severity: 2, assignedTo: { name: "Developer A" }, targetDate: "2026-12-08", caseIds: [101, 102, 103] },
+      { id: 202, title: "Receipt prints twice", state: "Active", stateCategory: "InProgress", severity: null, assignedTo: null, targetDate: "2026-12-09", caseIds: [104] },
+    ])
+  })
+
+  it("reads each Bug's state as it was, leaving out one that did not exist then", () => {
+    expect([...statesBeforeOf([{ id: 201, fields: { "System.State": "Active" } }, null, { id: 202, fields: {} }])]).toEqual([[201, "Active"]])
+  })
+})
+
+describe("the plan's own links", () => {
+  it("lists the work items the plan links, once each, and no file or web link", () => {
+    expect(linkedIdsOf({
+      id: 41,
+      relations: [
+        { rel: "System.LinkTypes.Related", url: "https://example.test/org/_apis/wit/workItems/301" },
+        { rel: "AttachedFile", url: "https://example.test/org/_apis/wit/attachments/abc" },
+        { rel: "System.LinkTypes.Hierarchy-Forward", url: "https://example.test/org/_apis/wit/WorkItems/302" },
+        { rel: "System.LinkTypes.Related", url: "https://example.test/org/_apis/wit/workItems/301" },
+        { rel: "System.LinkTypes.Related", url: "https://example.test/org/_apis/wit/workItems/41" },
+      ],
+    })).toEqual([301, 302])
+    expect(linkedIdsOf(null)).toEqual([])
+  })
+
+  it("reads each linked work item's type, title, state and owner", () => {
+    expect(tasksOf([
+      { id: 302, fields: { "System.WorkItemType": "Task", "System.Title": "Order test cards", "System.State": "Active", "System.AssignedTo": { displayName: "Tester B" } } },
+      null,
+      { id: 301, fields: { "System.WorkItemType": "Issue", "System.Title": "Voucher service is down", "System.State": "Doing" } },
+    ])).toEqual([
+      { id: 301, type: "Issue", title: "Voucher service is down", state: "Doing", assignedTo: null },
+      { id: 302, type: "Task", title: "Order test cards", state: "Active", assignedTo: { name: "Tester B" } },
+    ])
+  })
+})
+
+describe("Analytics", () => {
+  it("finds the Analytics host of a collection", () => {
+    expect(analyticsBase("https://dev.azure.com/sandbox-org/")).toBe("https://analytics.dev.azure.com/sandbox-org/")
+    expect(analyticsBase("https://dev.azure.com/sandbox-org")).toBe("https://analytics.dev.azure.com/sandbox-org/")
+    expect(analyticsBase("https://sandbox-org.visualstudio.com/")).toBe("https://sandbox-org.analytics.visualstudio.com/")
+    expect(analyticsBase("https://tfs.example.test/DefaultCollection/")).toBe("https://tfs.example.test/DefaultCollection/")
+  })
+
+  it("asks one project's feed at one version, with the query escaped", () => {
+    expect(trendUrl("https://analytics.dev.azure.com/sandbox-org/", "Store Front", "v4.0-preview", "filter(TestPlanId eq 41)"))
+      .toBe("https://analytics.dev.azure.com/sandbox-org/Store%20Front/_odata/v4.0-preview/TestPointHistorySnapshot?$apply=filter(TestPlanId%20eq%2041)")
+  })
+})
+
+describe("the theme", () => {
+  it("tells a dark background from a light one", () => {
+    expect(isDarkBackground("rgb(30, 30, 30)")).toBe(true)
+    expect(isDarkBackground("rgba(32, 31, 30, 1)")).toBe(true)
+    expect(isDarkBackground("rgb(255, 255, 255)")).toBe(false)
+    expect(isDarkBackground("rgba(0, 0, 0, 0)")).toBe(false)
+    expect(isDarkBackground("transparent")).toBe(false)
+  })
+})
+
+describe("batches", () => {
+  it("splits ids into batches of a size", () => {
+    expect(chunks([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]])
+    expect(chunks([], 200)).toEqual([])
+  })
+
+  it("runs at most a few reads at once and keeps the answers in order", async () => {
+    let running = 0
+    let most = 0
+    const answers = await mapLimit([5, 1, 4, 2, 3], 2, async n => {
+      running++
+      most = Math.max(most, running)
+      await new Promise(resolve => setTimeout(resolve, n))
+      running--
+      return n * 10
+    })
+    expect(answers).toEqual([50, 10, 40, 20, 30])
+    expect(most).toBe(2)
+  })
+})

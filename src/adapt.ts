@@ -1,0 +1,357 @@
+// Turns Azure DevOps responses into the shapes of src/model.ts. Pure: no SDK, no DOM. Each reader
+// asks only for the fields it uses, so the REST clients' types fit it and a test can hand it plain
+// objects, and each one leaves out what it cannot read rather than guess.
+
+import { severityOf } from "./gonogo"
+import { outcomeOf, type Bug, type LinkedItem, type Person, type PlanInfo, type Point, type Result, type StateCategory, type Suite } from "./model"
+
+type When = Date | string | null | undefined
+
+export interface WorkItemLike {
+  id?: number
+  fields?: Record<string, unknown>
+  relations?: { rel?: string; url?: string; attributes?: unknown }[] | null
+}
+
+const DAY_MS = 86_400_000
+// Azure DevOps writes "0001-01-01" for a time it does not have, so any time before this is none.
+const EARLIEST = Date.UTC(1900, 0, 1)
+
+function timeOf(when: When): number | null {
+  if (when === null || when === undefined || when === "") return null
+  const t = when instanceof Date ? when.getTime() : Date.parse(when)
+  return Number.isNaN(t) || t < EARLIEST ? null : t
+}
+
+// The day of a date picked in Azure DevOps, as yyyy-mm-dd. A picked day is stored at midnight in the
+// picker's time zone, so the nearest midnight UTC is the day picked in any zone within 12 hours of UTC.
+export function dayOf(when: When): string | null {
+  const t = timeOf(when)
+  return t === null ? null : new Date(Math.floor((t + DAY_MS / 2) / DAY_MS) * DAY_MS).toISOString().slice(0, 10)
+}
+
+// A time as toISOString writes it, so two times compare as strings.
+export function isoOf(when: When): string | null {
+  const t = timeOf(when)
+  return t === null ? null : new Date(t).toISOString()
+}
+
+// A day as yyyy-mm-dd in the viewer's own time zone.
+export function localDay(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+}
+
+// A positive whole id, which Azure DevOps gives as a number or, in a shallow reference, as text.
+function idOf(value: unknown): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" && /^\s*\d+\s*$/.test(value) ? Number(value) : NaN
+  return Number.isSafeInteger(n) && n > 0 ? n : null
+}
+
+const textField = (value: unknown): string => (typeof value === "string" ? value : "")
+
+// A person from an identity, or from a name written with an address, which is left out.
+export function personOf(value: unknown): Person | null {
+  const raw = typeof value === "string" ? value.replace(/\s*<[^>]*>\s*$/, "") : value && typeof value === "object" ? (value as { displayName?: unknown }).displayName : undefined
+  const name = typeof raw === "string" ? raw.trim() : ""
+  return name ? { name } : null
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " }
+
+function entity(match: string, code: string): string {
+  const lower = code.toLowerCase()
+  const point = lower.startsWith("#x") ? parseInt(lower.slice(2), 16) : lower.startsWith("#") ? parseInt(lower.slice(1), 10) : NaN
+  if (!Number.isNaN(point)) return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : match
+  return ENTITIES[lower] ?? match
+}
+
+// The text of a description, which Azure DevOps may hold as HTML: one line per paragraph, with tags
+// dropped and entities read. The page escapes it again when it draws it.
+export function textOf(html: string | undefined): string {
+  if (!html) return ""
+  const text = html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|h[1-6]|tr)\s*>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, entity)
+  return text.split("\n").map(line => line.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n")
+}
+
+export interface PlanLike {
+  id: number
+  name: string
+  description?: string
+  startDate?: When
+  endDate?: When
+  iteration?: string
+  owner?: unknown
+}
+
+export function planInfoOf(plan: PlanLike): PlanInfo {
+  return {
+    id: plan.id,
+    name: plan.name ?? "",
+    goal: textOf(plan.description),
+    startDate: dayOf(plan.startDate),
+    endDate: dayOf(plan.endDate),
+    iteration: plan.iteration ?? "",
+    owner: personOf(plan.owner),
+  }
+}
+
+export interface PlanListItem {
+  id: number
+  name: string
+  state?: string
+  updatedDate?: When
+}
+
+const byName = (a: { id: number; name: string }, b: { id: number; name: string }) =>
+  a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) || a.id - b.id
+
+// The picker's plans in name order, and the plan to open when the URL names none: the active plan
+// changed last, or the newest plan when none is active.
+export function planChoices(list: readonly PlanListItem[]): { plans: { id: number; name: string }[]; defaultId: number | null } {
+  const plans = list.map(p => ({ id: p.id, name: p.name ?? "" })).sort(byName)
+  const active = list.filter(p => !p.state || /^active$/i.test(p.state))
+  const pool = active.length ? active : list
+  const rank = (p: PlanListItem) => timeOf(p.updatedDate) ?? -Infinity
+  const best = pool.reduce<PlanListItem | null>((top, p) => (!top || rank(p) > rank(top) || (rank(p) === rank(top) && p.id > top.id) ? p : top), null)
+  return { plans, defaultId: best ? best.id : null }
+}
+
+// The plan the URL's query names as planId, or null.
+export function planIdOf(query: unknown): number | null {
+  const value = query && typeof query === "object" ? (query as Record<string, unknown>).planId : undefined
+  return typeof value === "string" ? idOf(value) : null
+}
+
+// The view a viewer chose, saved per user: the tab view, or else the one-page view.
+export function readLayout(raw: unknown): "page" | "tabs" {
+  return raw === "tabs" ? "tabs" : "page"
+}
+
+export interface SuiteLike {
+  id: number
+  name: string
+  parentSuite?: { id?: number | string } | null
+  requirementId?: number
+}
+
+export function suitesOf(suites: readonly SuiteLike[]): Suite[] {
+  return suites.map(s => ({ id: s.id, name: s.name ?? "", parentId: idOf(s.parentSuite?.id), requirementId: idOf(s.requirementId) }))
+}
+
+export interface PointLike {
+  id: number
+  testSuite?: { id?: number | string } | null
+  testCaseReference?: { id?: number | string; name?: string } | null
+  configuration?: { name?: string } | null
+  tester?: unknown
+  results?: { outcome?: string | number } | null
+}
+
+// Each point with a case. A point that does not name its suite is put in the suite it was read from.
+export function pointsOf(points: readonly PointLike[], suiteId: number): Point[] {
+  return points.flatMap(p => {
+    const caseId = idOf(p.testCaseReference?.id)
+    if (caseId === null) return []
+    return [{
+      id: p.id,
+      suiteId: idOf(p.testSuite?.id) ?? suiteId,
+      caseId,
+      caseTitle: p.testCaseReference?.name || `Test case ${caseId}`,
+      configuration: p.configuration?.name ?? "",
+      tester: personOf(p.tester),
+      outcome: outcomeOf(p.results?.outcome),
+    }]
+  })
+}
+
+export interface ResultLike {
+  id: number
+  testRun?: { id?: string } | null
+  testPoint?: { id?: string } | null
+  testCase?: { id?: string } | null
+  outcome?: string
+  completedDate?: When
+  startedDate?: When
+  configuration?: { name?: string } | null
+  build?: { id?: string; name?: string } | null
+  comment?: string
+  associatedBugs?: { id?: string }[] | null
+}
+
+const unique = (ids: readonly number[]) => [...new Set(ids)]
+
+// Each result of a run with a case and a time. A result not yet completed counts from its start.
+export function resultsOf(results: readonly ResultLike[], runId: number): Result[] {
+  return results.flatMap(r => {
+    const caseId = idOf(r.testCase?.id)
+    const completed = isoOf(r.completedDate) ?? isoOf(r.startedDate)
+    if (caseId === null || completed === null) return []
+    const buildId = idOf(r.build?.id)
+    return [{
+      id: r.id,
+      runId: idOf(r.testRun?.id) ?? runId,
+      pointId: idOf(r.testPoint?.id),
+      caseId,
+      outcome: outcomeOf(r.outcome),
+      completed,
+      configuration: r.configuration?.name ?? "",
+      build: buildId === null ? null : { id: buildId, number: r.build?.name?.trim() || String(buildId) },
+      comment: r.comment ?? "",
+      bugIds: unique((r.associatedBugs ?? []).map(b => idOf(b.id)).filter((id): id is number => id !== null)),
+    }]
+  })
+}
+
+const TESTED_BY = new Set(["Microsoft.VSTS.Common.TestedBy-Forward", "Microsoft.VSTS.Common.TestedBy-Reverse"])
+
+function workItemIdOf(url: string | undefined): number | null {
+  const match = /\/workitems\/(\d+)$/i.exec(url ?? "")
+  return match ? idOf(match[1]) : null
+}
+
+// Each work item the plan's cases link by Tests or Tested By, with the cases that link it.
+export function caseLinksOf(cases: readonly (WorkItemLike | null)[]): Map<number, number[]> {
+  const links = new Map<number, number[]>()
+  for (const item of cases) {
+    if (!item?.id) continue
+    for (const relation of item.relations ?? []) {
+      const target = TESTED_BY.has(relation.rel ?? "") ? workItemIdOf(relation.url) : null
+      if (target === null) continue
+      const owners = links.get(target) ?? []
+      if (!owners.includes(item.id)) owners.push(item.id)
+      links.set(target, owners)
+    }
+  }
+  return links
+}
+
+// The work items that may be the plan's Bugs: those its cases link and those its results are
+// associated with, once each and in id order.
+export function bugIdsOf(caseLinks: ReadonlyMap<number, number[]>, results: readonly Result[]): number[] {
+  return unique([...caseLinks.keys(), ...results.flatMap(r => r.bugIds)]).sort((a, b) => a - b)
+}
+
+// The category of each state, by work item type and then by state name, as the project defines them.
+export type StateCategories = ReadonlyMap<string, ReadonlyMap<string, string>>
+
+const CATEGORIES: readonly StateCategory[] = ["Proposed", "InProgress", "Resolved", "Completed", "Removed"]
+
+// A state's category in its type. When the type's states could not be read, the category is guessed
+// from the names the processes Microsoft ships use.
+export function stateCategoryOf(type: string, state: string, categories: StateCategories): StateCategory {
+  const known = categories.get(type)?.get(state)
+  if (known && (CATEGORIES as readonly string[]).includes(known)) return known as StateCategory
+  const name = state.trim().toLowerCase()
+  if (name === "closed" || name === "done" || name === "completed") return "Completed"
+  if (name === "removed") return "Removed"
+  if (name === "resolved") return "Resolved"
+  if (name === "new" || name === "proposed" || name === "to do") return "Proposed"
+  return "InProgress"
+}
+
+// The work items that are Bugs, each with the cases of the plan it fails: those that link it and those
+// whose results are associated with it.
+export function bugsOf(
+  items: readonly (WorkItemLike | null)[],
+  bugTypes: ReadonlySet<string>,
+  categories: StateCategories,
+  caseLinks: ReadonlyMap<number, number[]>,
+  results: readonly Result[],
+): Bug[] {
+  return items.flatMap(item => {
+    const fields = item?.fields ?? {}
+    const type = textField(fields["System.WorkItemType"])
+    if (!item?.id || !bugTypes.has(type)) return []
+    const id = item.id
+    const state = textField(fields["System.State"])
+    const fromResults = results.filter(r => r.bugIds.includes(id)).map(r => r.caseId)
+    return [{
+      id,
+      title: textField(fields["System.Title"]),
+      state,
+      stateCategory: stateCategoryOf(type, state, categories),
+      severity: severityOf(fields["Microsoft.VSTS.Common.Severity"]),
+      assignedTo: personOf(fields["System.AssignedTo"]),
+      targetDate: dayOf((fields["Microsoft.VSTS.Scheduling.TargetDate"] ?? fields["Microsoft.VSTS.Scheduling.DueDate"]) as When),
+      caseIds: unique([...(caseLinks.get(id) ?? []), ...fromResults]).sort((a, b) => a - b),
+    }]
+  })
+}
+
+// Each work item's state as it was at an earlier time. One that did not exist then is left out.
+export function statesBeforeOf(items: readonly (WorkItemLike | null)[]): Map<number, string> {
+  const states = new Map<number, string>()
+  for (const item of items) {
+    const state = textField(item?.fields?.["System.State"])
+    if (item?.id && state) states.set(item.id, state)
+  }
+  return states
+}
+
+// The work items a work item links, once each, leaving out files, web links and itself.
+export function linkedIdsOf(item: WorkItemLike | null): number[] {
+  if (!item) return []
+  const ids = (item.relations ?? []).map(r => workItemIdOf(r.url)).filter((id): id is number => id !== null && id !== item.id)
+  return unique(ids)
+}
+
+// The work items linked to the plan, in id order.
+export function tasksOf(items: readonly (WorkItemLike | null)[]): LinkedItem[] {
+  return items
+    .flatMap(item => {
+      const fields = item?.fields ?? {}
+      return item?.id
+        ? [{ id: item.id, type: textField(fields["System.WorkItemType"]), title: textField(fields["System.Title"]), state: textField(fields["System.State"]), assignedTo: personOf(fields["System.AssignedTo"]) }]
+        : []
+    })
+    .sort((a, b) => a.id - b.id)
+}
+
+// The Analytics host of a collection: its own host in the cloud, or the collection itself on a server.
+export function analyticsBase(collectionUrl: string): string {
+  const url = collectionUrl.endsWith("/") ? collectionUrl : `${collectionUrl}/`
+  const cloud = /^https:\/\/dev\.azure\.com\/([^/]+)\/$/i.exec(url)
+  if (cloud) return `https://analytics.dev.azure.com/${cloud[1]}/`
+  const older = /^https:\/\/([^./]+)\.visualstudio\.com\/$/i.exec(url)
+  if (older) return `https://${older[1]}.analytics.visualstudio.com/`
+  return url
+}
+
+// The address of a query on the test point snapshots of one project, at one version of the feed.
+export function trendUrl(base: string, project: string, version: string, apply: string): string {
+  return `${base}${encodeURIComponent(project)}/_odata/${version}/TestPointHistorySnapshot?$apply=${encodeURIComponent(apply)}`
+}
+
+// Whether a computed background color is dark. A clear background says nothing, so it is not dark.
+export function isDarkBackground(color: string): boolean {
+  const match = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/i.exec(color.trim())
+  if (!match) return false
+  const alpha = match[4] === undefined ? 1 : match[4].endsWith("%") ? parseFloat(match[4]) / 100 : parseFloat(match[4])
+  if (alpha === 0) return false
+  const [r, g, b] = [match[1], match[2], match[3]].map(Number)
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128
+}
+
+export function chunks<T>(items: readonly T[], size: number): T[][] {
+  const out: T[][] = []
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size))
+  return out
+}
+
+// The answers of a read for each item, in the items' order, with at most `limit` reads at once.
+export async function mapLimit<T, R>(items: readonly T[], limit: number, read: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const answers = new Array<R>(items.length)
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++
+      answers[i] = await read(items[i], i)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(Math.max(1, limit), items.length) }, worker))
+  return answers
+}
