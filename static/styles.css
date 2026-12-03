@@ -1,0 +1,21 @@
+/* Plan Overview. Text and background come from the theme variables Azure DevOps injects, so the
+   page matches light and dark. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  padding: 12px 16px 16px;
+  box-sizing: border-box;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  background-color: var(--background-color, #fff);
+  color: var(--text-primary-color, rgba(0, 0, 0, 0.9));
+}
+
+.po-status {
+  margin: 8px 0;
+  color: var(--text-secondary-color, rgba(0, 0, 0, 0.55));
+}
