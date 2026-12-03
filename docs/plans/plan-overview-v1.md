@@ -1,0 +1,201 @@
+---
+status: active
+type: plan
+scope: L
+created: 2026-12-03
+lastUpdated: 2026-12-03
+owner: Scott Turner
+---
+
+# Plan: Plan Overview v1
+
+## Summary
+
+Scott asked on 2026-12-03 for a page in Azure DevOps that shows the reality of one test plan and what it still needs. The built-in Progress report shows a pass rate, but not whether the plan can go live, which Bugs hold it, or who owes the next step. Plan Overview is a public extension that adds a hub to the Test Plans group, beside Progress report, for any plan in any organization.
+
+The page reads Azure DevOps live with the viewer's own access, through the REST clients of the extension SDK and through Analytics. It needs no outside service. A team saves its exit criteria and its sign-offs once per plan in the extension's own data storage.
+
+## Decisions
+
+| # | Decision | Ruling |
+| --- | --- | --- |
+| 1 | Name and place | Scott, 2026-12-03: a hub named Plan Overview in the Test Plans group, beside Progress report. |
+| 2 | Who can install it | Scott, 2026-12-03: a public listing under the publisher `scott-turner`, as Sprint Timeline and Tall Text are. |
+| 3 | Views | Scott, 2026-12-03: a toggle between one scrolling page and tabs, opening in the one-page view. |
+| 4 | Where the view choice lives | Scott, 2026-12-03: in extension data storage, scoped to the user. |
+| 5 | The default exit criterion | Scott, 2026-12-03: no linked Bug of Severity `1 - Critical` or `2 - High` that is not Closed. |
+| 6 | Scopes | Scott, 2026-12-03: every scope is set in the first version, because a scope change forces a new install consent. |
+| 7 | Data | Scott, 2026-12-03: the page reads Azure DevOps live with the viewer's own access and calls no outside service. |
+| 8 | Hub target | Verified 2026-12-03 in Microsoft's extensibility points reference: the Test Plans hub group is `ms.vss-test-web.test-hub-group`. |
+| 9 | Scope for extension data | Default: none, because Microsoft's manifest reference says an extension with no scopes still has access to "user profile and extension data". |
+| 10 | Scope for builds | Default: none, because test read already gives each result's build id and build number. |
+| 11 | Which Bugs a case fails | Default: a Bug that the case links by Tests or Tested By, or that one of the case's results is associated with. |
+| 12 | When a Bug is Closed | Default: its state is in the Completed or Removed category of its work item type, so the rule fits any process. |
+| 13 | Who can change criteria and settings | Default: anyone who can open the hub, saved once per plan. |
+| 14 | What "since yesterday" means | Default: the 24 hours before the page loaded. |
+| 15 | Sample data in tests | Default: unit tests use invented sample data, and every fixture of an Azure DevOps response is captured from the sandbox organization. |
+| 16 | Private by default | Default: `npm run publish:dev` publishes a private copy, and only `--public` publishes the listing, because the manifest carries the Public flag. |
+
+## Layout
+
+The viewer picks a plan, and the URL keeps it as the query value `planId`, so a link opens the same plan. A toggle switches between two views of the same sections. The page opens in the one-page view and remembers each viewer's choice.
+
+| View | What it shows |
+| --- | --- |
+| One page | One scrolling page, with the go/no-go and a "What is needed" band at its top. |
+| Tabs | A Summary tab with the go/no-go and the counts, and one tab for each other section. |
+
+The "What is needed" band lists three things, each with its owner.
+
+- The Bugs that hold the go-live, each owned by its assignee.
+- The blocked cases, each owned by whoever owns what it waits on.
+- The retest queue, each case owned by its tester.
+
+## Sections
+
+| # | Section | What it shows |
+| --- | --- | --- |
+| 1 | Go/no-go | The plan's goal, its dates and each exit criterion, met or not met, with the verdict. |
+| 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, and each case's pass rate across its runs. |
+| 3 | Trend | Outcomes by day toward the end date, with a forecast. |
+| 4 | Bugs | Each Bug's severity, state, target date, whether it holds the go-live and the cases it fails, ranked by cases held. |
+| 5 | Retest queue | The cases whose Bug is in the state the team sets as ready for retest. |
+| 6 | Blocked | Each blocked case, what it waits on and who owns that. |
+| 7 | Tasks | The work items linked to the plan. |
+| 8 | Since yesterday | The outcomes and Bug states that changed since the day before. |
+| 9 | Builds and configurations | The build of each result, and outcomes by configuration when the plan has more than one. |
+| 10 | Sign-off | Who signed off, when and on what counts, with a print view. |
+
+| # | Section | Source |
+| --- | --- | --- |
+| 1 | Go/no-go | The test plan, its points and its Bugs, with the criteria from extension data storage. |
+| 2 | Outcomes | The plan's suites and test points, and the results of the plan's test runs. |
+| 3 | Trend | The Analytics entity set `TestPointHistorySnapshot`, grouped by day and outcome. |
+| 4 | Bugs | The links of the plan's test cases and the Bugs associated with the plan's results. |
+| 5 | Retest queue | The Bugs of section 4 and the setting for the ready-for-retest state. |
+| 6 | Blocked | The blocked points, their cases' open Bugs and their latest results. |
+| 7 | Tasks | The links of the test plan's own work item. |
+| 8 | Since yesterday | The plan's results by completed date, and each Bug's state as of 24 hours ago. |
+| 9 | Builds and configurations | The build of each result and the configuration of each point. |
+| 10 | Sign-off | The sign-off record from extension data storage. |
+
+## Rules
+
+- A Bug is a work item of a type in the Bug category of its project, so the rule fits any process.
+- A Bug belongs to the plan when a case of the plan links it by Tests or Tested By, or when one of the plan's results is associated with it.
+- A Bug is Closed when its state is in the Completed or Removed category of its type, so a Resolved Bug still holds until it is Closed.
+- A Bug's severity is the number at the start of its Severity value, so `2 - High` is 2.
+- A Bug holds the go-live when its severity is at or above the criterion's level and it is not Closed.
+- A Bug with no Severity value does not hold the go-live.
+- Of several Bug criteria, the widest level decides which Bugs hold, and with no Bug criterion no Bug holds.
+- A test point's outcome sorts into passed, failed, blocked, not run or not applicable.
+- A case's pass rate counts its results that passed out of its results that passed, failed or were blocked.
+- Bugs rank by the number of cases they hold failed or blocked, then by severity, then by id.
+- The retest queue holds each failed or blocked point whose case links a Bug in the ready-for-retest state.
+- A blocked point waits on the open Bugs its case links, and each is owned by the Bug's assignee.
+- A blocked point with no open Bug waits on its latest result's comment, owned by its tester.
+- The forecast carries the average daily change in passed points over the last 7 days of the trend forward to the plan's end date.
+- Every text from Azure DevOps or from a team is escaped before it is drawn.
+- Every line of the page avoids em dashes and en dashes, and a test checks it.
+
+## Exit criteria
+
+A team sets its exit criteria once per plan, and everyone who opens the plan sees the same criteria. The verdict is Go when every criterion is met, and No go otherwise. A plan with no criteria saved, or with an empty list, gets the default criterion.
+
+| Kind | Met when |
+| --- | --- |
+| `openBugs` | No Bug of the plan at `maxSeverity` or above holds the go-live. |
+| `passRate` | At least `atLeast` percent of the plan's applicable points passed. |
+| `failed` | At most `atMost` points failed. |
+| `blocked` | At most `atMost` points are blocked. |
+| `notRun` | At most `atMost` points are not run. |
+
+The default criterion is `{ kind: "openBugs", maxSeverity: 2 }`.
+
+## Storage
+
+| What | Where | Shape |
+| --- | --- | --- |
+| Exit criteria and the ready-for-retest state | Collection `plan-settings`, one document per plan, keyed by the plan id | `{ version: 1, criteria: [...], readyForRetest: "Resolved" }` |
+| Sign-offs | Collection `plan-signoffs`, one document per plan, keyed by the plan id | `{ version: 1, signoffs: [...] }` |
+| Each viewer's view | A value scoped to the user | `"page"` or `"tabs"` |
+
+A saved document can be old or edited by hand, so the page checks it and names each problem in one sentence. A document it cannot read shows the default, with the problems above it.
+
+## Scopes
+
+| Scope | Why |
+| --- | --- |
+| `vso.test` | Plans, suites, points, runs and results, with each result's build. |
+| `vso.work` | Bugs, their states and links, and the work items linked to the plan. |
+| `vso.analytics` | The daily outcome history of the trend. |
+
+Microsoft's manifest reference says an organization that installed an earlier version must authorize new scopes before it can upgrade. So every scope ships in 1.0.0.
+
+## Toolchain
+
+The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extension-sdk 4.2, azure-devops-extension-api, esbuild, Vitest, tfx-cli and Playwright for the preview screenshots.
+
+| Script | What it does |
+| --- | --- |
+| `build` | Bundles the hub and the preview with source maps. |
+| `build:ship` | Bundles the hub minified, with no source map. |
+| `typecheck` | Runs the TypeScript check. |
+| `test` | Runs the Vitest tests. |
+| `preview` | Builds, then screenshots the preview in light and dark, in both views. |
+| `package` | Checks, tests and builds, then writes a .vsix to `out/`. |
+| `publish:dev` | Checks, tests and builds, then publishes through tfx with the PAT from `.env`. |
+
+## Hard rules
+
+- This repository is public.
+- No customer name, organization name, project name, work item id, person's name or data from a real organization goes into code, tests, docs, the listing or screenshots.
+- Screenshots and captured fixtures come only from Scott's sandbox organization.
+- Creating the GitHub repository needs Scott's word in the chat first.
+- Publishing a private copy shared with the sandbox needs Scott's word in the chat first, every time.
+- Publishing the public listing needs Scott's word in the chat first.
+- A live check needs a browser signed in as the sandbox owner, because the sandbox takes only a personal Microsoft account.
+- This work messages no one, and the Claude session that asked for the page asks the organization admin to install the public listing.
+
+## Tasks
+
+| # | Task | State |
+| --- | --- | --- |
+| 1 | This plan. | Done 2026-12-03. |
+| 2 | The repository: git init, the toolchain and scripts of Sprint Timeline, the manifest and the license. | Done 2026-12-03. |
+| 3 | The data model: outcomes, counts per suite and pass rates across runs, test-first. | Done 2026-12-03. |
+| 4 | The go/no-go: Bugs that hold, each criterion, the verdict and reading saved settings, test-first. | Done 2026-12-03. |
+| 5 | Tell the Claude session that asked for the page that the repository builds, tests and holds its plan. | Not started. |
+| 6 | Bugs ranked by cases held, the retest queue, the blocked list and the "What is needed" band, test-first. | Not started. |
+| 7 | The trend from Analytics and its forecast, test-first. | Not started. |
+| 8 | Since yesterday, and builds and configurations, test-first. | Not started. |
+| 9 | The sign-off record and its print view, test-first. | Not started. |
+| 10 | The drawing of every section in both views, with escaping, test-first. | Not started. |
+| 11 | The hub glue: the plan picker and its URL, the REST and Analytics reads, and storage. | Not started. |
+| 12 | A local preview in light and dark in both views, and the listing assets. | Not started. |
+| 13 | Package the .vsix. | Not started. |
+| 14 | A test plan in the sandbox with every section filled. | Not started. |
+| 15 | Publish a private copy shared with the sandbox, on Scott's word. | Not started. |
+| 16 | A live check in a browser signed in as the sandbox owner, with every section filled. | Not started. |
+| 17 | Create the public GitHub repository, on Scott's word. | Not started. |
+| 18 | Publish the public listing, on Scott's word. | Not started. |
+| 19 | Tell Scott the public listing is live. | Not started. |
+
+## Open questions that only a live test answers
+
+- Whether an extension's access token with `vso.analytics` reads the Analytics OData feed from inside the hub.
+- Where the hub sits in the Test Plans group for a given `order`, and whether it shows beside Progress report.
+- Whether the Fluent icon name `TestPlan` draws an icon beside the hub's name.
+- Whether the hub's query value `planId` survives a reload and opens the same plan from a shared link.
+- How long a plan with many runs takes to load, since each run's results are a separate read.
+- Who may write the extension's data storage in an organization, which Microsoft does not document.
+- How many days of trend the sandbox plan shows, since Analytics takes one snapshot a day and cannot be backdated.
+
+## Progress notes
+
+| Date | Note |
+| --- | --- |
+| 2026-12-03 | Scott asked for the extension after the Progress report did not show what the plan still needs. |
+| 2026-12-03 | The hub target `ms.vss-test-web.test-hub-group` and the scopes `vso.test`, `vso.work` and `vso.analytics` were checked against Microsoft's docs before use. |
+| 2026-12-03 | The repository builds, its type check passes and its 28 tests pass, for the data model and the go/no-go, each written before its code. |
+| 2026-12-03 | The installed tfx adds a `galleryFlags` override to the manifest's list, while the key `public: false` removes the Public flag, so the publish script uses that key. |
