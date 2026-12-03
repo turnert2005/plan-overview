@@ -1,0 +1,171 @@
+// The two charts of the page: the thin bar of a plan's outcomes, and its outcomes by day with the
+// forecast to the end date. Each comes with a legend and words or a table beside it, so no outcome is
+// read by color alone. The colors come from the stylesheet, by class. Pure: it returns strings.
+
+import type { Counts, Outcome } from "./model"
+import { addDays, daysBetween, type Forecast, type TrendDay } from "./trend"
+import { OUTCOME_WORDS, OUTCOMES, countsWords, dayWords, escapeHtml, shortDate } from "./words"
+
+// The class that colors each outcome in the stylesheet.
+export const OUTCOME_CLASS: Record<Outcome, string> = {
+  passed: "po-passed",
+  failed: "po-failed",
+  blocked: "po-blocked",
+  notRun: "po-notrun",
+  notApplicable: "po-na",
+}
+
+const num = (n: number) => String(Math.round(n * 100) / 100)
+
+export function legendHtml(items: readonly { cls: string; label: string; dashed?: boolean }[]): string {
+  const item = (i: (typeof items)[number]) => `<li><span class="po-swatch ${i.cls}${i.dashed ? " po-dashed" : ""}"></span>${escapeHtml(i.label)}</li>`
+  return `<ul class="po-legend">${items.map(item).join("")}</ul>`
+}
+
+const BAR_WIDTH = 1000
+const BAR_GAP = 4
+
+// The plan's outcomes as one thin bar of parts in a fixed order, with a gap between parts and a legend
+// of the counts. The bar stretches to its box, so its gaps and ends are drawn by the stylesheet's box.
+export function outcomeBar(counts: Counts): string {
+  const parts = OUTCOMES.filter(o => counts[o] > 0)
+  const room = BAR_WIDTH - BAR_GAP * Math.max(0, parts.length - 1)
+  let x = 0
+  const rects = parts.map(o => {
+    const width = (room * counts[o]) / counts.total
+    const rect = `<rect class="${OUTCOME_CLASS[o]}" x="${num(x)}" y="0" width="${num(width)}" height="8"><title>${OUTCOME_WORDS[o]}: ${counts[o]} of ${counts.total}</title></rect>`
+    x += width + BAR_GAP
+    return rect
+  })
+  const track = parts.length ? "" : `<rect class="po-track" x="0" y="0" width="${BAR_WIDTH}" height="8"/>`
+  const label = counts.total ? countsWords(counts) : "No points"
+  const shown = OUTCOMES.filter(o => o !== "notApplicable" || counts.notApplicable > 0)
+  return `<div class="po-barbox"><svg class="po-bar" viewBox="0 0 ${BAR_WIDTH} 8" preserveAspectRatio="none" role="img" aria-label="${label}">${track}${rects.join("")}</svg>` +
+    legendHtml(shown.map(o => ({ cls: OUTCOME_CLASS[o], label: `${OUTCOME_WORDS[o]} ${counts[o]}` }))) +
+    "</div>"
+}
+
+// A small bar for a row of a table, whose cells already hold the numbers, so it is hidden from a
+// screen reader.
+export function miniBar(counts: Counts): string {
+  const parts = OUTCOMES.filter(o => counts[o] > 0)
+  if (!parts.length) return ""
+  const room = BAR_WIDTH - BAR_GAP * 2 * (parts.length - 1)
+  let x = 0
+  const rects = parts.map(o => {
+    const width = (room * counts[o]) / counts.total
+    const rect = `<rect class="${OUTCOME_CLASS[o]}" x="${num(x)}" y="0" width="${num(width)}" height="8"/>`
+    x += width + BAR_GAP * 2
+    return rect
+  })
+  return `<svg class="po-minibar" viewBox="0 0 ${BAR_WIDTH} 8" preserveAspectRatio="none" aria-hidden="true" focusable="false">${rects.join("")}</svg>`
+}
+
+// Ticks from zero by 1, 2 or 5 times a power of ten, at most five steps, reaching at least the top.
+export function niceTicks(top: number): number[] {
+  const max = Math.max(1, top)
+  let step = 1
+  for (let power = 1; ; power *= 10) {
+    const found = [1, 2, 5].map(m => m * power).find(s => Math.ceil(max / s) <= 5)
+    if (found) {
+      step = found
+      break
+    }
+  }
+  const ticks: number[] = []
+  for (let t = 0; t < max + step; t += step) ticks.push(t)
+  return ticks.filter((_, i) => i === 0 || ticks[i - 1] < max)
+}
+
+const W = 960
+const H = 240
+const LEFT = 40
+const RIGHT = 110
+const TOP = 24
+const BOTTOM = 28
+// Drawn from the back: passed last, so it sits on top.
+const LINES: readonly Outcome[] = ["notRun", "blocked", "failed", "passed"]
+
+const lineWords = (c: Counts) => `${c.passed} passed, ${c.failed} failed, ${c.blocked} blocked, ${c.notRun} not run`
+
+export const trendLegend = (forecast: boolean): string =>
+  legendHtml([
+    ...["passed", "failed", "blocked", "notRun"].map(o => ({ cls: OUTCOME_CLASS[o as Outcome], label: OUTCOME_WORDS[o as Outcome] })),
+    ...(forecast ? [{ cls: OUTCOME_CLASS.passed, label: "Forecast of passed", dashed: true }] : []),
+  ])
+
+// The plan's outcomes by day as one line each, reaching to the end date with the forecast of passed
+// points dashed. A day's counts show on hover, and the table beside the chart holds every number.
+// Nothing is drawn with fewer than two days.
+export function trendChart(days: readonly TrendDay[], forecast: Forecast | null, endDate: string | null, locale = "en-US"): string {
+  if (days.length < 2) return ""
+  const first = days[0].date
+  const last = days[days.length - 1]
+  const end = endDate && endDate > last.date ? endDate : last.date
+  const span = daysBetween(first, end)
+  const plotW = W - LEFT - RIGHT
+  const plotH = H - TOP - BOTTOM
+  const bottom = TOP + plotH
+  const x = (date: string) => LEFT + (daysBetween(first, date) / span) * plotW
+  const top = Math.max(...days.map(d => d.counts.total - d.counts.notApplicable), forecast?.applicable ?? 0)
+  const ticks = niceTicks(top)
+  const y = (n: number) => TOP + plotH - (n / ticks[ticks.length - 1]) * plotH
+
+  const grid = ticks.map(t =>
+    `<line class="po-grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${num(y(t))}" y2="${num(y(t))}"/>` +
+    `<text class="po-axis" x="${LEFT - 8}" y="${num(y(t) + 4)}" text-anchor="end">${t}</text>`).join("")
+
+  const step = [1, 2, 7, 14, 28, 56, 112].find(s => span / s <= 8) ?? 182
+  const xTicks: string[] = []
+  for (let d = first; d < end; d = addDays(d, step)) if (x(end) - x(d) >= 48) xTicks.push(d)
+  xTicks.push(end)
+  const axis = xTicks.map(d => `<text class="po-axis" x="${num(x(d))}" y="${H - 8}" text-anchor="middle">${escapeHtml(shortDate(d, locale))}</text>`).join("")
+
+  const endLine = endDate && endDate >= first
+    ? `<line class="po-end" x1="${num(x(endDate))}" x2="${num(x(endDate))}" y1="${TOP}" y2="${bottom}"/>` +
+      `<text class="po-axis" x="${num(x(endDate))}" y="${TOP - 8}" text-anchor="end">End ${escapeHtml(dayWords(endDate, locale))}</text>`
+    : ""
+
+  const lines = LINES.map(o => {
+    const d = days.map((day, i) => `${i ? "L" : "M"}${num(x(day.date))},${num(y(day.counts[o]))}`).join("")
+    return `<path class="po-line ${OUTCOME_CLASS[o]}" d="${d}"/>`
+  }).join("")
+
+  const lx = x(last.date)
+  const ly = y(last.counts.passed)
+  const dots = LINES.map(o => `<circle class="po-dot ${OUTCOME_CLASS[o]}" cx="${num(lx)}" cy="${num(y(last.counts[o]))}" r="4"/>`).join("")
+  const passedLabelY = ly - 10 < TOP + 4 ? ly + 18 : ly - 10
+  const passedLabel = `<text class="po-label" x="${num(lx - 8)}" y="${num(passedLabelY)}" text-anchor="end">${last.counts.passed} passed</text>`
+
+  const projected = forecast
+    ? `<path class="po-forecast" d="M${num(lx)},${num(ly)}L${num(x(forecast.date))},${num(y(forecast.passed))}"/>` +
+      `<circle class="po-forecast-dot" cx="${num(x(forecast.date))}" cy="${num(y(forecast.passed))}" r="4"/>` +
+      `<text class="po-label" x="${num(x(forecast.date) + 8)}" y="${num(y(forecast.passed) + 4)}">${forecast.passed} forecast</text>`
+    : ""
+
+  const hits = days.map((day, i) => {
+    const cx = x(day.date)
+    const before = i > 0 ? (cx - x(days[i - 1].date)) / 2 : (x(days[1].date) - cx) / 2
+    const after = i < days.length - 1 ? (x(days[i + 1].date) - cx) / 2 : before
+    const left = Math.max(0, cx - before)
+    const right = Math.min(W, cx + after)
+    return `<g class="po-hit"><title>${escapeHtml(dayWords(day.date, locale))}: ${lineWords(day.counts)}</title>` +
+      `<rect x="${num(left)}" y="${TOP}" width="${num(right - left)}" height="${plotH}" fill="transparent"/>` +
+      `<line class="po-cross" x1="${num(cx)}" x2="${num(cx)}" y1="${TOP}" y2="${bottom}"/></g>`
+  }).join("")
+
+  const summary = `Outcomes by day from ${dayWords(first, locale)} to ${dayWords(last.date, locale)}. On the last day ${lineWords(last.counts)}.` +
+    (forecast ? ` ${forecast.passed} of ${forecast.applicable} are forecast to pass by ${dayWords(forecast.date, locale)}.` : "")
+
+  return `<svg class="po-trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(summary)}">` +
+    grid + axis + endLine + lines + projected + dots + passedLabel + hits + "</svg>"
+}
+
+// The trend's numbers as a table, in date order, folded away under the chart.
+export function trendTable(days: readonly TrendDay[], locale = "en-US"): string {
+  const head = ["Day", "Passed", "Failed", "Blocked", "Not run"].map(h => `<th scope="col">${h}</th>`).join("")
+  const rows = days.map(d =>
+    `<tr><th scope="row">${escapeHtml(dayWords(d.date, locale))}</th>` +
+    [d.counts.passed, d.counts.failed, d.counts.blocked, d.counts.notRun].map(n => `<td class="po-num">${n}</td>`).join("") + "</tr>").join("")
+  return `<details class="po-details"><summary>Show the trend as a table</summary><table class="po-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></details>`
+}
