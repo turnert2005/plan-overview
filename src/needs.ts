@@ -2,7 +2,7 @@
 // cases, each with who owns the next step. Pure: no SDK, no DOM, no clock.
 
 import { holdsGoLive, isClosed } from "./gonogo"
-import type { Bug, Outcome, Person, Point, Result } from "./model"
+import { isResultOf, type Bug, type Outcome, type Person, type Point, type Result } from "./model"
 
 export interface BugRow {
   bug: Bug
@@ -90,12 +90,9 @@ export function blockedList(points: readonly Point[], bugs: readonly Bug[], resu
   })
 }
 
-// The point's latest result: by its point id, or for a result with none, by its case and configuration.
+// The point's latest result.
 export function latestResult(point: Point, results: readonly Result[]): Result | undefined {
   let latest: Result | undefined
-  for (const r of results) {
-    const mine = r.pointId !== null ? r.pointId === point.id : r.caseId === point.caseId && r.configuration === point.configuration
-    if (mine && (!latest || r.completed > latest.completed)) latest = r
-  }
+  for (const r of results) if (isResultOf(point, r) && (!latest || r.completed > latest.completed)) latest = r
   return latest
 }

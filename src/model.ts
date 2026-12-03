@@ -35,7 +35,8 @@ export interface Result {
   pointId: number | null
   caseId: number
   outcome: Outcome
-  // When the result was completed, as an ISO 8601 time.
+  // When the result was completed, as an ISO 8601 time in UTC as toISOString writes it, so two
+  // times compare as strings.
   completed: string
   configuration: string
   build: { id: number; number: string } | null
@@ -105,6 +106,12 @@ export function outcomeOf(name: string | number | undefined): Outcome {
   if (key === "blocked") return "blocked"
   if (key === "notapplicable") return "notApplicable"
   return "notRun"
+}
+
+// Whether a result is of a point: by its point id, or for a result with none, by its case and
+// configuration.
+export function isResultOf(point: Point, result: Result): boolean {
+  return result.pointId !== null ? result.pointId === point.id : result.caseId === point.caseId && result.configuration === point.configuration
 }
 
 export function emptyCounts(): Counts {
