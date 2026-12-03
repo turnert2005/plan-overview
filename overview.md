@@ -1,0 +1,56 @@
+# Plan Overview
+
+A test plan's Progress report says how many points passed.
+It does not say whether the plan can go live, or what it still needs before it can.
+Plan Overview adds a **Plan Overview** page to Test Plans, beside Progress report, that answers both for one plan at a time.
+
+## What it shows
+
+The page opens on one view of the whole plan.
+Its top holds the go/no-go and a **What is needed** band: the Bugs that hold the go-live, the blocked cases and the retest queue, each with its owner.
+
+- **Outcomes**, such as "9 of 10 runs passed", for the plan and for each suite.
+- **Trend**, the plan's outcomes day by day from Analytics, with a forecast of the points that pass by the plan's end date.
+- **Bugs**, with severity, state, target date and the cases each one fails, ranked by cases blocked.
+- **Retest queue**, the cases whose Bugs are ready for a retest.
+- **Blocked**, what each blocked case waits on and who owns it.
+- **Tasks**, the work items linked to the plan.
+- **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours.
+- **Builds and configurations**, the outcomes on each.
+- **Sign-off**, who signed off, when and on what counts, with a sheet to print.
+
+Select **Tabs** for a Summary tab and one tab per section.
+The page remembers each viewer's choice of view.
+The link keeps the plan, so a shared link opens the same plan.
+
+## Set the exit criteria
+
+Select **Exit criteria** to set what the plan needs to go live.
+Everyone who opens the plan sees the same criteria.
+
+- Every Bug of severity 1 to N is Closed.
+- At least N% of the points pass.
+- At most N points fail.
+- At most N points are blocked.
+- At most N points are not run.
+
+With nothing saved, the plan has one criterion: no linked Bug of severity 1 or 2 that is not Closed.
+A Resolved Bug still holds the go-live until it is Closed.
+A Bug counts as Closed when its state is in the Completed or Removed category, so the rule fits any process.
+The Bug state that puts a case in the retest queue is a setting, Resolved by default.
+
+## Light and dark
+
+The page follows your Azure DevOps theme.
+
+## What it reads and stores
+
+- It reads the plan live, with your own access, each time the page opens.
+- It stores each plan's exit criteria and sign-offs in the extension's own data storage in your organization.
+- It stores your choice of view for you alone.
+- It sends no data anywhere else, and it has no telemetry.
+- It needs the scopes **Test management (read)**, **Work items (read)** and **Analytics (read)**.
+
+## Source
+
+MIT license. The source is on [GitHub](https://github.com/turnert2005/plan-overview).
