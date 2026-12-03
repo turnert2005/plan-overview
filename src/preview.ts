@@ -1,27 +1,30 @@
-// A local preview of the page with an invented plan, in light and dark, for a check on screen and for
-// the Marketplace screenshots. It loads no SDK and calls nothing. This first cut shows the go/no-go
-// as plain lines; the drawn sections replace it with task 12 of docs/plans/plan-overview-v1.md.
+// A local preview of the page with the invented sample plan, in light and dark, for a check on screen
+// and for the Marketplace screenshots. It loads no SDK and calls nothing. The query picks the view:
+// ?layout=tabs&tab=bugs shows the tab view on its Bugs tab, and ?print shows the sign-off sheet.
 
-import { DEFAULT_SETTINGS, goNoGo } from "./gonogo"
-import { countOutcomes, passPercent, type Bug, type Point } from "./model"
+import { DEFAULT_SETTINGS } from "./gonogo"
+import { overview } from "./overview"
+import { isTabId, pageHtml } from "./render"
+import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "./sample"
 
-const points: Point[] = (["passed", "passed", "passed", "failed", "blocked", "notRun"] as const).map((outcome, i) => ({
-  id: i + 1, suiteId: 1, caseId: 100 + i, caseTitle: `Case ${i + 1}`, configuration: "Chrome", tester: { name: "Tester A" }, outcome,
-}))
-const bugs: Bug[] = [
-  { id: 1, title: "Card payment declined", state: "Resolved", stateCategory: "Resolved", severity: 2, assignedTo: { name: "Developer A" }, targetDate: null, caseIds: [103] },
-]
-
-const counts = countOutcomes(points)
-const result = goNoGo(DEFAULT_SETTINGS, counts, bugs)
-const lines = [
-  `Verdict: ${result.verdict === "go" ? "Go" : "No go"}`,
-  `${passPercent(counts)}% of ${counts.total} points pass.`,
-  ...result.criteria.map(c => `${c.met ? "Met" : "Not met"}: ${c.rule} ${c.actual}`),
-]
+const query = new URLSearchParams(location.search)
+const tab = query.get("tab")
+const html = pageHtml(overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE), {
+  layout: query.get("layout") === "tabs" ? "tabs" : "page",
+  tab: isTabId(tab) ? tab : "summary",
+  plans: [{ id: 41, name: "Checkout release" }, { id: 42, name: "Loyalty release" }],
+  notes: [],
+  workItemUrl: id => `#item-${id}`,
+  viewer: "Reviewer B",
+  today: SAMPLE_TODAY,
+  locale: "en-US",
+  timeZone: "UTC",
+})
 
 for (const id of ["light", "dark"]) {
   const el = document.getElementById(id)
   if (!el) continue
-  el.replaceChildren(...lines.map(text => Object.assign(document.createElement("p"), { className: "po-status", textContent: text })))
+  el.classList.toggle("po-dark", id === "dark")
+  el.classList.toggle("po-printing", query.has("print"))
+  el.innerHTML = html
 }

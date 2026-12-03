@@ -14,6 +14,9 @@ const page = pathToFileURL(join(root, "static", "preview.html")).href
 
 const shots = [
   { name: "page", query: "" },
+  { name: "tabs-summary", query: "?layout=tabs" },
+  { name: "tabs-bugs", query: "?layout=tabs&tab=bugs" },
+  { name: "print", query: "?print" },
 ]
 
 // The installed Google Chrome, headless with a profile of its own, so no browser download is needed.
