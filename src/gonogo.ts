@@ -144,7 +144,7 @@ export function readPlanSettings(raw: unknown): ReadSettings {
 }
 
 // A criterion, or the reason it cannot be used, finishing the sentence "Criterion 2 ...".
-function readCriterion(item: unknown): Criterion | string {
+export function readCriterion(item: unknown): Criterion | string {
   if (!isRecord(item)) return "is not a criterion"
   switch (item.kind) {
     case "openBugs":

@@ -1,0 +1,60 @@
+// The words the page uses for days, times, counts and outcomes, and the escaping of every text from
+// Azure DevOps or from a team. Pure: no SDK, no DOM, no clock.
+
+import type { Counts, Outcome } from "./model"
+
+const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }
+export const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, c => ESCAPES[c])
+
+// A yyyy-mm-dd date at noon in UTC, so no time zone moves it to another day.
+const noon = (ymd: string) => new Date(`${ymd}T12:00:00Z`)
+
+// Intl may put a narrow or no-break space before AM or PM; the page uses a plain space.
+const plain = (text: string) => text.replace(/[  ]/g, " ")
+
+// "11/23" in en-US.
+export function shortDate(ymd: string, locale = "en-US"): string {
+  return new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric", timeZone: "UTC" }).format(noon(ymd))
+}
+
+// "Mon 11/23" in en-US: the day every line of the page uses.
+export function dayWords(ymd: string, locale = "en-US"): string {
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(noon(ymd))
+  return `${weekday} ${shortDate(ymd, locale)}`
+}
+
+// "Mon 11/23" for one day, or "Mon 11/23 to Fri 12/11".
+export function spanWords(start: string, end: string, locale = "en-US"): string {
+  return start === end ? dayWords(start, locale) : `${dayWords(start, locale)} to ${dayWords(end, locale)}`
+}
+
+// "Wed 12/2, 5:05 PM" in en-US, in the time zone given or else the viewer's, or nothing for a time it
+// cannot read.
+export function timeWords(iso: string, locale = "en-US", timeZone?: string): string {
+  const time = new Date(iso)
+  if (Number.isNaN(time.getTime())) return ""
+  const part = (options: Intl.DateTimeFormatOptions) => plain(new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(time))
+  return `${part({ weekday: "short" })} ${part({ month: "numeric", day: "numeric" })}, ${part({ hour: "numeric", minute: "2-digit" })}`
+}
+
+// "1 day" or "8 days"; the many form is given when it is not the one form with an s.
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+export const OUTCOMES: readonly Outcome[] = ["passed", "failed", "blocked", "notRun", "notApplicable"]
+
+export const OUTCOME_WORDS: Record<Outcome, string> = {
+  passed: "Passed",
+  failed: "Failed",
+  blocked: "Blocked",
+  notRun: "Not run",
+  notApplicable: "Not applicable",
+}
+
+// "6 passed, 3 failed, 3 blocked, 1 not run", with not applicable only when some points are.
+export function countsWords(counts: Counts): string {
+  return OUTCOMES.filter(o => o !== "notApplicable" || counts.notApplicable > 0)
+    .map(o => `${counts[o]} ${OUTCOME_WORDS[o].toLowerCase()}`)
+    .join(", ")
+}

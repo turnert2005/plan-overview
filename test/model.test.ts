@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { caseRuns, countOutcomes, outcomeOf, passPercent, suiteRows, type Point, type Result, type Suite } from "../src/model"
+import { caseRuns, countOutcomes, outcomeOf, passPercent, suiteRows, suiteTotals, type Point, type Result, type Suite } from "../src/model"
 
 const SUITES: Suite[] = [
   { id: 1, name: "Release 4", parentId: null, requirementId: null },
@@ -111,5 +111,10 @@ describe("the rows of the Outcomes section", () => {
   it("keeps a suite whose parent the plan does not hold, at the top", () => {
     const orphan = suiteRows([{ id: 9, name: "Loose", parentId: 99, requirementId: null }], [], [])
     expect(orphan.map(r => [r.name, r.depth])).toEqual([["Loose", 0]])
+  })
+
+  it("totals each suite with the suites under it, for the suite's row", () => {
+    expect(suiteTotals(rows).map(c => c.total)).toEqual([6, 3, 1, 3])
+    expect(suiteTotals(rows)[0]).toEqual({ passed: 2, failed: 1, blocked: 1, notRun: 1, notApplicable: 1, total: 6 })
   })
 })

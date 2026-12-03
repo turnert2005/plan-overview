@@ -191,6 +191,18 @@ export function suiteRows(suites: readonly Suite[], points: readonly Point[], re
   return rows
 }
 
+// Each suite's counts with the counts of every suite under it, for the suite's own row. The rows are
+// in tree order, so a suite's descendants are the rows after it that sit deeper.
+export function suiteTotals(rows: readonly SuiteRow[]): Counts[] {
+  return rows.map((row, i) => {
+    const total = { ...row.counts }
+    for (let j = i + 1; j < rows.length && rows[j].depth > row.depth; j++) {
+      for (const key of Object.keys(total) as (keyof Counts)[]) total[key] += rows[j].counts[key]
+    }
+    return total
+  })
+}
+
 function caseRows(points: readonly Point[], runs: Map<number, Runs>): CaseRow[] {
   const byCase = new Map<number, Point[]>()
   for (const point of points) byCase.set(point.caseId, [...(byCase.get(point.caseId) ?? []), point])

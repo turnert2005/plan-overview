@@ -1,0 +1,43 @@
+// The words the page uses for days, times, counts and outcomes, and the escaping of every text from
+// Azure DevOps or from a team (src/words.ts).
+
+import { describe, expect, it } from "vitest"
+
+import { countsWords, dayWords, escapeHtml, plural, shortDate, spanWords, timeWords } from "../src/words"
+
+describe("escaping", () => {
+  it("escapes the five characters that can break out of text or an attribute", () => {
+    expect(escapeHtml(`<img src=x onerror="a('b')"> & c`)).toBe("&lt;img src=x onerror=&quot;a(&#39;b&#39;)&quot;&gt; &amp; c")
+  })
+})
+
+describe("days and times", () => {
+  it("names a day by its weekday and date, and a span by its two ends", () => {
+    expect(dayWords("2026-11-23")).toBe("Mon 11/23")
+    expect(shortDate("2026-12-11")).toBe("12/11")
+    expect(spanWords("2026-11-23", "2026-12-11")).toBe("Mon 11/23 to Fri 12/11")
+    expect(spanWords("2026-11-23", "2026-11-23")).toBe("Mon 11/23")
+  })
+
+  it("names a time by its day and hour in the time zone given, with plain spaces", () => {
+    expect(timeWords("2026-12-02T17:05:00.000Z", "en-US", "UTC")).toBe("Wed 12/2, 5:05 PM")
+    expect(timeWords("2026-12-03T02:00:00.000Z", "en-US", "America/Denver")).toBe("Wed 12/2, 7:00 PM")
+  })
+
+  it("says nothing for a time it cannot read", () => {
+    expect(timeWords("yesterday")).toBe("")
+  })
+})
+
+describe("counts", () => {
+  it("names each outcome's count, and not applicable only when some are", () => {
+    expect(countsWords({ passed: 6, failed: 3, blocked: 3, notRun: 1, notApplicable: 1, total: 14 })).toBe("6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable")
+    expect(countsWords({ passed: 1, failed: 0, blocked: 0, notRun: 0, notApplicable: 0, total: 1 })).toBe("1 passed, 0 failed, 0 blocked, 0 not run")
+  })
+
+  it("picks the word for one or many", () => {
+    expect(plural(1, "day")).toBe("1 day")
+    expect(plural(8, "day")).toBe("8 days")
+    expect(plural(0, "Bug holds", "Bugs hold")).toBe("0 Bugs hold")
+  })
+})
