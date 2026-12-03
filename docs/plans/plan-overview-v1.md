@@ -165,7 +165,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2 | The repository: git init, the toolchain and scripts of Sprint Timeline, the manifest and the license. | Done 2026-12-03. |
 | 3 | The data model: outcomes, counts per suite and pass rates across runs, test-first. | Done 2026-12-03. |
 | 4 | The go/no-go: Bugs that hold, each criterion, the verdict and reading saved settings, test-first. | Done 2026-12-03. |
-| 5 | Tell the Claude session that asked for the page that the repository builds, tests and holds its plan. | Not started. |
+| 5 | Tell the Claude session that asked for the page that the repository builds, tests and holds its plan. | Done 2026-12-03. |
 | 6 | Bugs ranked by cases held, the retest queue, the blocked list and the "What is needed" band, test-first. | Not started. |
 | 7 | The trend from Analytics and its forecast, test-first. | Not started. |
 | 8 | Since yesterday, and builds and configurations, test-first. | Not started. |
