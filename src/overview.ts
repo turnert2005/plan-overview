@@ -1,0 +1,71 @@
+// Everything the page shows about one plan, worked out from the facts read from Azure DevOps and the
+// plan's settings. Pure: no SDK, no DOM, no clock; the caller says when yesterday began.
+
+import { bugChanges, buildRows, configurationRows, outcomeChanges, runsSince, type BugChange, type BuildRow, type ConfigurationRow, type OutcomeChange } from "./changes"
+import { goNoGo, holdingSeverity, type GoNoGo, type PlanSettings } from "./gonogo"
+import { countOutcomes, passPercent, suiteRows, type Bug, type Counts, type LinkedItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
+import { blockedList, rankBugs, retestQueue, type BlockedRow, type BugRow, type RetestRow } from "./needs"
+import type { Signoff } from "./signoff"
+import { forecast, type Forecast, type TrendDay } from "./trend"
+
+export interface PlanFacts {
+  plan: PlanInfo
+  suites: Suite[]
+  points: Point[]
+  results: Result[]
+  bugs: Bug[]
+  // Each Bug's state when yesterday began, or null when Azure DevOps could not say.
+  bugStatesBefore: Map<number, string> | null
+  // The plan's outcomes by day, or null when Analytics could not be read.
+  trend: TrendDay[] | null
+  tasks: LinkedItem[]
+  signoffs: Signoff[]
+}
+
+export interface Overview {
+  facts: PlanFacts
+  settings: PlanSettings
+  counts: Counts
+  passPercent: number
+  gonogo: GoNoGo
+  suites: SuiteRow[]
+  // Every Bug of the plan, ranked by the cases it holds.
+  bugs: BugRow[]
+  // The Bugs that hold the go-live, in the same order.
+  holding: BugRow[]
+  retest: RetestRow[]
+  blocked: BlockedRow[]
+  forecast: Forecast | null
+  // When yesterday began, as an ISO 8601 time.
+  since: string
+  runsSince: number
+  outcomeChanges: OutcomeChange[]
+  // Null when the Bugs' states of yesterday could not be read.
+  bugChanges: BugChange[] | null
+  builds: BuildRow[]
+  configurations: ConfigurationRow[]
+}
+
+export function overview(facts: PlanFacts, settings: PlanSettings, since: string): Overview {
+  const counts = countOutcomes(facts.points)
+  const bugs = rankBugs(facts.bugs, facts.points, holdingSeverity(settings))
+  return {
+    facts,
+    settings,
+    counts,
+    passPercent: passPercent(counts),
+    gonogo: goNoGo(settings, counts, facts.bugs),
+    suites: suiteRows(facts.suites, facts.points, facts.results),
+    bugs,
+    holding: bugs.filter(b => b.holds),
+    retest: retestQueue(facts.points, facts.bugs, settings.readyForRetest),
+    blocked: blockedList(facts.points, facts.bugs, facts.results),
+    forecast: facts.trend ? forecast(facts.trend, facts.plan.endDate) : null,
+    since,
+    runsSince: runsSince(facts.results, since),
+    outcomeChanges: outcomeChanges(facts.results, facts.points, since),
+    bugChanges: facts.bugStatesBefore ? bugChanges(facts.bugs, facts.bugStatesBefore) : null,
+    builds: buildRows(facts.results),
+    configurations: configurationRows(facts.points),
+  }
+}

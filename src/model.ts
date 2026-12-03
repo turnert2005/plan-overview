@@ -61,6 +61,28 @@ export interface Bug {
   caseIds: number[]
 }
 
+// The test plan itself.
+export interface PlanInfo {
+  id: number
+  name: string
+  // The plan's description, which a team writes as its goal.
+  goal: string
+  // The start and end dates, as yyyy-mm-dd, or null.
+  startDate: string | null
+  endDate: string | null
+  iteration: string
+  owner: Person | null
+}
+
+// A work item linked to the plan, such as a task.
+export interface LinkedItem {
+  id: number
+  type: string
+  title: string
+  state: string
+  assignedTo: Person | null
+}
+
 export interface Counts {
   passed: number
   failed: number
