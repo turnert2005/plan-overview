@@ -173,10 +173,10 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 6 | Bugs ranked by cases held, the retest queue, the blocked list and the "What is needed" band, test-first. | Done 2026-12-03. |
 | 7 | The trend from Analytics and its forecast, test-first. | Done 2026-12-03. |
 | 8 | Since yesterday, and builds and configurations, test-first. | Done 2026-12-03. |
-| 9 | The sign-off record and its print view, test-first. | The record is done 2026-12-03, and the print view comes with task 10. |
-| 10 | The drawing of every section in both views, with escaping, test-first. | Not started. |
+| 9 | The sign-off record and its print view, test-first. | Done 2026-12-03, with the print view drawn in task 10. |
+| 10 | The drawing of every section in both views, with escaping, test-first. | Done 2026-12-03. |
 | 11 | The hub glue: the plan picker and its URL, the REST and Analytics reads, and storage. | Not started. |
-| 12 | A local preview in light and dark in both views, and the listing assets. | Not started. |
+| 12 | A local preview in light and dark in both views, and the listing assets. | The preview is done 2026-12-03, and the listing assets are next. |
 | 13 | Package the .vsix. | Not started. |
 | 14 | A test plan in the sandbox with every section filled. | Not started. |
 | 15 | Publish a private copy shared with the sandbox, on Scott's word. | Not started. |
@@ -208,3 +208,5 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-03 | Tasks 6 and 7 add the ranked Bugs, the retest queue, the blocked list, the trend and its forecast, and 51 tests pass. |
 | 2026-12-03 | Tasks 8 and 9 add since yesterday, builds and configurations and the sign-off record, and 73 tests pass. |
 | 2026-12-03 | An invented sample plan fills every section, for the preview and the drawing tests. |
+| 2026-12-03 | Task 10 draws every section in both views, with the criteria editor and the sign-off sheet, and 137 tests pass. |
+| 2026-12-03 | The preview showed that the page's colors must resolve where the theme variables are set, so a container that sets its own carries `po-theme`. |
