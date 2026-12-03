@@ -1,0 +1,31 @@
+{
+  "name": "plan-overview",
+  "version": "0.1.0",
+  "description": "See one Azure DevOps test plan as it really is: the go/no-go, what is needed, and who owns it, on a Plan Overview hub beside Progress report.",
+  "author": "Scott Turner",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/hub.ts --bundle --outfile=dist/hub.js --format=iife --sourcemap && esbuild src/preview.ts --bundle --outfile=dist/preview.js --format=iife",
+    "build:ship": "esbuild src/hub.ts --bundle --outfile=dist/hub.js --format=iife --minify && node -e \"require('fs').rmSync('dist/hub.js.map',{force:true})\"",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "preview": "npm run build && node scripts/preview-shot.mjs",
+    "package": "npm run typecheck && npm test && npm run build:ship && tfx extension create --manifest-globs vss-extension.json --output-path out",
+    "publish:dev": "npm run typecheck && npm test && npm run build:ship && node scripts/publish.mjs"
+  },
+  "dependencies": {
+    "azure-devops-extension-api": "^5.280.1",
+    "azure-devops-extension-sdk": "^4.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.1",
+    "playwright": "^1.63.0",
+    "tfx-cli": "^0.23.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.0"
+  },
+  "overrides": {
+    "glob": "^14.0.6"
+  }
+}
