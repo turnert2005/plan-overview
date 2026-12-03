@@ -1,0 +1,83 @@
+// What changed since yesterday, and the plan by build and by configuration. Pure: no SDK, no DOM,
+// no clock; the caller says when yesterday began.
+
+import { countOutcomes, isResultOf, type Bug, type Counts, type Outcome, type Point, type Result } from "./model"
+
+export interface OutcomeChange {
+  pointId: number
+  caseId: number
+  title: string
+  configuration: string
+  // The outcome of the point's latest result before yesterday began, or not run with none.
+  from: Outcome
+  // The outcome of its latest result since.
+  to: Outcome
+  // When that latest result was completed.
+  at: string
+}
+
+export interface BugChange {
+  bug: Bug
+  // Its state when yesterday began, or null for a Bug new since.
+  from: string | null
+  to: string
+}
+
+export interface BuildRow {
+  build: { id: number; number: string } | null
+  counts: Counts
+  // When its latest result was completed.
+  last: string
+}
+
+export interface ConfigurationRow {
+  configuration: string
+  counts: Counts
+}
+
+export function runsSince(results: readonly Result[], since: string): number {
+  return results.filter(r => r.completed >= since).length
+}
+
+const latest = (results: readonly Result[]) => results.reduce<Result | undefined>((a, r) => (!a || r.completed > a.completed ? r : a), undefined)
+
+// Each point whose latest result since yesterday has a different outcome from its latest result
+// before, latest first. A point run again with the same outcome has not changed.
+export function outcomeChanges(results: readonly Result[], points: readonly Point[], since: string): OutcomeChange[] {
+  const changes: OutcomeChange[] = []
+  for (const p of points) {
+    const own = results.filter(r => isResultOf(p, r))
+    const now = latest(own.filter(r => r.completed >= since))
+    if (!now) continue
+    const from = latest(own.filter(r => r.completed < since))?.outcome ?? "notRun"
+    if (from !== now.outcome) changes.push({ pointId: p.id, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, from, to: now.outcome, at: now.completed })
+  }
+  return changes.sort((a, b) => (a.at === b.at ? a.pointId - b.pointId : a.at > b.at ? -1 : 1))
+}
+
+// Each Bug whose state differs from its state when yesterday began, new Bugs first, then by id.
+// A Bug missing from the states before did not exist then.
+export function bugChanges(bugs: readonly Bug[], statesBefore: ReadonlyMap<number, string>): BugChange[] {
+  return bugs
+    .map(bug => ({ bug, from: statesBefore.get(bug.id) ?? null, to: bug.state }))
+    .filter(c => c.from !== c.to)
+    .sort((a, b) => Number(a.from !== null) - Number(b.from !== null) || a.bug.id - b.bug.id)
+}
+
+// The results of each build, the build with the latest result first, and the results of no build last.
+export function buildRows(results: readonly Result[]): BuildRow[] {
+  const groups = new Map<string, Result[]>()
+  for (const r of results) {
+    const key = r.build ? `${r.build.id}` : ""
+    groups.set(key, [...(groups.get(key) ?? []), r])
+  }
+  const rows = [...groups.values()].map(own => ({ build: own[0].build, counts: countOutcomes(own), last: latest(own)!.completed }))
+  return rows.sort((a, b) => Number(a.build === null) - Number(b.build === null) || (a.last > b.last ? -1 : a.last < b.last ? 1 : 0))
+}
+
+// The points of each configuration, in the order the plan first names it.
+export function configurationRows(points: readonly Point[]): ConfigurationRow[] {
+  const groups = new Map<string, Point[]>()
+  for (const p of points) groups.set(p.configuration, [...(groups.get(p.configuration) ?? []), p])
+  return [...groups].map(([configuration, own]) => ({ configuration, counts: countOutcomes(own) }))
+}
