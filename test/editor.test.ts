@@ -1,0 +1,112 @@
+// The form for a plan's exit criteria and its ready-for-retest state (src/editor.ts): drawn from the
+// saved settings, read back from the form, and checked before it is saved.
+
+import { describe, expect, it } from "vitest"
+
+import { draftOf, editorHtml, readDraft, settingsOf, type CriteriaDraft } from "../src/editor"
+import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
+
+const SETTINGS: PlanSettings = {
+  version: 1,
+  criteria: [{ kind: "openBugs", maxSeverity: 2 }, { kind: "passRate", atLeast: 95 }, { kind: "blocked", atMost: 0 }],
+  readyForRetest: "Ready for test",
+}
+
+const VIEW = { planName: "Checkout release", states: ["New", "Active", "Resolved", "Closed"], problems: [] as string[] }
+
+const unescape = (text: string) => text.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+
+// The values a browser would send for the form: each input's value and each select's selected option.
+function formValues(html: string): Map<string, string> {
+  const values = new Map<string, string>()
+  for (const m of html.matchAll(/<input name="([^"]+)"[^>]*\bvalue="([^"]*)"/g)) values.set(m[1], unescape(m[2]))
+  for (const m of html.matchAll(/<select name="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
+    const selected = /<option value="([^"]*)" selected>/.exec(m[2])
+    if (selected) values.set(m[1], unescape(selected[1]))
+  }
+  return values
+}
+
+describe("the draft of the criteria", () => {
+  it("starts from the saved settings", () => {
+    expect(draftOf(SETTINGS)).toEqual({
+      rows: [{ kind: "openBugs", value: "2" }, { kind: "passRate", value: "95" }, { kind: "blocked", value: "0" }],
+      readyForRetest: "Ready for test",
+    })
+    expect(draftOf(DEFAULT_SETTINGS)).toEqual({ rows: [{ kind: "openBugs", value: "2" }], readyForRetest: "Resolved" })
+  })
+
+  it("comes back the same through the form", () => {
+    const draft = draftOf(SETTINGS)
+    expect(readDraft(formValues(editorHtml(draft, VIEW)))).toEqual(draft)
+  })
+
+  it("reads no more rows than the form says it has", () => {
+    expect(readDraft(new Map([["count", "x"], ["kind-0", "failed"], ["value-0", "1"], ["ready", "Resolved"]]))).toEqual({ rows: [], readyForRetest: "Resolved" })
+  })
+})
+
+describe("checking the draft", () => {
+  it("turns a good draft into settings", () => {
+    expect(settingsOf(draftOf(SETTINGS))).toEqual({ settings: SETTINGS, problems: [] })
+    expect(settingsOf({ rows: [{ kind: "failed", value: " 3 " }], readyForRetest: " Resolved " })).toEqual({
+      settings: { version: 1, criteria: [{ kind: "failed", atMost: 3 }], readyForRetest: "Resolved" },
+      problems: [],
+    })
+  })
+
+  it("names each problem, one sentence each, and saves nothing", () => {
+    const draft: CriteriaDraft = {
+      rows: [{ kind: "openBugs", value: "" }, { kind: "passRate", value: "120" }, { kind: "failed", value: "1.5" }, { kind: "later", value: "1" }],
+      readyForRetest: " ",
+    }
+    expect(settingsOf(draft)).toEqual({
+      settings: null,
+      problems: [
+        "Criterion 1 needs a number.",
+        "Criterion 2 needs a percent from 0 to 100.",
+        "Criterion 3 needs a whole number of points, 0 or more.",
+        "Criterion 4 has a kind this page does not know.",
+        "Name the Bug state that puts a case in the retest queue.",
+      ],
+    })
+  })
+
+  it("needs at least one criterion", () => {
+    expect(settingsOf({ rows: [], readyForRetest: "Resolved" }).problems).toEqual(["Add at least one criterion, or use the default criteria."])
+  })
+})
+
+describe("the form", () => {
+  const html = editorHtml(draftOf(SETTINGS), VIEW)
+
+  it("has a row for each criterion, with its kind and number, and a way to remove it", () => {
+    expect(html).toContain('<input name="count" type="hidden" value="3">')
+    expect(html).toContain('<option value="passRate" selected>At least N% of the points pass</option>')
+    expect(html).toContain('<input name="value-1" type="number" inputmode="decimal" value="95"')
+    expect([...html.matchAll(/data-action="remove-criterion" data-index="(\d+)"/g)].map(m => m[1])).toEqual(["0", "1", "2"])
+  })
+
+  it("offers the Bug states for the ready-for-retest state", () => {
+    expect(html).toContain('<input name="ready" type="text" value="Ready for test" list="po-states"')
+    expect(html).toContain('<datalist id="po-states"><option value="New"></option><option value="Active"></option><option value="Resolved"></option><option value="Closed"></option></datalist>')
+  })
+
+  it("adds, saves, cancels and goes back to the default", () => {
+    for (const action of ['data-action="add-criterion"', 'type="submit"', 'data-action="cancel"', 'data-action="defaults"']) expect(html).toContain(action)
+    expect(html).toContain('data-form="criteria"')
+  })
+
+  it("shows the problems above the rows", () => {
+    const withProblems = editorHtml(draftOf(SETTINGS), { ...VIEW, problems: ["Criterion 1 needs a number."] })
+    expect(withProblems).toContain('<ul class="po-errors" role="alert"><li>Criterion 1 needs a number.</li></ul>')
+  })
+
+  it("escapes the plan's name, the states and the problems, and has no em or en dash", () => {
+    const evil = `<img src=x onerror=alert(1)> "q"`
+    const drawn = editorHtml({ rows: [{ kind: "failed", value: evil }], readyForRetest: evil }, { planName: evil, states: [evil], problems: [evil] })
+    expect(drawn).not.toContain("<img")
+    expect(drawn).not.toMatch(/[\u2013\u2014]/)
+    expect(html).not.toMatch(/[\u2013\u2014]/)
+  })
+})

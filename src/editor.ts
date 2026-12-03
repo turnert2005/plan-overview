@@ -1,0 +1,110 @@
+// The form for a plan's exit criteria and its ready-for-retest state: drawn from the saved settings,
+// read back from the form as typed, and checked before it is saved. Pure: it returns strings and
+// plain data, and every text is escaped.
+
+import { readCriterion, type Criterion, type PlanSettings } from "./gonogo"
+import { escapeHtml as esc } from "./words"
+
+// The form as typed: each criterion's kind and number as text, and the ready-for-retest state.
+export interface CriteriaDraft {
+  rows: { kind: string; value: string }[]
+  readyForRetest: string
+}
+
+// What the form needs besides the draft.
+export interface EditorView {
+  planName: string
+  // The Bug states the project knows, offered for the ready-for-retest state.
+  states: string[]
+  // Each problem with the last save, one sentence each.
+  problems: string[]
+}
+
+// The values a form sends, such as a FormData or a Map.
+export interface FormValues {
+  get(name: string): unknown
+}
+
+// The most criteria a form may hold, so a page never draws or saves an endless list.
+export const MAX_CRITERIA = 50
+const MAX_STATE = 128
+
+const KINDS: Record<Criterion["kind"], { label: string; field: string; min: number; max?: number; step: string }> = {
+  openBugs: { label: "Every Bug of severity 1 to N is Closed", field: "maxSeverity", min: 1, max: 4, step: "1" },
+  passRate: { label: "At least N% of the points pass", field: "atLeast", min: 0, max: 100, step: "any" },
+  failed: { label: "At most N points fail", field: "atMost", min: 0, step: "1" },
+  blocked: { label: "At most N points are blocked", field: "atMost", min: 0, step: "1" },
+  notRun: { label: "At most N points are not run", field: "atMost", min: 0, step: "1" },
+}
+
+const isKind = (kind: string): kind is Criterion["kind"] => Object.prototype.hasOwnProperty.call(KINDS, kind)
+
+const numberOf = (c: Criterion) => (c.kind === "openBugs" ? c.maxSeverity : c.kind === "passRate" ? c.atLeast : c.atMost)
+
+export function draftOf(settings: PlanSettings): CriteriaDraft {
+  return { rows: settings.criteria.map(c => ({ kind: c.kind, value: String(numberOf(c)) })), readyForRetest: settings.readyForRetest }
+}
+
+const text = (value: unknown) => (typeof value === "string" ? value : "")
+
+// The draft as the form holds it, as typed. The form says how many rows it has.
+export function readDraft(values: FormValues): CriteriaDraft {
+  const count = Number(text(values.get("count")))
+  const n = Number.isInteger(count) && count > 0 ? Math.min(count, MAX_CRITERIA) : 0
+  const rows = Array.from({ length: n }, (_, i) => ({ kind: text(values.get(`kind-${i}`)), value: text(values.get(`value-${i}`)) }))
+  return { rows, readyForRetest: text(values.get("ready")) }
+}
+
+const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)$/
+
+// The settings the draft makes, or every problem that stops it, one sentence each.
+export function settingsOf(draft: CriteriaDraft): { settings: PlanSettings | null; problems: string[] } {
+  const problems: string[] = []
+  const criteria: Criterion[] = []
+  draft.rows.forEach((row, i) => {
+    const name = `Criterion ${i + 1}`
+    const value = row.value.trim()
+    if (!isKind(row.kind)) problems.push(`${name} has a kind this page does not know.`)
+    else if (!DECIMAL.test(value)) problems.push(`${name} needs a number.`)
+    else {
+      const read = readCriterion({ kind: row.kind, [KINDS[row.kind].field]: Number(value) })
+      if (typeof read === "string") problems.push(`${name} ${read}.`)
+      else criteria.push(read)
+    }
+  })
+  if (draft.rows.length === 0) problems.push("Add at least one criterion, or use the default criteria.")
+  const ready = draft.readyForRetest.trim()
+  if (!ready) problems.push("Name the Bug state that puts a case in the retest queue.")
+  else if (ready.length > MAX_STATE) problems.push(`Keep the Bug state to ${MAX_STATE} characters.`)
+  return problems.length ? { settings: null, problems } : { settings: { version: 1, criteria, readyForRetest: ready }, problems }
+}
+
+function rowHtml(row: CriteriaDraft["rows"][number], i: number): string {
+  const known = isKind(row.kind)
+  const options = (Object.keys(KINDS) as Criterion["kind"][]).map(k => `<option value="${k}"${k === row.kind ? " selected" : ""}>${KINDS[k].label}</option>`)
+  if (!known) options.push(`<option value="${esc(row.kind)}" selected>A kind this page does not know</option>`)
+  const spec = known ? KINDS[row.kind as Criterion["kind"]] : null
+  const range = spec ? ` min="${spec.min}"${spec.max !== undefined ? ` max="${spec.max}"` : ""} step="${spec.step}"` : ""
+  return `<li class="po-row">` +
+    `<label class="po-field"><span>Criterion ${i + 1}</span><select name="kind-${i}" data-kind>${options.join("")}</select></label>` +
+    `<label class="po-field po-n"><span>N</span><input name="value-${i}" type="number" inputmode="decimal" value="${esc(row.value)}"${range}></label>` +
+    `<button type="button" data-action="remove-criterion" data-index="${i}">Remove<span class="po-hidden"> criterion ${i + 1}</span></button></li>`
+}
+
+export function editorHtml(draft: CriteriaDraft, view: EditorView): string {
+  const problems = view.problems.length ? `<ul class="po-errors" role="alert">${view.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""
+  const rows = draft.rows.slice(0, MAX_CRITERIA)
+  const add = rows.length < MAX_CRITERIA ? `<button type="button" data-action="add-criterion">Add a criterion</button>` : ""
+  const states = `<datalist id="po-states">${view.states.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>`
+  return `<form class="po-form po-editor" data-form="criteria" novalidate>` +
+    `<h2 id="po-editor-title">Exit criteria for ${esc(view.planName)}</h2>` +
+    `<p class="po-intro">The plan is a Go when every criterion is met. The criteria are saved with the plan, for everyone who opens it.</p>` +
+    problems +
+    `<input name="count" type="hidden" value="${rows.length}">` +
+    `<ol class="po-rows">${rows.map(rowHtml).join("")}</ol>${add}` +
+    `<label class="po-field po-ready"><span>The Bug state that puts a case in the retest queue</span>` +
+    `<input name="ready" type="text" value="${esc(draft.readyForRetest)}" list="po-states" maxlength="${MAX_STATE}"></label>${states}` +
+    `<div class="po-actions"><button type="submit" class="po-primary">Save</button>` +
+    `<button type="button" data-action="cancel">Cancel</button>` +
+    `<button type="button" data-action="defaults">Use the default criteria</button></div></form>`
+}
