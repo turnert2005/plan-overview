@@ -1,0 +1,75 @@
+// The sign-off record (src/signoff.ts): who signed off, when, at what verdict and on what counts, as
+// saved per plan in the extension's data storage. Every person here is invented.
+
+import { describe, expect, it } from "vitest"
+
+import { addSignoff, makeSignoff, readSignoffs, type Signoff } from "../src/signoff"
+import type { Counts } from "../src/model"
+
+const COUNTS: Counts = { passed: 8, failed: 1, blocked: 1, notRun: 0, notApplicable: 0, total: 10 }
+
+const SIGNOFF: Signoff = {
+  name: "Reviewer A", role: "Test lead", at: "2026-12-03T16:00:00.000Z", verdict: "noGo", counts: COUNTS, passPercent: 80, note: "",
+}
+
+describe("making a sign-off", () => {
+  it("records the signer, the role, the time, the verdict and the counts it was made on", () => {
+    expect(makeSignoff({ name: "Reviewer A", role: "  Test lead ", note: " Ship after the fix. " }, "2026-12-03T16:00:00.000Z", "go", COUNTS)).toEqual({
+      signoff: { name: "Reviewer A", role: "Test lead", at: "2026-12-03T16:00:00.000Z", verdict: "go", counts: COUNTS, passPercent: 80, note: "Ship after the fix." },
+      problems: [],
+    })
+  })
+
+  it("needs a role, and keeps the role and the note short", () => {
+    expect(makeSignoff({ name: "Reviewer A", role: "  ", note: "" }, SIGNOFF.at, "go", COUNTS)).toEqual({ signoff: null, problems: ["Give your role."] })
+    expect(makeSignoff({ name: "Reviewer A", role: "x".repeat(101), note: "y".repeat(1001) }, SIGNOFF.at, "go", COUNTS).problems).toEqual([
+      "Keep the role to 100 characters.",
+      "Keep the note to 1000 characters.",
+    ])
+  })
+
+  it("needs the signer's name", () => {
+    expect(makeSignoff({ name: " ", role: "Test lead", note: "" }, SIGNOFF.at, "go", COUNTS).problems).toEqual(["The page could not tell who you are, so it cannot record a sign-off."])
+  })
+})
+
+describe("reading the saved sign-offs", () => {
+  it("has none when nothing is saved", () => {
+    expect(readSignoffs(undefined)).toEqual({ signoffs: [], problems: [] })
+    expect(readSignoffs(null)).toEqual({ signoffs: [], problems: [] })
+  })
+
+  it("reads a saved record, ignoring the storage's own keys", () => {
+    expect(readSignoffs({ id: "41", __etag: 3, version: 1, signoffs: [SIGNOFF] })).toEqual({ signoffs: [SIGNOFF], problems: [] })
+  })
+
+  it("leaves out a sign-off it cannot read and says which", () => {
+    const bad = [{ ...SIGNOFF, verdict: "maybe" }, { ...SIGNOFF, at: "yesterday" }, { ...SIGNOFF, counts: { passed: -1 } }, { ...SIGNOFF, passPercent: 101 }, "x"]
+    const read = readSignoffs({ version: 1, signoffs: [SIGNOFF, ...bad] })
+    expect(read.signoffs).toEqual([SIGNOFF])
+    expect(read.problems).toEqual([2, 3, 4, 5, 6].map(n => `Sign-off ${n} cannot be read, so it is left out.`))
+  })
+
+  it("says so when the record cannot be read or is from a newer version", () => {
+    expect(readSignoffs("x")).toEqual({ signoffs: [], problems: ["The saved sign-offs cannot be read."] })
+    expect(readSignoffs({ version: 1, signoffs: "x" })).toEqual({ signoffs: [], problems: ["The saved sign-offs cannot be read."] })
+    expect(readSignoffs({ version: 2, signoffs: [] })).toEqual({ signoffs: [], problems: ["The saved sign-offs are from a newer version of this page."] })
+  })
+})
+
+describe("adding a sign-off", () => {
+  const later = { ...SIGNOFF, name: "Reviewer B", at: "2026-12-04T09:00:00.000Z" }
+
+  it("adds it to the end of the plan's saved record, or starts one", () => {
+    expect(addSignoff({ id: "41", __etag: 3, version: 1, signoffs: [SIGNOFF] }, later)).toEqual({ version: 1, signoffs: [SIGNOFF, later] })
+    expect(addSignoff(undefined, later)).toEqual({ version: 1, signoffs: [later] })
+  })
+
+  it("keeps a saved sign-off it cannot read, so saving loses nothing", () => {
+    expect(addSignoff({ version: 1, signoffs: [SIGNOFF, "x"] }, later)).toEqual({ version: 1, signoffs: [SIGNOFF, "x", later] })
+  })
+
+  it("does not write over a record from a newer version of the page", () => {
+    expect(addSignoff({ version: 2, signoffs: [] }, later)).toBeNull()
+  })
+})
