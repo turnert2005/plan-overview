@@ -176,8 +176,8 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 9 | The sign-off record and its print view, test-first. | Done 2026-12-03, with the print view drawn in task 10. |
 | 10 | The drawing of every section in both views, with escaping, test-first. | Done 2026-12-03. |
 | 11 | The hub glue: the plan picker and its URL, the REST and Analytics reads, and storage. | Done 2026-12-03. |
-| 12 | A local preview in light and dark in both views, and the listing assets. | The preview is done 2026-12-03, and the listing assets are next. |
-| 13 | Package the .vsix. | Not started. |
+| 12 | A local preview in light and dark in both views, and the listing assets. | Done 2026-12-03, with the listing's screenshots to come from the sandbox in task 16. |
+| 13 | Package the .vsix. | Done 2026-12-03. |
 | 14 | A test plan in the sandbox with every section filled. | Not started. |
 | 15 | Publish a private copy shared with the sandbox, on Scott's word. | Not started. |
 | 16 | A live check in a browser signed in as the sandbox owner, with every section filled. | Not started. |
@@ -215,3 +215,5 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-03 | The preview showed that the page's colors must resolve where the theme variables are set, so a container that sets its own carries `po-theme`. |
 | 2026-12-03 | Task 11 adds the adapter from Azure DevOps answers to the model and the hub glue, and 166 tests pass. |
 | 2026-12-03 | A read the page can do without, such as the trend or yesterday's states, leaves a note on the page when it fails instead of stopping the page. |
+| 2026-12-03 | The listing has its icon and overview, and its screenshots wait for the sandbox, because the rules allow no other source. |
+| 2026-12-03 | The packaged .vsix holds only the page's files and carries the Public flag, and the private override removes it, checked in each manifest. |
