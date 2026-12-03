@@ -1,0 +1,192 @@
+// The go/no-go (src/gonogo.ts): which Bugs hold the go-live, each exit criterion met or not, the
+// verdict, and the reading of a team's saved settings. Every Bug here is invented.
+
+import { describe, expect, it } from "vitest"
+
+import {
+  DEFAULT_SETTINGS, goNoGo, holdingSeverity, holdsGoLive, isClosed, readPlanSettings, severityOf,
+  type Criterion, type PlanSettings,
+} from "../src/gonogo"
+import type { Bug, Counts } from "../src/model"
+
+const bug = (id: number, severity: number | null, state: string, stateCategory: Bug["stateCategory"]): Bug => ({
+  id, title: `Bug ${id}`, state, stateCategory, severity, assignedTo: { name: "Developer A" }, targetDate: null, caseIds: [],
+})
+
+const counts = (c: Partial<Counts>): Counts => {
+  const full = { passed: 0, failed: 0, blocked: 0, notRun: 0, notApplicable: 0, ...c }
+  return { ...full, total: full.passed + full.failed + full.blocked + full.notRun + full.notApplicable }
+}
+
+const settings = (criteria: Criterion[]): PlanSettings => ({ ...DEFAULT_SETTINGS, criteria })
+
+describe("a Bug's severity", () => {
+  it("is the number at the start of the Severity value", () => {
+    expect(severityOf("1 - Critical")).toBe(1)
+    expect(severityOf("2 - High")).toBe(2)
+    expect(severityOf(" 3 - Medium")).toBe(3)
+    expect(severityOf("4")).toBe(4)
+  })
+
+  it("is unknown when the value does not start with a number", () => {
+    expect(severityOf("High")).toBeNull()
+    expect(severityOf("")).toBeNull()
+    expect(severityOf(undefined)).toBeNull()
+    expect(severityOf(2)).toBeNull()
+  })
+})
+
+describe("when a Bug is Closed", () => {
+  it("is Closed in the Completed or Removed category, and open in every other", () => {
+    expect(isClosed(bug(1, 2, "Closed", "Completed"))).toBe(true)
+    expect(isClosed(bug(1, 2, "Removed", "Removed"))).toBe(true)
+    expect(isClosed(bug(1, 2, "Resolved", "Resolved"))).toBe(false)
+    expect(isClosed(bug(1, 2, "Active", "InProgress"))).toBe(false)
+    expect(isClosed(bug(1, 2, "New", "Proposed"))).toBe(false)
+  })
+})
+
+describe("a Bug that holds the go-live", () => {
+  it("holds when its severity is at or above the level and it is not Closed", () => {
+    expect(holdsGoLive(bug(1, 1, "Active", "InProgress"), 2)).toBe(true)
+    expect(holdsGoLive(bug(1, 2, "New", "Proposed"), 2)).toBe(true)
+  })
+
+  it("still holds when Resolved, until it is Closed", () => {
+    expect(holdsGoLive(bug(1, 2, "Resolved", "Resolved"), 2)).toBe(true)
+    expect(holdsGoLive(bug(1, 2, "Closed", "Completed"), 2)).toBe(false)
+  })
+
+  it("does not hold below the level, without a severity, or with no Bug criterion", () => {
+    expect(holdsGoLive(bug(1, 3, "Active", "InProgress"), 2)).toBe(false)
+    expect(holdsGoLive(bug(1, null, "Active", "InProgress"), 2)).toBe(false)
+    expect(holdsGoLive(bug(1, 1, "Active", "InProgress"), null)).toBe(false)
+  })
+
+  it("takes its level from the widest Bug criterion of the plan", () => {
+    expect(holdingSeverity(DEFAULT_SETTINGS)).toBe(2)
+    expect(holdingSeverity(settings([{ kind: "openBugs", maxSeverity: 1 }, { kind: "openBugs", maxSeverity: 3 }]))).toBe(3)
+    expect(holdingSeverity(settings([{ kind: "failed", atMost: 0 }]))).toBeNull()
+  })
+})
+
+describe("the go/no-go", () => {
+  const open = [bug(1, 2, "Resolved", "Resolved"), bug(2, 3, "Active", "InProgress"), bug(3, 1, "Closed", "Completed")]
+
+  it("is No go under the default when a High Bug is only Resolved", () => {
+    const result = goNoGo(DEFAULT_SETTINGS, counts({ passed: 10 }), open)
+    expect(result.verdict).toBe("noGo")
+    expect(result.criteria).toEqual([
+      { criterion: { kind: "openBugs", maxSeverity: 2 }, met: false, rule: "Every Bug of severity 1 to 2 is Closed.", actual: "1 Bug holds the go-live." },
+    ])
+  })
+
+  it("is Go when every criterion is met", () => {
+    const result = goNoGo(DEFAULT_SETTINGS, counts({ passed: 10 }), [bug(2, 3, "Active", "InProgress")])
+    expect(result.verdict).toBe("go")
+    expect(result.criteria[0]).toMatchObject({ met: true, actual: "No Bug holds the go-live." })
+  })
+
+  it("states each kind of criterion and what the plan shows against it", () => {
+    const plan = counts({ passed: 7, failed: 2, blocked: 1, notRun: 1, notApplicable: 4 })
+    const result = goNoGo(settings([
+      { kind: "openBugs", maxSeverity: 1 },
+      { kind: "passRate", atLeast: 60 },
+      { kind: "failed", atMost: 0 },
+      { kind: "blocked", atMost: 1 },
+      { kind: "notRun", atMost: 0 },
+    ]), plan, open)
+    expect(result.criteria.map(c => [c.rule, c.actual, c.met])).toEqual([
+      ["Every Bug of severity 1 is Closed.", "No Bug holds the go-live.", true],
+      ["At least 60% of the points pass.", "63% of the points pass.", true],
+      ["No point fails.", "2 points fail.", false],
+      ["At most 1 point is blocked.", "1 point is blocked.", true],
+      ["Every point has run.", "1 point is not run.", false],
+    ])
+    expect(result.verdict).toBe("noGo")
+  })
+
+  it("words a count of one, of many and of none", () => {
+    const words = (c: Partial<Counts>, criterion: Criterion) => goNoGo(settings([criterion]), counts(c), []).criteria[0]
+    expect(words({ failed: 1 }, { kind: "failed", atMost: 3 })).toMatchObject({ rule: "At most 3 points fail.", actual: "1 point fails." })
+    expect(words({}, { kind: "failed", atMost: 1 })).toMatchObject({ rule: "At most 1 point fails.", actual: "No point fails." })
+    expect(words({ blocked: 2 }, { kind: "blocked", atMost: 0 })).toMatchObject({ rule: "No point is blocked.", actual: "2 points are blocked." })
+    expect(words({ notRun: 3 }, { kind: "notRun", atMost: 5 })).toMatchObject({ rule: "At most 5 points are not run.", actual: "3 points are not run." })
+    expect(words({}, { kind: "notRun", atMost: 0 })).toMatchObject({ actual: "Every point has run.", met: true })
+  })
+
+  it("counts two Bugs that hold in the plural", () => {
+    const two = [bug(1, 1, "Active", "InProgress"), bug(2, 2, "New", "Proposed")]
+    expect(goNoGo(DEFAULT_SETTINGS, counts({}), two).criteria[0].actual).toBe("2 Bugs hold the go-live.")
+  })
+
+  it("fails a pass rate when no point applies", () => {
+    const result = goNoGo(settings([{ kind: "passRate", atLeast: 90 }]), counts({ notApplicable: 2 }), [])
+    expect(result.criteria[0]).toMatchObject({ met: false, actual: "0% of the points pass." })
+  })
+})
+
+describe("reading a team's saved settings", () => {
+  it("gives the default, with no problem, when nothing is saved", () => {
+    expect(readPlanSettings(undefined)).toEqual({ settings: DEFAULT_SETTINGS, problems: [] })
+    expect(readPlanSettings(null)).toEqual({ settings: DEFAULT_SETTINGS, problems: [] })
+  })
+
+  it("has the default criterion of no open Bug of severity 1 or 2, and Resolved as ready for retest", () => {
+    expect(DEFAULT_SETTINGS).toEqual({ version: 1, criteria: [{ kind: "openBugs", maxSeverity: 2 }], readyForRetest: "Resolved" })
+  })
+
+  it("reads a good document and ignores the storage fields", () => {
+    const saved = { id: "41", __etag: 3, version: 1, criteria: [{ kind: "passRate", atLeast: 95 }, { kind: "blocked", atMost: 0 }], readyForRetest: "Ready to test" }
+    expect(readPlanSettings(saved)).toEqual({
+      settings: { version: 1, criteria: [{ kind: "passRate", atLeast: 95 }, { kind: "blocked", atMost: 0 }], readyForRetest: "Ready to test" },
+      problems: [],
+    })
+  })
+
+  it("falls back to the default criterion when the list is missing or empty", () => {
+    expect(readPlanSettings({ version: 1, readyForRetest: "Resolved" }).settings.criteria).toEqual(DEFAULT_SETTINGS.criteria)
+    expect(readPlanSettings({ version: 1, criteria: [] })).toEqual({ settings: DEFAULT_SETTINGS, problems: [] })
+  })
+
+  it("leaves out a criterion it cannot use and names the problem in one sentence", () => {
+    const { settings: read, problems } = readPlanSettings({
+      version: 1,
+      criteria: [
+        { kind: "openBugs", maxSeverity: 0 },
+        { kind: "speed" },
+        "fast",
+        { kind: "passRate", atLeast: 101 },
+        { kind: "failed", atMost: 1.5 },
+        { kind: "notRun", atMost: 2 },
+      ],
+    })
+    expect(read.criteria).toEqual([{ kind: "notRun", atMost: 2 }])
+    expect(problems).toEqual([
+      "Criterion 1 needs a severity level from 1 to 4, so it is left out.",
+      "Criterion 2 has a kind this page does not know, so it is left out.",
+      "Criterion 3 is not a criterion, so it is left out.",
+      "Criterion 4 needs a percent from 0 to 100, so it is left out.",
+      "Criterion 5 needs a whole number of points, 0 or more, so it is left out.",
+    ])
+  })
+
+  it("keeps the default criterion when every saved criterion is left out", () => {
+    const { settings: read, problems } = readPlanSettings({ version: 1, criteria: [{ kind: "speed" }] })
+    expect(read.criteria).toEqual(DEFAULT_SETTINGS.criteria)
+    expect(problems).toHaveLength(1)
+  })
+
+  it("names a document it cannot read and gives the default", () => {
+    expect(readPlanSettings("go")).toEqual({ settings: DEFAULT_SETTINGS, problems: ["The saved settings cannot be read, so the defaults apply."] })
+    expect(readPlanSettings({ version: 2, criteria: [] })).toEqual({
+      settings: DEFAULT_SETTINGS,
+      problems: ["The saved settings are from a newer version of this page, so the defaults apply."],
+    })
+    expect(readPlanSettings({ version: 1, criteria: "all" }).problems).toEqual(["The saved criteria are not a list, so the default criterion applies."])
+    expect(readPlanSettings({ version: 1, readyForRetest: "  " })).toEqual({
+      settings: DEFAULT_SETTINGS,
+      problems: ["The saved ready-for-retest state is empty, so Resolved applies."],
+    })
+  })
+})

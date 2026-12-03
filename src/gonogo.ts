@@ -1,0 +1,173 @@
+// The go/no-go: which Bugs hold the go-live, each exit criterion met or not, the verdict, and the
+// reading of the settings a team saves per plan. Pure: no SDK, no DOM, no clock.
+
+import { passPercent, type Bug, type Counts } from "./model"
+
+export type Criterion =
+  | { kind: "openBugs"; maxSeverity: number }
+  | { kind: "passRate"; atLeast: number }
+  | { kind: "failed"; atMost: number }
+  | { kind: "blocked"; atMost: number }
+  | { kind: "notRun"; atMost: number }
+
+export interface PlanSettings {
+  version: 1
+  criteria: Criterion[]
+  // The Bug state that puts a case in the retest queue.
+  readyForRetest: string
+}
+
+export interface CriterionResult {
+  criterion: Criterion
+  met: boolean
+  // The criterion, as one sentence.
+  rule: string
+  // What the plan shows against it, as one sentence.
+  actual: string
+}
+
+export interface GoNoGo {
+  verdict: "go" | "noGo"
+  criteria: CriterionResult[]
+}
+
+// No Bug of severity 1 or 2 that is not Closed, and Bugs in Resolved wait for a retest.
+export const DEFAULT_SETTINGS: PlanSettings = Object.freeze({
+  version: 1,
+  criteria: Object.freeze([Object.freeze({ kind: "openBugs", maxSeverity: 2 })]) as Criterion[],
+  readyForRetest: "Resolved",
+}) as PlanSettings
+
+// The number at the start of a Severity value, so "2 - High" is 2.
+export function severityOf(value: unknown): number | null {
+  if (typeof value !== "string") return null
+  const match = /^\s*(\d+)/.exec(value)
+  return match ? Number(match[1]) : null
+}
+
+export function isClosed(bug: Bug): boolean {
+  return bug.stateCategory === "Completed" || bug.stateCategory === "Removed"
+}
+
+// A Bug holds the go-live when its severity is at or above the level and it is not Closed. With no
+// level, because the plan has no Bug criterion, no Bug holds.
+export function holdsGoLive(bug: Bug, maxSeverity: number | null): boolean {
+  return maxSeverity !== null && bug.severity !== null && bug.severity <= maxSeverity && !isClosed(bug)
+}
+
+// The widest level of the plan's Bug criteria, so a Bug that fails any of them holds.
+export function holdingSeverity(settings: PlanSettings): number | null {
+  const levels = settings.criteria.flatMap(c => (c.kind === "openBugs" ? [c.maxSeverity] : []))
+  return levels.length ? Math.max(...levels) : null
+}
+
+export function goNoGo(settings: PlanSettings, counts: Counts, bugs: readonly Bug[]): GoNoGo {
+  const criteria = settings.criteria.map(c => evaluate(c, counts, bugs))
+  return { verdict: criteria.every(c => c.met) ? "go" : "noGo", criteria }
+}
+
+function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[]): CriterionResult {
+  switch (criterion.kind) {
+    case "openBugs": {
+      const holding = bugs.filter(b => holdsGoLive(b, criterion.maxSeverity)).length
+      const levels = criterion.maxSeverity === 1 ? "1" : `1 to ${criterion.maxSeverity}`
+      return {
+        criterion,
+        met: holding === 0,
+        rule: `Every Bug of severity ${levels} is Closed.`,
+        actual: holding === 0 ? "No Bug holds the go-live." : `${holding} ${holding === 1 ? "Bug holds" : "Bugs hold"} the go-live.`,
+      }
+    }
+    case "passRate": {
+      const percent = passPercent(counts)
+      return {
+        criterion,
+        met: percent >= criterion.atLeast,
+        rule: `At least ${criterion.atLeast}% of the points pass.`,
+        actual: `${percent}% of the points pass.`,
+      }
+    }
+    case "failed":
+      return limit(criterion, counts.failed, "No point fails.", n => (n === 1 ? "1 point fails." : `${n} points fail.`))
+    case "blocked":
+      return limit(criterion, counts.blocked, "No point is blocked.", n => (n === 1 ? "1 point is blocked." : `${n} points are blocked.`))
+    case "notRun":
+      return limit(criterion, counts.notRun, "Every point has run.", n => (n === 1 ? "1 point is not run." : `${n} points are not run.`))
+  }
+}
+
+// A criterion that allows at most so many points: the rule and the count read in the same words.
+function limit(criterion: Criterion & { atMost: number }, count: number, none: string, some: (n: number) => string): CriterionResult {
+  return {
+    criterion,
+    met: count <= criterion.atMost,
+    rule: criterion.atMost === 0 ? none : `At most ${some(criterion.atMost)}`,
+    actual: count === 0 ? none : some(count),
+  }
+}
+
+export interface ReadSettings {
+  settings: PlanSettings
+  // Each thing wrong with the saved document, as one sentence.
+  problems: string[]
+}
+
+// Reads a saved settings document, which may be old or edited by hand. Each part it cannot use falls
+// back to the default, and each problem is named so the page can show it above the go/no-go.
+export function readPlanSettings(raw: unknown): ReadSettings {
+  if (raw === undefined || raw === null) return { settings: DEFAULT_SETTINGS, problems: [] }
+  if (!isRecord(raw)) return { settings: DEFAULT_SETTINGS, problems: ["The saved settings cannot be read, so the defaults apply."] }
+  if (typeof raw.version === "number" && raw.version > 1) {
+    return { settings: DEFAULT_SETTINGS, problems: ["The saved settings are from a newer version of this page, so the defaults apply."] }
+  }
+
+  const problems: string[] = []
+  let criteria: Criterion[] = []
+  if (Array.isArray(raw.criteria)) {
+    raw.criteria.forEach((item, i) => {
+      const read = readCriterion(item)
+      if (typeof read === "string") problems.push(`Criterion ${i + 1} ${read}, so it is left out.`)
+      else criteria.push(read)
+    })
+  } else if (raw.criteria !== undefined) {
+    problems.push("The saved criteria are not a list, so the default criterion applies.")
+  }
+  if (criteria.length === 0) criteria = DEFAULT_SETTINGS.criteria
+
+  let readyForRetest = DEFAULT_SETTINGS.readyForRetest
+  if (typeof raw.readyForRetest === "string" && raw.readyForRetest.trim()) readyForRetest = raw.readyForRetest.trim()
+  else if (typeof raw.readyForRetest === "string") problems.push(`The saved ready-for-retest state is empty, so ${readyForRetest} applies.`)
+  else if (raw.readyForRetest !== undefined) problems.push(`The saved ready-for-retest state is not a state name, so ${readyForRetest} applies.`)
+
+  const unchanged = criteria === DEFAULT_SETTINGS.criteria && readyForRetest === DEFAULT_SETTINGS.readyForRetest
+  return { settings: unchanged ? DEFAULT_SETTINGS : { version: 1, criteria, readyForRetest }, problems }
+}
+
+// A criterion, or the reason it cannot be used, finishing the sentence "Criterion 2 ...".
+function readCriterion(item: unknown): Criterion | string {
+  if (!isRecord(item)) return "is not a criterion"
+  switch (item.kind) {
+    case "openBugs":
+      return isWhole(item.maxSeverity) && item.maxSeverity >= 1 && item.maxSeverity <= 4
+        ? { kind: "openBugs", maxSeverity: item.maxSeverity }
+        : "needs a severity level from 1 to 4"
+    case "passRate":
+      return typeof item.atLeast === "number" && item.atLeast >= 0 && item.atLeast <= 100
+        ? { kind: "passRate", atLeast: item.atLeast }
+        : "needs a percent from 0 to 100"
+    case "failed":
+    case "blocked":
+    case "notRun":
+      return isWhole(item.atMost) && item.atMost >= 0 ? { kind: item.kind, atMost: item.atMost } : "needs a whole number of points, 0 or more"
+    default:
+      return "has a kind this page does not know"
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function isWhole(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value)
+}

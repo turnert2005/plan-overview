@@ -1,0 +1,171 @@
+// The facts of one test plan and the counts drawn from them. Pure: no SDK, no DOM, no clock.
+// src/adapt.ts turns Azure DevOps responses into these shapes, so every rule here is tested
+// on plain data.
+
+export type Outcome = "passed" | "failed" | "blocked" | "notRun" | "notApplicable"
+
+export interface Person {
+  name: string
+}
+
+export interface Suite {
+  id: number
+  name: string
+  // The suite this one sits under, or null at the plan's root.
+  parentId: number | null
+  // The requirement of a requirement-based suite, or null.
+  requirementId: number | null
+}
+
+// One test case in one suite and one configuration, with its current outcome.
+export interface Point {
+  id: number
+  suiteId: number
+  caseId: number
+  caseTitle: string
+  configuration: string
+  tester: Person | null
+  outcome: Outcome
+}
+
+// One result of one test run.
+export interface Result {
+  id: number
+  runId: number
+  pointId: number | null
+  caseId: number
+  outcome: Outcome
+  // When the result was completed, as an ISO 8601 time.
+  completed: string
+  configuration: string
+  build: { id: number; number: string } | null
+  comment: string
+  // The Bugs this result is associated with.
+  bugIds: number[]
+}
+
+export type StateCategory = "Proposed" | "InProgress" | "Resolved" | "Completed" | "Removed"
+
+export interface Bug {
+  id: number
+  title: string
+  state: string
+  // The category of its state in its work item type, which says whether it is Closed.
+  stateCategory: StateCategory
+  severity: number | null
+  assignedTo: Person | null
+  // The target date, as yyyy-mm-dd, or null.
+  targetDate: string | null
+  // The cases of the plan this Bug fails.
+  caseIds: number[]
+}
+
+export interface Counts {
+  passed: number
+  failed: number
+  blocked: number
+  notRun: number
+  notApplicable: number
+  total: number
+}
+
+export interface CaseRow {
+  caseId: number
+  title: string
+  counts: Counts
+  runs: Runs
+}
+
+export interface SuiteRow {
+  id: number
+  name: string
+  depth: number
+  requirementId: number | null
+  counts: Counts
+  cases: CaseRow[]
+}
+
+// A case's results that passed, out of those that passed, failed or were blocked.
+export interface Runs {
+  passed: number
+  of: number
+}
+
+const FAILED = new Set(["failed", "error", "timeout", "aborted", "inconclusive", "warning"])
+
+// Sorts an outcome as Azure DevOps names it into the five the page shows. A result that never ran,
+// is running or is paused counts as not run.
+export function outcomeOf(name: string | undefined): Outcome {
+  const key = (name ?? "").toLowerCase()
+  if (key === "passed") return "passed"
+  if (FAILED.has(key)) return "failed"
+  if (key === "blocked") return "blocked"
+  if (key === "notapplicable") return "notApplicable"
+  return "notRun"
+}
+
+export function emptyCounts(): Counts {
+  return { passed: 0, failed: 0, blocked: 0, notRun: 0, notApplicable: 0, total: 0 }
+}
+
+export function countOutcomes(items: readonly { outcome: Outcome }[]): Counts {
+  const counts = emptyCounts()
+  for (const item of items) {
+    counts[item.outcome]++
+    counts.total++
+  }
+  return counts
+}
+
+// The whole percent that passed of the points that apply, rounded down so 99.9 never reads as 100.
+export function passPercent(counts: Counts): number {
+  const applicable = counts.total - counts.notApplicable
+  return applicable === 0 ? 0 : Math.floor((counts.passed * 100) / applicable)
+}
+
+export function caseRuns(results: readonly Result[]): Map<number, Runs> {
+  const runs = new Map<number, Runs>()
+  for (const result of results) {
+    const entry = runs.get(result.caseId) ?? { passed: 0, of: 0 }
+    if (result.outcome === "passed" || result.outcome === "failed" || result.outcome === "blocked") entry.of++
+    if (result.outcome === "passed") entry.passed++
+    runs.set(result.caseId, entry)
+  }
+  return runs
+}
+
+// The suites in tree order, each child under its parent in the order Azure DevOps gives them, each
+// with the counts of its own points and its cases.
+export function suiteRows(suites: readonly Suite[], points: readonly Point[], results: readonly Result[]): SuiteRow[] {
+  const ids = new Set(suites.map(s => s.id))
+  const children = new Map<number | null, Suite[]>()
+  for (const suite of suites) {
+    const parent = suite.parentId !== null && ids.has(suite.parentId) ? suite.parentId : null
+    children.set(parent, [...(children.get(parent) ?? []), suite])
+  }
+  const runs = caseRuns(results)
+  const rows: SuiteRow[] = []
+  const seen = new Set<number>()
+  const visit = (suite: Suite, depth: number) => {
+    if (seen.has(suite.id)) return
+    seen.add(suite.id)
+    const own = points.filter(p => p.suiteId === suite.id)
+    rows.push({ id: suite.id, name: suite.name, depth, requirementId: suite.requirementId, counts: countOutcomes(own), cases: caseRows(own, runs) })
+    for (const child of children.get(suite.id) ?? []) visit(child, depth + 1)
+  }
+  for (const root of children.get(null) ?? []) visit(root, 0)
+  // A suite caught in a loop of parents reaches no root, so it goes at the top rather than nowhere.
+  for (const suite of suites) visit(suite, 0)
+  return rows
+}
+
+function caseRows(points: readonly Point[], runs: Map<number, Runs>): CaseRow[] {
+  const byCase = new Map<number, Point[]>()
+  for (const point of points) byCase.set(point.caseId, [...(byCase.get(point.caseId) ?? []), point])
+  return [...byCase].map(([caseId, own]) => ({
+    caseId,
+    title: own[0].caseTitle,
+    counts: countOutcomes(own),
+    runs: runs.get(caseId) ?? { passed: 0, of: 0 },
+  }))
+}
