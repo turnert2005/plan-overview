@@ -1,29 +1,556 @@
 // Plan Overview: a page in the Test Plans group that shows one test plan, whether it can go live and
-// what it still needs. This first cut connects to the host and says the page is being built; the
-// sections arrive with tasks 6 to 11 of docs/plans/plan-overview-v1.md.
+// what it still needs. It reads the plan live with the viewer's own access, draws it with
+// src/render.ts, and keeps each plan's exit criteria and sign-offs in the extension's data storage.
+// The URL keeps the plan as the query value planId, and each viewer's choice of view is saved for them.
 
 import * as SDK from "azure-devops-extension-sdk"
+import {
+  CommonServiceIds, getClient, type IExtensionDataManager, type IExtensionDataService, type IHostNavigationService, type ILocationService, type IProjectPageService,
+} from "azure-devops-extension-api"
+import { TestRestClient, type TestCaseResult, type TestRun } from "azure-devops-extension-api/Test"
+import { TestPlanRestClient, type TestPlan } from "azure-devops-extension-api/TestPlan"
+import { WorkItemTrackingRestClient, type WorkItem } from "azure-devops-extension-api/WorkItemTracking"
+
+import {
+  analyticsBase, bugIdsOf, bugsOf, caseLinksOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, planChoices, planIdOf, planInfoOf,
+  pointsOf, readLayout, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, type StateCategories,
+} from "./adapt"
+import { draftOf, editorHtml, readDraft, settingsOf, type CriteriaDraft } from "./editor"
+import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "./gonogo"
+import type { Result } from "./model"
+import { overview, type Overview, type PlanFacts } from "./overview"
+import { pageHtml, TABS, type Layout, type PageView, type TabId, isTabId } from "./render"
+import { addSignoff, makeSignoff, readSignoffs } from "./signoff"
+import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
+import { escapeHtml } from "./words"
+
+// The collections of the extension's data storage, each with one document per plan, keyed by its id.
+const SETTINGS = "plan-settings"
+const SIGNOFFS = "plan-signoffs"
+// The viewer's own choice of view, saved for them alone.
+const VIEW_KEY = "view"
+
+const DAY_MS = 86_400_000
+const SAVE_TIMEOUT_MS = 15_000
+// At most this many reads at once, so a plan with many runs does not flood Azure DevOps.
+const READS_AT_ONCE = 6
+// A guard against a page token that never ends.
+const MAX_PAGES = 200
+const RUN_PAGE = 100
+// The most results a read gives when it asks for their work items.
+const RESULT_PAGE = 200
+const ID_BATCH = 200
+// The numbers of the REST clients' enums: ResultDetails.WorkItems, WorkItemExpand.Relations and
+// WorkItemErrorPolicy.Omit, which leaves out a work item that cannot be read instead of failing.
+const RESULTS_WITH_BUGS = 2
+const WITH_RELATIONS = 1
+const OMIT_MISSING = 2
+const LINKED_FIELDS = ["System.WorkItemType", "System.Title", "System.State", "System.AssignedTo"]
+
+interface Loaded {
+  project: string
+  collectionUrl: string
+  plans: { id: number; name: string }[]
+  facts: PlanFacts
+  settings: PlanSettings
+  settingsEtag: number | undefined
+  // The Bug states the project knows, offered for the ready-for-retest state.
+  states: string[]
+  // What the page could not read, by where it came from, one sentence each.
+  notes: { reads: string[]; settings: string[]; signoffs: string[] }
+  since: string
+  today: string
+}
 
 const root = (): HTMLElement => document.getElementById("root") as HTMLElement
+let loaded: Loaded | null = null
+let current: Overview | null = null
+let layout: Layout = "page"
+let tab: TabId = "summary"
+let signoffDraft: PageView["signoff"]
+let loads = 0
+let saving = false
 
-function showMessage(text: string): void {
-  const line = document.createElement("p")
-  line.className = "po-status"
-  line.setAttribute("role", "status")
-  line.textContent = text
-  root().replaceChildren(line)
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+function showMessage(text: string, alert = false): void {
+  root().innerHTML = `<p class="po-status" role="${alert ? "alert" : "status"}">${escapeHtml(text)}</p>`
   SDK.resize()
+}
+
+// ---- Azure DevOps services ----
+
+let manager: Promise<IExtensionDataManager> | null = null
+
+// The data manager, made once and kept, so a save does not wait for a new handshake.
+function dataManager(): Promise<IExtensionDataManager> {
+  manager ??= (async () => {
+    const service = await SDK.getService<IExtensionDataService>(CommonServiceIds.ExtensionDataService)
+    return service.getExtensionDataManager(SDK.getExtensionContext().id, await SDK.getAccessToken())
+  })()
+  manager.catch(() => { manager = null })
+  return manager
+}
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Azure DevOps did not answer within ${ms / 1000} seconds.`)), ms)
+    work.then(v => { clearTimeout(timer); resolve(v) }, e => { clearTimeout(timer); reject(e) })
+  })
+}
+
+const isConflict = (error: unknown) => /etag|conflict|409|already exists/i.test(messageOf(error))
+const isMissing = (error: unknown) => /404|not found|does not exist/i.test(messageOf(error))
+const etagOf = (doc: unknown) => (doc && typeof doc === "object" ? (doc as { __etag?: number }).__etag : undefined)
+
+// A saved document, or null when there is none yet.
+async function readDoc(collection: string, id: string): Promise<unknown> {
+  try {
+    return (await (await dataManager()).getDocument(collection, id, { defaultValue: null })) ?? null
+  } catch (error) {
+    if (isMissing(error)) return null
+    throw error
+  }
+}
+
+// Saves a document over the one read with its etag, or as a new one when none was read, so a save
+// never writes over a change it has not seen.
+async function writeDoc(collection: string, doc: { id: string; [key: string]: unknown }, etag: number | undefined): Promise<unknown> {
+  const m = await dataManager()
+  return withTimeout(etag === undefined ? m.createDocument(collection, doc) : m.setDocument(collection, { ...doc, __etag: etag }), SAVE_TIMEOUT_MS)
+}
+
+async function navigation(): Promise<IHostNavigationService> {
+  return SDK.getService<IHostNavigationService>(CommonServiceIds.HostNavigationService)
+}
+
+async function queryValues(): Promise<Record<string, string>> {
+  try {
+    return (await (await navigation()).getQueryParams()) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+async function keepPlanInUrl(planId: number): Promise<void> {
+  try {
+    ;(await navigation()).setQueryParams({ planId: String(planId) })
+  } catch (error) {
+    console.warn("Plan Overview could not put the plan in the URL.", error)
+  }
+}
+
+async function projectName(): Promise<string> {
+  const project = SDK.getWebContext().project ?? (await (await SDK.getService<IProjectPageService>(CommonServiceIds.ProjectPageService)).getProject())
+  if (!project?.name) throw new Error("This page has no project, so it cannot find a test plan.")
+  return project.name
+}
+
+async function collectionUrl(): Promise<string> {
+  try {
+    const url = await (await SDK.getService<ILocationService>(CommonServiceIds.LocationService)).getServiceLocation()
+    if (url) return url.endsWith("/") ? url : `${url}/`
+  } catch (error) {
+    console.warn("Plan Overview could not read the collection's address.", error)
+  }
+  return `https://dev.azure.com/${encodeURIComponent(SDK.getHost().name)}/`
+}
+
+// ---- Reading a plan ----
+
+type Paged<T> = T[] & { continuationToken?: string | null }
+
+async function allPages<T>(read: (token: string | undefined) => Promise<Paged<T>>): Promise<T[]> {
+  const all: T[] = []
+  let token: string | undefined
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const batch = await read(token)
+    all.push(...(batch ?? []))
+    token = batch?.continuationToken || undefined
+    if (!token) break
+  }
+  return all
+}
+
+async function allSkipped<T>(size: number, read: (skip: number) => Promise<T[]>): Promise<T[]> {
+  const all: T[] = []
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const batch = (await read(page * size)) ?? []
+    all.push(...batch)
+    if (batch.length < size) break
+  }
+  return all
+}
+
+// A read the page can do without: its answer, or the fallback with a note of what is missing.
+async function optional<T>(read: () => Promise<T>, fallback: T, note: string, notes: string[]): Promise<T> {
+  try {
+    return await read()
+  } catch (error) {
+    console.warn(`Plan Overview: ${note}`, error)
+    notes.push(note)
+    return fallback
+  }
+}
+
+async function workItems(ids: number[], read: (batch: number[]) => Promise<WorkItem[]>): Promise<(WorkItem | null)[]> {
+  return (await mapLimit(chunks(ids, ID_BATCH), READS_AT_ONCE, read)).flat()
+}
+
+async function readResults(project: string, planId: number): Promise<Result[]> {
+  const tests = getClient(TestRestClient)
+  const runs = await allSkipped<TestRun>(RUN_PAGE, skip => tests.getTestRuns(project, undefined, undefined, undefined, planId, false, undefined, skip, RUN_PAGE))
+  const perRun = await mapLimit(runs, READS_AT_ONCE, async run =>
+    resultsOf(await allSkipped<TestCaseResult>(RESULT_PAGE, skip => tests.getTestResults(project, run.id, RESULTS_WITH_BUGS, skip, RESULT_PAGE)), run.id))
+  return perRun.flat()
+}
+
+// The project's Bug types and the category of each of their states.
+async function readBugTypes(project: string): Promise<{ types: Set<string>; categories: StateCategories; states: string[] }> {
+  const wit = getClient(WorkItemTrackingRestClient)
+  const category = await wit.getWorkItemTypeCategory(project, "Microsoft.BugCategory")
+  const types = (category?.workItemTypes ?? []).map(t => t.name).filter(Boolean)
+  if (!types.length) throw new Error("The project names no Bug type.")
+  const categories = new Map<string, Map<string, string>>()
+  const states: string[] = []
+  await Promise.all(types.map(async type => {
+    try {
+      const list = await wit.getWorkItemTypeStates(project, type)
+      categories.set(type, new Map(list.map(s => [s.name, s.category])))
+      for (const s of list) if (!states.includes(s.name)) states.push(s.name)
+    } catch (error) {
+      console.warn(`Plan Overview could not read the states of ${type}.`, error)
+    }
+  }))
+  return { types: new Set(types), categories, states }
+}
+
+async function readAnalytics(base: string, project: string, plan: { id: number; startDate: string | null }, today: string): Promise<TrendDay[]> {
+  const token = await SDK.getAccessToken()
+  const apply = trendApply(plan.id, trendStart(plan.startDate, today), today)
+  let status = 0
+  for (const version of ["v4.0-preview", "v3.0-preview"]) {
+    const response = await fetch(trendUrl(base, project, version, apply), { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } })
+    if (response.ok) return readTrend(await response.json())
+    status = response.status
+    if (status === 401 || status === 403) break
+  }
+  throw new Error(`Analytics answered ${status}.`)
+}
+
+async function readPlan(requested: number | null): Promise<Loaded | null> {
+  const [project, collection] = await Promise.all([projectName(), collectionUrl()])
+  const testPlans = getClient(TestPlanRestClient)
+  const wit = getClient(WorkItemTrackingRestClient)
+  const notes: Loaded["notes"] = { reads: [], settings: [], signoffs: [] }
+
+  const { plans, defaultId } = planChoices(await allPages(token => testPlans.getTestPlans(project, undefined, token, false, false)))
+  let plan: TestPlan | null = null
+  if (requested !== null) {
+    try {
+      plan = await testPlans.getTestPlanById(project, requested)
+    } catch (error) {
+      console.warn("Plan Overview could not open the plan in the link.", error)
+    }
+    if (!plan?.id) notes.reads.push(`Plan ${requested} from the link could not be opened in this project, so the plan changed last opens instead.`)
+  }
+  if (!plan?.id) {
+    if (defaultId === null) {
+      showMessage("This project has no test plans yet. Create a test plan in Test Plans, then open this page again.")
+      return null
+    }
+    plan = await testPlans.getTestPlanById(project, defaultId)
+  }
+  const planId = plan.id
+  if (planId !== requested) void keepPlanInUrl(planId)
+
+  const info = planInfoOf(plan)
+  const today = localDay(new Date())
+  const since = new Date(Date.now() - DAY_MS)
+  const rootSuiteId = plan.rootSuite?.id
+
+  const [suites, points, results, bugTypes, planItem, trend, savedSettings, savedSignoffs] = await Promise.all([
+    allPages(token => testPlans.getTestSuitesForPlan(project, planId, 0, token, false)).then(suitesOf),
+    rootSuiteId ? allPages(token => testPlans.getPointsList(project, planId, rootSuiteId, undefined, undefined, token, true, true, true)).then(p => pointsOf(p, rootSuiteId)) : Promise.resolve([]),
+    readResults(project, planId),
+    optional(() => readBugTypes(project), { types: new Set(["Bug"]), categories: new Map(), states: [] },
+      "The project's Bug types could not be read, so only work items of type Bug count as Bugs.", notes.reads),
+    optional(() => wit.getWorkItem(planId, undefined, undefined, undefined, WITH_RELATIONS), null, "The work items linked to the plan could not be read.", notes.reads),
+    optional(() => readAnalytics(analyticsBase(collection), project, info, today), null, "The trend could not be read from Analytics, so it is left out.", notes.reads),
+    optional(() => readDoc(SETTINGS, String(planId)), null, "The plan's saved exit criteria could not be read, so the default criterion applies.", notes.settings),
+    optional(() => readDoc(SIGNOFFS, String(planId)), null, "The plan's sign-offs could not be read.", notes.signoffs),
+  ])
+
+  const caseIds = [...new Set(points.map(p => p.caseId))]
+  const cases = await workItems(caseIds, ids => wit.getWorkItems(ids, undefined, undefined, undefined, WITH_RELATIONS, OMIT_MISSING))
+  const caseLinks = caseLinksOf(cases)
+  const candidates = await workItems(bugIdsOf(caseLinks, results), ids => wit.getWorkItems(ids, undefined, undefined, undefined, undefined, OMIT_MISSING))
+  const bugs = bugsOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results)
+
+  const bugIds = bugs.map(b => b.id)
+  const [bugStatesBefore, linked] = await Promise.all([
+    optional(async () => statesBeforeOf(await workItems(bugIds, ids => wit.getWorkItems(ids, undefined, ["System.State"], since, undefined, OMIT_MISSING))),
+      null, "The Bugs' states of yesterday could not be read.", notes.reads),
+    optional(() => workItems(linkedIdsOf(planItem), ids => wit.getWorkItems(ids, undefined, LINKED_FIELDS, undefined, undefined, OMIT_MISSING)),
+      [], "The work items linked to the plan could not be read.", notes.reads),
+  ])
+
+  const settings = readPlanSettings(savedSettings)
+  notes.settings.push(...settings.problems)
+  const signoffs = readSignoffs(savedSignoffs)
+  notes.signoffs.push(...signoffs.problems)
+  notes.reads = [...new Set(notes.reads)]
+
+  const states = [...bugTypes.states]
+  for (const name of [...bugs.map(b => b.state), settings.settings.readyForRetest]) if (name && !states.includes(name)) states.push(name)
+
+  return {
+    project,
+    collectionUrl: collection,
+    plans,
+    facts: { plan: info, suites, points, results, bugs, bugStatesBefore, trend, tasks: tasksOf(linked), signoffs: signoffs.signoffs },
+    settings: settings.settings,
+    settingsEtag: etagOf(savedSettings),
+    states,
+    notes,
+    since: since.toISOString(),
+    today,
+  }
+}
+
+// Reads a plan and draws it. A read started later wins over one still running.
+async function load(requested: number | null, focus?: string): Promise<void> {
+  const mine = ++loads
+  showMessage(loaded ? "Reading the plan again." : "Reading the plan.")
+  try {
+    const data = await readPlan(requested)
+    if (mine !== loads || !data) return
+    loaded = data
+    draw(focus)
+  } catch (error) {
+    if (mine !== loads) return
+    console.error("Plan Overview could not read the plan.", error)
+    showMessage(`Plan Overview could not read the plan: ${messageOf(error)}`, true)
+  }
+}
+
+// ---- Drawing ----
+
+function view(data: Loaded): PageView {
+  return {
+    layout,
+    tab,
+    plans: data.plans,
+    notes: [...data.notes.settings, ...data.notes.signoffs, ...data.notes.reads],
+    workItemUrl: id => `${data.collectionUrl}${encodeURIComponent(data.project)}/_workitems/edit/${id}`,
+    viewer: SDK.getUser().displayName ?? "",
+    today: data.today,
+    locale: navigator.language,
+    signoff: signoffDraft,
+  }
+}
+
+function draw(focus?: string): void {
+  if (!loaded) return
+  current = overview(loaded.facts, loaded.settings, loaded.since)
+  root().innerHTML = pageHtml(current, view(loaded))
+  if (focus) root().querySelector<HTMLElement>(focus)?.focus()
+  SDK.resize()
+}
+
+function drawEditor(draft: CriteriaDraft, problems: string[] = [], focus = "select, input"): void {
+  if (!loaded) return
+  root().innerHTML = editorHtml(draft, { planName: loaded.facts.plan.name, states: loaded.states, problems })
+  root().querySelector<HTMLElement>(focus)?.focus()
+  SDK.resize()
+}
+
+// Dark themes get the page's own darker steps of its outcome colors.
+function followTheme(): void {
+  document.body.classList.toggle("po-dark", isDarkBackground(getComputedStyle(document.body).backgroundColor))
+}
+
+function busy(form: HTMLFormElement, text: string): void {
+  const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')
+  if (button) {
+    button.disabled = true
+    button.textContent = text
+  }
+}
+
+// ---- Saving ----
+
+async function saveCriteria(form: HTMLFormElement): Promise<void> {
+  if (!loaded || saving) return
+  const draft = readDraft(new FormData(form))
+  const { settings, problems } = settingsOf(draft)
+  if (!settings) return drawEditor(draft, problems)
+  saving = true
+  busy(form, "Saving")
+  const id = String(loaded.facts.plan.id)
+  try {
+    const saved = await writeDoc(SETTINGS, { id, ...settings }, loaded.settingsEtag)
+    loaded.settings = settings
+    loaded.settingsEtag = etagOf(saved)
+    loaded.notes.settings = []
+    draw('[data-action="edit"]')
+  } catch (error) {
+    if (isConflict(error)) {
+      // Take the newer document, so a second save replaces it knowingly.
+      const newer = await readDoc(SETTINGS, id).catch(() => null)
+      loaded.settings = readPlanSettings(newer).settings
+      loaded.settingsEtag = etagOf(newer)
+      drawEditor(draft, ["Someone else saved this plan's exit criteria while you edited them. Save again to replace theirs with yours, or cancel to see theirs."])
+    } else {
+      drawEditor(draft, [`The exit criteria were not saved: ${messageOf(error)}`])
+    }
+  } finally {
+    saving = false
+  }
+}
+
+async function signOff(form: HTMLFormElement): Promise<void> {
+  if (!loaded || !current || saving) return
+  const values = new FormData(form)
+  const role = String(values.get("role") ?? "")
+  const note = String(values.get("note") ?? "")
+  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note }, new Date().toISOString(), current.gonogo.verdict, current.counts)
+  if (!made.signoff) {
+    signoffDraft = { role, note, problems: made.problems }
+    return draw('[name="role"]')
+  }
+  saving = true
+  busy(form, "Signing off")
+  const id = String(loaded.facts.plan.id)
+  try {
+    // Each try reads the record afresh, so a sign-off made by someone else meanwhile is kept.
+    for (let tries = 1; ; tries++) {
+      const saved = await readDoc(SIGNOFFS, id)
+      const record = addSignoff(saved, made.signoff)
+      if (!record) throw new Error("the saved sign-offs are from a newer version of this page.")
+      try {
+        const written = await writeDoc(SIGNOFFS, { id, ...record }, etagOf(saved))
+        const read = readSignoffs(written ?? record)
+        loaded.facts.signoffs = read.signoffs
+        loaded.notes.signoffs = read.problems
+        break
+      } catch (error) {
+        if (tries < 3 && isConflict(error)) continue
+        throw error
+      }
+    }
+    signoffDraft = undefined
+    draw('[data-action="print"]')
+  } catch (error) {
+    signoffDraft = { role, note, problems: [`The sign-off was not saved: ${messageOf(error)}`] }
+    draw('[name="role"]')
+  } finally {
+    saving = false
+  }
+}
+
+async function saveView(value: Layout): Promise<void> {
+  try {
+    await (await dataManager()).setValue(VIEW_KEY, value, { scopeType: "User" })
+  } catch (error) {
+    console.warn("Plan Overview could not save your choice of view.", error)
+  }
+}
+
+async function readView(): Promise<Layout> {
+  try {
+    return readLayout(await (await dataManager()).getValue<string>(VIEW_KEY, { scopeType: "User", defaultValue: "page" }))
+  } catch {
+    return "page"
+  }
+}
+
+// ---- Controls ----
+
+function showTab(next: TabId): void {
+  tab = next
+  draw(`#po-tab-${next}`)
+}
+
+function onClick(event: MouseEvent): void {
+  const button = (event.target as HTMLElement).closest("button")
+  if (!button || !loaded) return
+  const form = button.closest("form") as HTMLFormElement | null
+  const action = button.dataset.action
+  if (button.dataset.layout === "page" || button.dataset.layout === "tabs") {
+    layout = button.dataset.layout
+    draw(`[data-layout="${layout}"]`)
+    void saveView(layout)
+  } else if (button.dataset.tab !== undefined && isTabId(button.dataset.tab)) {
+    showTab(button.dataset.tab)
+  } else if (action === "refresh") {
+    void load(loaded.facts.plan.id, '[data-action="refresh"]')
+  } else if (action === "edit") {
+    drawEditor(draftOf(loaded.settings))
+  } else if (action === "print") {
+    window.print()
+  } else if (action === "cancel") {
+    draw('[data-action="edit"]')
+  } else if (action === "defaults") {
+    drawEditor(draftOf(DEFAULT_SETTINGS))
+  } else if (form && action === "add-criterion") {
+    const draft = readDraft(new FormData(form))
+    draft.rows.push({ kind: "failed", value: "0" })
+    drawEditor(draft, [], `[name="kind-${draft.rows.length - 1}"]`)
+  } else if (form && action === "remove-criterion") {
+    const draft = readDraft(new FormData(form))
+    const index = Number(button.dataset.index)
+    draft.rows = draft.rows.filter((_, i) => i !== index)
+    drawEditor(draft, [], draft.rows.length ? `[name="kind-${Math.min(index, draft.rows.length - 1)}"]` : '[data-action="add-criterion"]')
+  }
+}
+
+function onChange(event: Event): void {
+  const select = event.target as HTMLElement
+  if (!(select instanceof HTMLSelectElement) || !select.hasAttribute("data-plan")) return
+  const planId = Number(select.value)
+  if (!Number.isInteger(planId) || planId <= 0) return
+  signoffDraft = undefined
+  void keepPlanInUrl(planId)
+  void load(planId, "[data-plan]")
+}
+
+function onSubmit(event: Event): void {
+  const form = event.target as HTMLFormElement
+  event.preventDefault()
+  if (form.dataset.form === "criteria") void saveCriteria(form)
+  else if (form.dataset.form === "signoff") void signOff(form)
+}
+
+// Arrow keys, Home and End move between the tabs, as a tab list does.
+function onKeyDown(event: KeyboardEvent): void {
+  if ((event.target as HTMLElement).getAttribute("role") !== "tab") return
+  const i = TABS.indexOf(tab)
+  const moves: Record<string, number> = { ArrowRight: (i + 1) % TABS.length, ArrowLeft: (i - 1 + TABS.length) % TABS.length, Home: 0, End: TABS.length - 1 }
+  const next = moves[event.key]
+  if (next === undefined) return
+  event.preventDefault()
+  showTab(TABS[next])
 }
 
 async function main(): Promise<void> {
   await SDK.init({ loaded: false, applyTheme: true })
   await SDK.ready()
-  showMessage("Plan Overview is being built.")
+  followTheme()
+  window.addEventListener("themeApplied", followTheme)
+  const page = root()
+  page.addEventListener("click", onClick)
+  page.addEventListener("change", onChange)
+  page.addEventListener("submit", onSubmit)
+  page.addEventListener("keydown", onKeyDown)
+  const [view, query] = await Promise.all([readView(), queryValues()])
+  layout = view
+  await load(planIdOf(query))
   await SDK.notifyLoadSucceeded()
 }
 
 void main().catch(async (error: unknown) => {
-  const text = error instanceof Error ? error.message : String(error)
-  showMessage(`Plan Overview could not load: ${text}`)
+  const text = messageOf(error)
+  showMessage(`Plan Overview could not load: ${text}`, true)
   await SDK.notifyLoadFailed(text)
 })
