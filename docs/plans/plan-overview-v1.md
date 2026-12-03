@@ -172,8 +172,8 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 5 | Tell the Claude session that asked for the page that the repository builds, tests and holds its plan. | Done 2026-12-03. |
 | 6 | Bugs ranked by cases held, the retest queue, the blocked list and the "What is needed" band, test-first. | Done 2026-12-03. |
 | 7 | The trend from Analytics and its forecast, test-first. | Done 2026-12-03. |
-| 8 | Since yesterday, and builds and configurations, test-first. | Not started. |
-| 9 | The sign-off record and its print view, test-first. | Not started. |
+| 8 | Since yesterday, and builds and configurations, test-first. | Done 2026-12-03. |
+| 9 | The sign-off record and its print view, test-first. | The record is done 2026-12-03, and the print view comes with task 10. |
 | 10 | The drawing of every section in both views, with escaping, test-first. | Not started. |
 | 11 | The hub glue: the plan picker and its URL, the REST and Analytics reads, and storage. | Not started. |
 | 12 | A local preview in light and dark in both views, and the listing assets. | Not started. |
@@ -194,6 +194,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 - How long a plan with many runs takes to load, since each run's results are a separate read.
 - Who may write the extension's data storage in an organization, which Microsoft does not document.
 - How many days of trend the sandbox plan shows, since Analytics takes one snapshot a day and cannot be backdated.
+- Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
 
 ## Progress notes
 
@@ -205,3 +206,5 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-03 | The installed tfx adds a `galleryFlags` override to the manifest's list, while the key `public: false` removes the Public flag, so the publish script uses that key. |
 | 2026-12-03 | The SDK's REST client asks for enums as numbers, so a test point's outcome arrives as a number and is read as one. |
 | 2026-12-03 | Tasks 6 and 7 add the ranked Bugs, the retest queue, the blocked list, the trend and its forecast, and 51 tests pass. |
+| 2026-12-03 | Tasks 8 and 9 add since yesterday, builds and configurations and the sign-off record, and 73 tests pass. |
+| 2026-12-03 | An invented sample plan fills every section, for the preview and the drawing tests. |
