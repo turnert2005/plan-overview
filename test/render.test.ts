@@ -1,0 +1,304 @@
+// The drawing of the page (src/render.ts): the header, the go/no-go, the "What is needed" band and
+// every section, in the one-page view and the tab view, and the sign-off sheet that prints. Every
+// plan, person and work item here is invented.
+
+import { describe, expect, it } from "vitest"
+
+import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
+import { overview, type PlanFacts } from "../src/overview"
+import { pageHtml, SECTIONS, TABS, type PageView, type TabId } from "../src/render"
+import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "../src/sample"
+
+const VIEW: PageView = {
+  layout: "page",
+  tab: "summary",
+  plans: [{ id: 41, name: "Checkout release" }, { id: 42, name: "Loyalty release" }],
+  notes: [],
+  workItemUrl: id => `https://example.test/items/${id}`,
+  viewer: "Reviewer B",
+  today: SAMPLE_TODAY,
+  locale: "en-US",
+  timeZone: "UTC",
+}
+
+const draw = (facts: PlanFacts = samplePlan(), view: Partial<PageView> = {}, settings: PlanSettings = DEFAULT_SETTINGS) =>
+  pageHtml(overview(facts, settings, SAMPLE_SINCE), { ...VIEW, ...view })
+
+const page = draw()
+
+// The HTML of one section, from its start to its end. Sections do not nest.
+function sectionOf(html: string, id: string): string {
+  const start = html.indexOf(`<section class="po-section" id="po-s-${id}"`)
+  if (start < 0) return ""
+  return html.slice(start, html.indexOf("</section>", start) + "</section>".length)
+}
+
+const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].length
+const withPlan = (plan: Partial<PlanFacts["plan"]>): PlanFacts => ({ ...samplePlan(), plan: { ...samplePlan().plan, ...plan } })
+
+describe("the one-page view", () => {
+  it("shows the go/no-go, the band and then every section in the plan's order", () => {
+    expect([...page.matchAll(/<h2 id="po-h-([a-z]+)"/g)].map(m => m[1])).toEqual(["gonogo", "needs", ...SECTIONS.map(s => s.id)])
+    expect(SECTIONS.map(s => s.title)).toEqual(["Outcomes", "Trend", "Bugs", "Retest queue", "Blocked", "Tasks", "Since yesterday", "Builds and configurations", "Sign-off"])
+  })
+
+  it("has no tabs", () => {
+    expect(page).not.toContain('role="tab"')
+  })
+})
+
+describe("the header", () => {
+  it("picks the plan, keeping the plan shown even when the list leaves it out", () => {
+    expect(page).toContain('<select data-plan aria-label="Test plan"><option value="41" selected>Checkout release</option><option value="42">Loyalty release</option></select>')
+    expect(draw(samplePlan(), { plans: [{ id: 42, name: "Loyalty release" }] })).toContain('<option value="41" selected>Checkout release</option><option value="42">Loyalty release</option>')
+  })
+
+  it("toggles the view, pressing the one shown", () => {
+    expect(page).toContain('data-layout="page" aria-pressed="true"')
+    expect(page).toContain('data-layout="tabs" aria-pressed="false"')
+    expect(draw(samplePlan(), { layout: "tabs" })).toContain('data-layout="tabs" aria-pressed="true"')
+  })
+
+  it("opens the criteria", () => {
+    expect(page).toContain('data-action="edit"')
+  })
+
+  it("shows each note above the go/no-go", () => {
+    const html = draw(samplePlan(), { notes: ["The saved settings cannot be read, so the defaults apply."] })
+    expect(html).toContain('<ul class="po-notes" role="status"><li>The saved settings cannot be read, so the defaults apply.</li></ul>')
+    expect(html.indexOf("po-notes")).toBeLessThan(html.indexOf('id="po-s-gonogo"'))
+    expect(page).not.toContain("po-notes")
+  })
+})
+
+describe("the go/no-go", () => {
+  const block = sectionOf(page, "gonogo")
+
+  it("gives the verdict in words beside its icon, and each criterion met or not", () => {
+    expect(block).toContain('class="po-verdict po-nogo"')
+    expect(block).toContain("<span>No go</span>")
+    expect(block).toContain("<span>Not met</span>")
+    expect(block).toContain("Every Bug of severity 1 to 2 is Closed.")
+    expect(block).toContain("2 Bugs hold the go-live.")
+  })
+
+  it("says Go when every criterion is met", () => {
+    const go = sectionOf(draw(samplePlan(), {}, { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Resolved" }), "gonogo")
+    expect(go).toContain('class="po-verdict po-go"')
+    expect(go).toContain("<span>Go</span>")
+    expect(go).toContain("<span>Met</span>")
+  })
+
+  it("shows the plan's goal, dates, days left, iteration and owner", () => {
+    expect(block).toContain("Shoppers can pay by card, by gift card and by saved card before the holiday release.")
+    expect(block).toContain("Mon 11/23 to Fri 12/11, 8 days left. Iteration Store\\Release 4. Owner Tester A.")
+  })
+
+  it("says how the dates stand when the plan ends today, has ended or has none", () => {
+    expect(sectionOf(draw(withPlan({ endDate: "2026-12-04" })), "gonogo")).toContain("Mon 11/23 to Fri 12/4, 1 day left.")
+    expect(sectionOf(draw(withPlan({ endDate: "2026-12-03" })), "gonogo")).toContain("Mon 11/23 to Thu 12/3, ending today.")
+    expect(sectionOf(draw(withPlan({ endDate: "2026-12-01" })), "gonogo")).toContain("Mon 11/23 to Tue 12/1, past its end date.")
+    expect(sectionOf(draw(withPlan({ startDate: null, endDate: null })), "gonogo")).toContain("The plan has no start or end date.")
+    expect(sectionOf(draw(withPlan({ startDate: null })), "gonogo")).toContain("Ends Fri 12/11, 8 days left.")
+    expect(sectionOf(draw(withPlan({ endDate: null })), "gonogo")).toContain("From Mon 11/23, with no end date.")
+  })
+
+  it("says so when the plan has no goal", () => {
+    expect(sectionOf(draw(withPlan({ goal: " " })), "gonogo")).toContain("The plan has no goal yet. A team writes it in the plan's description.")
+  })
+
+  it("shows the counts as a bar and in words", () => {
+    expect(block).toContain('<svg class="po-bar"')
+    expect(block).toContain("6 of 13 applicable points pass (46%).")
+  })
+})
+
+describe("the What is needed band", () => {
+  const band = sectionOf(page, "needs")
+
+  it("lists the Bugs that hold the go-live, the blocked cases and the retest queue, in that order", () => {
+    const headings = [...band.matchAll(/<h3>([^<]+)</g)].map(m => m[1].trim())
+    expect(headings).toEqual(["Bugs that hold the go-live", "Blocked cases", "Retest queue"])
+    expect(count(band, /<li>/g)).toBe(2 + 3 + 3)
+  })
+
+  it("names the owner of each", () => {
+    expect(band).toContain("Card payment declined for a valid card")
+    expect(band).toContain("Gift card service times out")
+    expect(band).toContain("Waiting for a test voucher from the payments team")
+    expect(count(band, /<span class="po-who"><span class="po-hidden">Owner: <\/span>Developer A<\/span>/g)).toBe(2)
+    expect(count(band, /<span class="po-who"><span class="po-hidden">Owner: <\/span>Tester A<\/span>/g)).toBe(4)
+  })
+
+  it("says so when a list is empty", () => {
+    const quiet = sectionOf(draw(samplePlan(), {}, { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Ready" }), "needs")
+    expect(quiet).toContain("No Bug holds the go-live.")
+    expect(quiet).toContain("No case waits for a retest.")
+  })
+})
+
+describe("the sections", () => {
+  it("shows outcomes per suite, totals with sub-suites and each case's runs", () => {
+    const outcomes = sectionOf(page, "outcomes")
+    expect(outcomes).toContain('<th scope="row" class="po-d0">Checkout release</th><td class="po-num">6</td><td class="po-num">3</td><td class="po-num">3</td><td class="po-num">1</td>')
+    for (const words of ["3 of 3 runs passed", "2 of 3 runs passed", "0 of 3 runs passed", "1 of 1 run passed", "Not run yet"]) expect(outcomes).toContain(words)
+    expect(outcomes).toContain('<a href="https://example.test/items/7" target="_blank" rel="noopener noreferrer">Requirement 7</a>')
+  })
+
+  it("draws the trend with its forecast and table, or says why not", () => {
+    const trend = sectionOf(page, "trend")
+    expect(trend).toContain('<svg class="po-trend"')
+    expect(trend).toContain("At the pace of the last 7 days, 9 of 13 applicable points pass by Fri 12/11.")
+    expect(trend).toContain("Show the trend as a table")
+    expect(sectionOf(draw({ ...samplePlan(), trend: null }), "trend")).toContain("Analytics could not be read, so the trend is not shown.")
+    expect(sectionOf(draw({ ...samplePlan(), trend: [] }), "trend")).toContain("Analytics has no daily snapshot of this plan yet.")
+    const one = sectionOf(draw({ ...samplePlan(), trend: samplePlan().trend!.slice(0, 1) }), "trend")
+    expect(one).toContain("The trend needs snapshots from two days to draw a line.")
+    expect(one).not.toContain("<svg")
+    expect(sectionOf(draw(withPlan({ endDate: null })), "trend")).toContain("The plan has no end date, so there is no forecast.")
+    expect(sectionOf(draw(withPlan({ endDate: "2026-12-01" })), "trend")).toContain("The plan's end date has passed, so there is no forecast.")
+  })
+
+  it("ranks the Bugs, with their severity, state, target date and cases", () => {
+    const bugs = sectionOf(page, "bugs")
+    expect([...bugs.matchAll(/<tr><td><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([201, 203, 202, 205, 204])
+    expect(bugs).toContain("Tue 12/8")
+    expect(bugs).toContain("Pay by saved card")
+    expect(count(bugs, /<span>Holds<\/span>/g)).toBe(2)
+  })
+
+  it("lists the retest queue with the state that fills it", () => {
+    const retest = sectionOf(page, "retest")
+    expect(retest).toContain("Failed or blocked cases whose Bug is Resolved, ready for a retest.")
+    expect(count(retest, /<tr><td>/g)).toBe(3)
+  })
+
+  it("lists each blocked case, what it waits on and who owns that", () => {
+    const blocked = sectionOf(page, "blocked")
+    expect(count(blocked, /<tr><td>/g)).toBe(3)
+    expect(blocked).toContain("Waiting for a test voucher from the payments team")
+  })
+
+  it("lists the tasks, or says there are none", () => {
+    expect(sectionOf(page, "tasks")).toContain("Load test data for gift cards")
+    expect(sectionOf(draw({ ...samplePlan(), tasks: [] }), "tasks")).toContain("No work item is linked to the test plan.")
+  })
+
+  it("shows what changed since yesterday", () => {
+    const since = sectionOf(page, "since")
+    expect(since).toContain("The 24 hours since Wed 12/2, 3:00 PM.")
+    expect(since).toContain("6 results were recorded.")
+    expect(count(since, /<tr><td>/g)).toBe(4 + 3)
+    expect(since).toContain("Not filed yet")
+    expect(sectionOf(draw({ ...samplePlan(), bugStatesBefore: null }), "since")).toContain("Azure DevOps could not say what state each Bug was in yesterday, so Bug changes are not shown.")
+  })
+
+  it("shows the builds, latest first, and the configurations when there is more than one", () => {
+    const builds = sectionOf(page, "builds")
+    expect(builds.indexOf("4.2.3")).toBeLessThan(builds.indexOf("4.2.2"))
+    expect(builds).toContain("<h3>Configurations</h3>")
+    const chromeOnly = { ...samplePlan(), points: samplePlan().points.filter(p => p.configuration === "Chrome") }
+    expect(sectionOf(draw(chromeOnly), "builds")).toContain("Every point runs on Chrome.")
+  })
+
+  it("shows the sign-offs and a form to sign off as the viewer", () => {
+    const signoff = sectionOf(page, "signoff")
+    for (const words of ["Reviewer A", "Product owner", "Wed 12/2, 5:00 PM", "38%", "Waiting on the card payment fix."]) expect(signoff).toContain(words)
+    expect(signoff).toContain('data-form="signoff"')
+    expect(signoff).toContain("Sign off as Reviewer B")
+    expect(signoff).toContain('data-action="print"')
+  })
+
+  it("keeps what was typed when a sign-off has problems", () => {
+    const signoff = sectionOf(draw(samplePlan(), { signoff: { role: "Lead", note: "Ship it.", problems: ["Keep the note to 1000 characters."] } }), "signoff")
+    expect(signoff).toContain('value="Lead"')
+    expect(signoff).toContain(">Ship it.</textarea>")
+    expect(signoff).toContain("Keep the note to 1000 characters.")
+  })
+
+  it("does not offer to sign off when the page cannot tell who the viewer is", () => {
+    const signoff = sectionOf(draw(samplePlan(), { viewer: "" }), "signoff")
+    expect(signoff).not.toContain('data-form="signoff"')
+    expect(signoff).toContain("The page could not tell who you are, so it cannot record a sign-off.")
+  })
+})
+
+describe("the tab view", () => {
+  it("has a Summary tab and one tab for each section, with one selected", () => {
+    for (const tab of TABS) {
+      const html = draw(samplePlan(), { layout: "tabs", tab })
+      const tabs = [...html.matchAll(/<button type="button" role="tab" id="po-tab-([a-z]+)"[^>]*>/g)]
+      expect(tabs.map(m => m[1])).toEqual(["summary", ...SECTIONS.map(s => s.id)])
+      const selected = tabs.filter(m => m[0].includes('aria-selected="true"'))
+      expect(selected.map(m => m[1])).toEqual([tab])
+      expect(selected[0][0]).toContain('aria-controls="po-panel"')
+      expect(selected[0][0]).toContain('tabindex="0"')
+      expect(html).toContain(`<div class="po-panel" id="po-panel" role="tabpanel" aria-labelledby="po-tab-${tab}" tabindex="0">`)
+    }
+  })
+
+  it("shows the go/no-go and the counts on the Summary tab, and one section on each other tab", () => {
+    const summary = draw(samplePlan(), { layout: "tabs", tab: "summary" })
+    expect([...summary.matchAll(/<h2 id="po-h-([a-z]+)"/g)].map(m => m[1])).toEqual(["gonogo"])
+    expect(summary).toContain("6 of 13 applicable points pass (46%).")
+    const bugs = draw(samplePlan(), { layout: "tabs", tab: "bugs" })
+    expect([...bugs.matchAll(/<h2 id="po-h-([a-z]+)"/g)].map(m => m[1])).toEqual(["bugs"])
+  })
+
+  it("counts the Bugs, the retest queue and the blocked cases on their tabs", () => {
+    const html = draw(samplePlan(), { layout: "tabs" })
+    expect(html).toMatch(/id="po-tab-bugs"[^>]*>Bugs <span class="po-badge">5<\/span>/)
+    expect(html).toMatch(/id="po-tab-retest"[^>]*>Retest queue <span class="po-badge">3<\/span>/)
+    expect(html).toMatch(/id="po-tab-blocked"[^>]*>Blocked <span class="po-badge">3<\/span>/)
+  })
+})
+
+describe("the sign-off sheet", () => {
+  it("prints the plan, the verdict, the criteria, the counts, the sign-offs and lines to sign on", () => {
+    const sheet = page.slice(page.indexOf('<div class="po-print">'))
+    for (const words of ["Sign-off sheet", "Checkout release", "Printed Thu 12/3.", "Verdict: No go.", "Every Bug of severity 1 to 2 is Closed.", "6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable", "Reviewer A", "Signature"]) {
+      expect(sheet).toContain(words)
+    }
+    expect(draw(samplePlan(), { layout: "tabs", tab: "bugs" })).toContain('<div class="po-print">')
+  })
+})
+
+describe("every view", () => {
+  const views: Partial<PageView>[] = [{ layout: "page" }, ...TABS.map((tab: TabId) => ({ layout: "tabs" as const, tab }))]
+
+  it("escapes every text from Azure DevOps or from a team", () => {
+    const evil = `<img src=x onerror=alert(1)> & "q" 'a'`
+    const escaped = "&lt;img src=x onerror=alert(1)&gt; &amp; &quot;q&quot; &#39;a&#39;"
+    const base = samplePlan()
+    const facts: PlanFacts = {
+      ...base,
+      plan: { ...base.plan, name: evil, goal: evil, iteration: evil, owner: { name: evil } },
+      suites: base.suites.map(s => ({ ...s, name: evil })),
+      points: base.points.map(p => ({ ...p, caseTitle: evil, configuration: p.configuration + evil, tester: { name: evil } })),
+      results: base.results.map(r => ({ ...r, comment: evil, configuration: r.configuration + evil, build: r.build && { ...r.build, number: evil } })),
+      bugs: base.bugs.map(b => ({ ...b, title: evil, assignedTo: { name: evil } })),
+      tasks: base.tasks.map(t => ({ ...t, type: evil, title: evil, state: evil, assignedTo: { name: evil } })),
+      signoffs: base.signoffs.map(s => ({ ...s, name: evil, role: evil, note: evil })),
+    }
+    const settings: PlanSettings = { ...DEFAULT_SETTINGS, readyForRetest: evil }
+    for (const view of views) {
+      const html = draw(facts, { ...view, plans: [{ id: 41, name: evil }], notes: [evil], viewer: evil, signoff: { role: evil, note: evil, problems: [evil] } }, settings)
+      expect(html).not.toContain("<img")
+      expect(html).toContain(escaped)
+    }
+  })
+
+  it("has no em dash or en dash", () => {
+    const sparse: PlanFacts = { ...samplePlan(), trend: null, bugStatesBefore: null, tasks: [], signoffs: [] }
+    for (const view of views) {
+      for (const facts of [samplePlan(), sparse]) {
+        for (const viewer of ["Reviewer B", ""]) expect(draw(facts, { ...view, viewer })).not.toMatch(/[\u2013\u2014]/)
+      }
+    }
+  })
+
+  it("opens every work item link in a new tab", () => {
+    expect(count(page, /<a href=/g)).toBe(count(page, /<a href="[^"]+" target="_blank" rel="noopener noreferrer">/g))
+    expect(count(page, /<a href=/g)).toBeGreaterThan(20)
+  })
+})

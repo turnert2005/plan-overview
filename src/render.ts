@@ -1,0 +1,425 @@
+// The drawing of the page: the header, the go/no-go, the "What is needed" band and every section, in
+// the one-page view or the tab view, and the sign-off sheet that prints. Pure: it returns one string of
+// HTML, and every text from Azure DevOps or from a team is escaped. The hub (src/hub.ts) wires the
+// controls through their data attributes.
+
+import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable } from "./chart"
+import type { CriterionResult } from "./gonogo"
+import { suiteTotals, type Counts, type Outcome, type Person, type PlanInfo } from "./model"
+import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
+import type { Overview } from "./overview"
+import type { Signoff } from "./signoff"
+import { daysBetween } from "./trend"
+import { countsWords, dayWords, escapeHtml as esc, OUTCOME_WORDS, plural, spanWords, timeWords } from "./words"
+
+export const SECTIONS = [
+  { id: "outcomes", title: "Outcomes" },
+  { id: "trend", title: "Trend" },
+  { id: "bugs", title: "Bugs" },
+  { id: "retest", title: "Retest queue" },
+  { id: "blocked", title: "Blocked" },
+  { id: "tasks", title: "Tasks" },
+  { id: "since", title: "Since yesterday" },
+  { id: "builds", title: "Builds and configurations" },
+  { id: "signoff", title: "Sign-off" },
+] as const
+
+export type SectionId = (typeof SECTIONS)[number]["id"]
+export type TabId = "summary" | SectionId
+export type Layout = "page" | "tabs"
+
+export const TABS: readonly TabId[] = ["summary", ...SECTIONS.map(s => s.id)]
+
+export const isTabId = (value: unknown): value is TabId => typeof value === "string" && (TABS as readonly string[]).includes(value)
+
+export interface PageView {
+  layout: Layout
+  // The tab shown in the tab view.
+  tab: TabId
+  // The plans the picker offers.
+  plans: { id: number; name: string }[]
+  // Each thing the page wants the viewer to know, such as settings it could not read, one sentence each.
+  notes: string[]
+  // The web address of a work item, by its id.
+  workItemUrl: (id: number) => string
+  // The viewer's display name, or empty when the page cannot tell.
+  viewer: string
+  // Today, as yyyy-mm-dd.
+  today: string
+  locale?: string
+  timeZone?: string
+  // What the viewer typed in the sign-off form, kept when it had problems.
+  signoff?: { role: string; note: string; problems: string[] }
+}
+
+interface Draw {
+  o: Overview
+  v: PageView
+  locale: string
+  url: (id: number) => string
+}
+
+export function pageHtml(o: Overview, view: PageView): string {
+  const d: Draw = { o, v: view, locale: view.locale ?? "en-US", url: view.workItemUrl }
+  const notes = view.notes.length ? `<ul class="po-notes" role="status">${view.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""
+  const body = view.layout === "tabs" ? tabsHtml(d) : [gonogoSection(d), needsSection(d), ...SECTIONS.map(s => sectionHtml(d, s.id))].join("")
+  return `<div class="po-screen">${headerHtml(d)}${notes}${body}</div>${printHtml(d)}`
+}
+
+// ---- Small pieces ----
+
+const link = (url: string, text: string) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`
+
+const who = (person: Person | null) =>
+  person ? `<span class="po-who"><span class="po-hidden">Owner: </span>${esc(person.name)}</span>` : `<span class="po-who po-nobody">No owner</span>`
+
+const numCell = (n: number) => `<td class="po-num${n ? "" : " po-zero"}">${n}</td>`
+
+const countCells = (c: Counts) => [c.passed, c.failed, c.blocked, c.notRun, c.notApplicable].map(numCell).join("")
+
+const COUNT_HEADS = ["Passed", "Failed", "Blocked", "Not run", "Not applicable"].map(h => `<th scope="col" class="po-num">${h}</th>`).join("")
+
+const table = (head: string, rows: string[], cls = "") =>
+  `<div class="po-scroll"><table class="po-table${cls ? ` ${cls}` : ""}"><thead><tr>${head}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`
+
+const heads = (...names: string[]) => names.map(n => `<th scope="col">${n}</th>`).join("")
+
+const empty = (text: string) => `<p class="po-empty">${text}</p>`
+
+const outcomeTag = (outcome: Outcome) => `<span class="po-tag"><span class="po-swatch ${OUTCOME_CLASS[outcome]}"></span>${OUTCOME_WORDS[outcome]}</span>`
+
+const ICON_PATHS = { yes: "M4.6 8.4l2.2 2.2 4.6-4.9", no: "M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" }
+
+const icon = (yes: boolean) =>
+  `<svg class="po-icon ${yes ? "po-icon-yes" : "po-icon-no"}" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="8"/><path d="${yes ? ICON_PATHS.yes : ICON_PATHS.no}"/></svg>`
+
+const section = (id: string, title: string, body: string) =>
+  `<section class="po-section" id="po-s-${id}" aria-labelledby="po-h-${id}"><h2 id="po-h-${id}">${title}</h2>${body}</section>`
+
+const severityWords = (severity: number | null) => (severity === null ? "No severity" : `Severity ${severity}`)
+
+// "6 of 13 applicable points pass (46%)."
+function passWords(counts: Counts, percent: number): string {
+  const applicable = counts.total - counts.notApplicable
+  if (counts.total === 0) return "The plan has no test points yet."
+  if (applicable === 0) return "No point of the plan applies."
+  return `${counts.passed} of ${applicable} applicable ${applicable === 1 ? "point passes" : "points pass"} (${percent}%).`
+}
+
+// "Mon 11/23 to Fri 12/11, 8 days left."
+function datesWords(plan: PlanInfo, today: string, locale: string): string {
+  const { startDate: start, endDate: end } = plan
+  if (!start && !end) return "The plan has no start or end date."
+  if (!end) return `From ${dayWords(start!, locale)}, with no end date.`
+  const left = daysBetween(today, end)
+  const standing = left > 0 ? `${plural(left, "day")} left` : left === 0 ? "ending today" : "past its end date"
+  return `${start ? spanWords(start, end, locale) : `Ends ${dayWords(end, locale)}`}, ${standing}.`
+}
+
+function metaWords(plan: PlanInfo, today: string, locale: string): string {
+  return [
+    datesWords(plan, today, locale),
+    plan.iteration.trim() ? `Iteration ${plan.iteration.trim()}.` : "",
+    plan.owner ? `Owner ${plan.owner.name}.` : "",
+  ].filter(Boolean).join(" ")
+}
+
+const verdictWords = (verdict: "go" | "noGo") => (verdict === "go" ? "Go" : "No go")
+
+// ---- Header ----
+
+function headerHtml({ o, v }: Draw): string {
+  const plan = o.facts.plan
+  const plans = v.plans.some(p => p.id === plan.id) ? v.plans : [{ id: plan.id, name: plan.name }, ...v.plans]
+  const options = plans.map(p => `<option value="${p.id}"${p.id === plan.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")
+  const layout = (value: string, label: string) => `<button type="button" data-layout="${value}" aria-pressed="${v.layout === value}">${label}</button>`
+  return `<header class="po-header"><h1 class="po-title">Plan Overview</h1>` +
+    `<select data-plan aria-label="Test plan">${options}</select>` +
+    `<div class="po-toggle" role="group" aria-label="Layout">${layout("page", "One page")}${layout("tabs", "Tabs")}</div>` +
+    `<span class="po-spacer"></span>` +
+    `<button type="button" data-action="refresh">Refresh</button>` +
+    `<button type="button" data-action="edit">Exit criteria</button></header>`
+}
+
+// ---- The go/no-go ----
+
+function criterionHtml(c: CriterionResult): string {
+  return `<li class="${c.met ? "po-met" : "po-unmet"}"><span class="po-state">${icon(c.met)}<span>${c.met ? "Met" : "Not met"}</span></span>` +
+    `<span class="po-rule">${esc(c.rule)}</span> <span class="po-actual">${esc(c.actual)}</span></li>`
+}
+
+function gonogoSection({ o, v, locale }: Draw): string {
+  const plan = o.facts.plan
+  const go = o.gonogo.verdict === "go"
+  const goal = plan.goal.trim()
+    ? `<p class="po-goal">${esc(plan.goal.trim())}</p>`
+    : `<p class="po-goal po-muted">The plan has no goal yet. A team writes it in the plan's description.</p>`
+  const body = `<div class="po-gonogo">` +
+    `<div class="po-decision"><p class="po-verdict ${go ? "po-go" : "po-nogo"}">${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span></p>` +
+    `<ul class="po-criteria">${o.gonogo.criteria.map(criterionHtml).join("")}</ul></div>` +
+    `<div class="po-facts">${goal}<p class="po-meta">${esc(metaWords(plan, v.today, locale))}</p>` +
+    `${outcomeBar(o.counts)}<p class="po-pass">${passWords(o.counts, o.passPercent)}</p></div></div>`
+  return section("gonogo", "Go/no-go", body)
+}
+
+// ---- The band of what is needed ----
+
+const item = (main: string, subs: string[], owners: (Person | null)[]) => {
+  const seen = new Set<string>()
+  const unique = owners.filter(p => {
+    const key = p ? `n:${p.name}` : "none"
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  return `<li><div class="po-what"><div class="po-item">${main}</div>${subs.map(s => `<div class="po-sub">${s}</div>`).join("")}</div>` +
+    `<div class="po-owners">${unique.map(who).join("")}</div></li>`
+}
+
+function holdingItem(row: BugRow, d: Draw): string {
+  const b = row.bug
+  const facts = [
+    `Bug ${b.id}`,
+    severityWords(b.severity).toLowerCase(),
+    esc(b.state),
+    b.targetDate ? `target ${dayWords(b.targetDate, d.locale)}` : "",
+    row.held ? `${plural(row.held, "case")} failed or blocked` : "",
+  ].filter(Boolean)
+  return item(link(d.url(b.id), b.title), [facts.join(", ")], [b.assignedTo])
+}
+
+const bugRefs = (bugs: readonly { id: number }[], d: Draw) => bugs.map(b => link(d.url(b.id), `Bug ${b.id}`)).join(", ")
+
+function retestItem(row: RetestRow, d: Draw): string {
+  const ready = `${bugRefs(row.bugs, d)} ${row.bugs.length === 1 ? "is" : "are"} ${esc(d.o.settings.readyForRetest)}`
+  return item(link(d.url(row.caseId), row.title), [`${esc(row.configuration)}, ${OUTCOME_WORDS[row.outcome].toLowerCase()}. ${ready}.`], [row.owner])
+}
+
+function waitsWords(w: WaitsOn, d: Draw): string {
+  if (w.kind === "bug") return `Waits on ${link(d.url(w.bug.id), `Bug ${w.bug.id}`)}, ${esc(w.bug.title)}`
+  if (w.kind === "note") return `Note: ${esc(w.text)}`
+  return "No open Bug or comment says what it waits on"
+}
+
+function blockedItem(row: BlockedRow, d: Draw): string {
+  return item(link(d.url(row.caseId), row.title), [esc(row.configuration), ...row.waitsOn.map(w => waitsWords(w, d))], row.waitsOn.map(w => w.owner))
+}
+
+function needsGroup(title: string, items: string[], none: string): string {
+  const badge = items.length ? ` <span class="po-badge">${items.length}</span>` : ""
+  return `<div class="po-need"><h3>${title}${badge}</h3>${items.length ? `<ul class="po-list">${items.join("")}</ul>` : empty(none)}</div>`
+}
+
+function needsSection(d: Draw): string {
+  const { o } = d
+  const body = `<div class="po-needs">` +
+    needsGroup("Bugs that hold the go-live", o.holding.map(r => holdingItem(r, d)), "No Bug holds the go-live.") +
+    needsGroup("Blocked cases", o.blocked.map(r => blockedItem(r, d)), "No case is blocked.") +
+    needsGroup("Retest queue", o.retest.map(r => retestItem(r, d)), "No case waits for a retest.") +
+    "</div>"
+  return section("needs", "What is needed", body)
+}
+
+// ---- The sections ----
+
+function sectionHtml(d: Draw, id: SectionId): string {
+  const title = SECTIONS.find(s => s.id === id)!.title
+  return section(id, title, SECTION_BODIES[id](d))
+}
+
+const SECTION_BODIES: Record<SectionId, (d: Draw) => string> = {
+  outcomes: outcomesBody,
+  trend: trendBody,
+  bugs: bugsBody,
+  retest: retestBody,
+  blocked: blockedBody,
+  tasks: tasksBody,
+  since: sinceBody,
+  builds: buildsBody,
+  signoff: signoffBody,
+}
+
+const depthClass = (depth: number) => `po-d${Math.min(depth, 7)}`
+
+const runsWords = (runs: { passed: number; of: number }) => (runs.of === 0 ? "Not run yet" : `${runs.passed} of ${plural(runs.of, "run")} passed`)
+
+function outcomesBody(d: Draw): string {
+  const { o } = d
+  if (!o.suites.length) return empty("The plan has no suites yet.")
+  const totals = suiteTotals(o.suites)
+  const suiteRowsHtml = o.suites.map((s, i) => {
+    const requirement = s.requirementId !== null ? ` <span class="po-req">${link(d.url(s.requirementId), `Requirement ${s.requirementId}`)}</span>` : ""
+    return `<tr><th scope="row" class="${depthClass(s.depth)}">${esc(s.name)}${requirement}</th>${countCells(totals[i])}<td class="po-barcell">${miniBar(totals[i])}</td></tr>`
+  })
+  const suites = table(`<th scope="col">Suite</th>${COUNT_HEADS}<th scope="col"><span class="po-hidden">Outcomes as a bar</span></th>`, suiteRowsHtml)
+  const caseGroups = o.suites.filter(s => s.cases.length).map(s =>
+    `<tbody><tr class="po-group"><th scope="colgroup" colspan="7">${esc(s.name)}</th></tr>` +
+    s.cases.map(c => `<tr><th scope="row" class="po-d1">${link(d.url(c.caseId), c.title)}</th>${countCells(c.counts)}<td>${runsWords(c.runs)}</td></tr>`).join("") +
+    "</tbody>").join("")
+  const cases = caseGroups
+    ? `<details class="po-details"><summary>Show each case and its runs</summary><div class="po-scroll"><table class="po-table">` +
+      `<thead><tr><th scope="col">Case</th>${COUNT_HEADS}<th scope="col">Runs</th></tr></thead>${caseGroups}</table></div></details>`
+    : ""
+  return `<p class="po-intro">Points by suite, each suite with the suites under it. A run counts when it passed, failed or was blocked.</p>${suites}${cases}`
+}
+
+function trendBody(d: Draw): string {
+  const { o, locale } = d
+  const days = o.facts.trend
+  if (days === null) return empty("Analytics could not be read, so the trend is not shown.")
+  if (days.length === 0) return empty("Analytics has no daily snapshot of this plan yet.")
+  if (days.length === 1) return empty("The trend needs snapshots from two days to draw a line.")
+  const end = o.facts.plan.endDate
+  const f = o.forecast
+  const words = f
+    ? `At the pace of the last 7 days, ${f.passed} of ${f.applicable} applicable points pass by ${dayWords(f.date, locale)}.`
+    : end
+      ? "The plan's end date has passed, so there is no forecast."
+      : "The plan has no end date, so there is no forecast."
+  return `<p class="po-intro">${words}</p>${trendLegend(f !== null)}<div class="po-chart">${trendChart(days, f, end, locale)}</div>${trendTable(days, locale)}`
+}
+
+function bugsBody(d: Draw): string {
+  const { o, locale } = d
+  if (!o.bugs.length) return empty("No Bug is linked to a case of this plan.")
+  const rows = o.bugs.map(r => {
+    const b = r.bug
+    const cases = r.cases.map(c => link(d.url(c.caseId), c.title)).join(", ")
+    return `<tr><td>${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span></td>` +
+      `<td class="po-nowrap">${severityWords(b.severity)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
+      `<td class="po-nowrap">${b.targetDate ? dayWords(b.targetDate, locale) : `<span class="po-muted">None</span>`}</td>` +
+      `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` +
+      `${numCell(r.held)}<td>${cases}</td></tr>`
+  })
+  return `<p class="po-intro">Every Bug linked to a case of the plan, most cases failed or blocked first.</p>` +
+    table(heads("Bug", "Severity", "State", "Assigned to", "Target date", "Go-live") + `<th scope="col" class="po-num">Cases failed or blocked</th>` + heads("Cases"), rows)
+}
+
+function retestBody(d: Draw): string {
+  const { o } = d
+  const intro = `<p class="po-intro">Failed or blocked cases whose Bug is ${esc(o.settings.readyForRetest)}, ready for a retest.</p>`
+  if (!o.retest.length) return intro + empty("No case waits for a retest.")
+  const rows = o.retest.map(r =>
+    `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${esc(r.configuration)}</td><td>${outcomeTag(r.outcome)}</td>` +
+    `<td>${r.bugs.map(b => `${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span>`).join("<br>")}</td><td>${who(r.owner)}</td></tr>`)
+  return intro + table(heads("Case", "Configuration", "Outcome", "Bug", "Tester"), rows)
+}
+
+function blockedBody(d: Draw): string {
+  const { o } = d
+  if (!o.blocked.length) return empty("No case is blocked.")
+  const rows = o.blocked.map(r =>
+    `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${esc(r.configuration)}</td>` +
+    `<td>${r.waitsOn.map(w => `<div>${waitsWords(w, d)}</div>`).join("")}</td>` +
+    `<td>${r.waitsOn.map(w => `<div>${who(w.owner)}</div>`).join("")}</td></tr>`)
+  return `<p class="po-intro">Each blocked point and what it waits on: its case's open Bugs, or else the comment of its latest result.</p>` +
+    table(heads("Case", "Configuration", "Waits on", "Owner"), rows)
+}
+
+function tasksBody(d: Draw): string {
+  const tasks = d.o.facts.tasks
+  if (!tasks.length) return empty("No work item is linked to the test plan.")
+  const rows = tasks.map(t =>
+    `<tr><td>${link(d.url(t.id), t.title)} <span class="po-id">${t.id}</span></td><td>${esc(t.type)}</td><td>${esc(t.state)}</td>` +
+    `<td>${t.assignedTo ? esc(t.assignedTo.name) : `<span class="po-muted">No one</span>`}</td></tr>`)
+  return table(heads("Work item", "Type", "State", "Assigned to"), rows)
+}
+
+function sinceBody(d: Draw): string {
+  const { o, v, locale } = d
+  const recorded = o.runsSince === 0 ? "No result was recorded." : o.runsSince === 1 ? "1 result was recorded." : `${o.runsSince} results were recorded.`
+  const intro = `<p class="po-intro">The 24 hours since ${esc(timeWords(o.since, locale, v.timeZone))}. ${recorded}</p>`
+  const outcomes = o.outcomeChanges.length
+    ? table(heads("Case", "Configuration", "Was", "Now", "When"), o.outcomeChanges.map(c =>
+      `<tr><td>${link(d.url(c.caseId), c.title)}</td><td>${esc(c.configuration)}</td><td>${outcomeTag(c.from)}</td><td>${outcomeTag(c.to)}</td>` +
+      `<td>${esc(timeWords(c.at, locale, v.timeZone))}</td></tr>`))
+    : empty("No point's outcome changed.")
+  const bugs = o.bugChanges === null
+    ? empty("Azure DevOps could not say what state each Bug was in yesterday, so Bug changes are not shown.")
+    : o.bugChanges.length
+      ? table(heads("Bug", "Was", "Now"), o.bugChanges.map(c =>
+        `<tr><td>${link(d.url(c.bug.id), c.bug.title)} <span class="po-id">${c.bug.id}</span></td>` +
+        `<td>${c.from === null ? `<span class="po-muted">Not filed yet</span>` : esc(c.from)}</td><td>${esc(c.to)}</td></tr>`))
+      : empty("No Bug changed state.")
+  return `${intro}<h3>Outcomes that changed</h3>${outcomes}<h3>Bugs that changed state</h3>${bugs}`
+}
+
+function buildsBody(d: Draw): string {
+  const { o, v, locale } = d
+  const builds = o.builds.length
+    ? `<p class="po-intro">The results of each build, the build with the latest result first.</p>` +
+      table(`<th scope="col">Build</th>${COUNT_HEADS}<th scope="col">Latest result</th>`, o.builds.map(b =>
+        `<tr><td>${b.build ? esc(b.build.number) : `<span class="po-muted">No build</span>`}</td>${countCells(b.counts)}<td>${esc(timeWords(b.last, locale, v.timeZone))}</td></tr>`))
+    : empty("No result is recorded yet.")
+  const configs = o.configurations
+  const configurations = configs.length === 0
+    ? empty("The plan has no test points yet.")
+    : configs.length === 1
+      ? empty(`Every point runs on ${esc(configs[0].configuration)}.`)
+      : table(`<th scope="col">Configuration</th>${COUNT_HEADS}<th scope="col"><span class="po-hidden">Outcomes as a bar</span></th>`, configs.map(c =>
+        `<tr><td>${esc(c.configuration)}</td>${countCells(c.counts)}<td class="po-barcell">${miniBar(c.counts)}</td></tr>`))
+  return `<h3>Builds</h3>${builds}<h3>Configurations</h3>${configurations}`
+}
+
+function signoffRows(signoffs: readonly Signoff[], d: Draw): string[] {
+  return signoffs.map(s =>
+    `<tr><td>${esc(s.name)}</td><td>${esc(s.role)}</td><td>${esc(timeWords(s.at, d.locale, d.v.timeZone))}</td><td>${verdictWords(s.verdict)}</td>` +
+    `<td class="po-num">${s.passPercent}%</td><td>${esc(s.note)}</td></tr>`)
+}
+
+const SIGNOFF_HEADS = heads("Name", "Role", "When", "Verdict") + `<th scope="col" class="po-num">Passing</th>` + heads("Note")
+
+function signoffBody(d: Draw): string {
+  const { o, v } = d
+  const signoffs = o.facts.signoffs
+  const list = signoffs.length ? table(SIGNOFF_HEADS, signoffRows(signoffs, d)) : empty("No one has signed off on this plan yet.")
+  const draft = v.signoff ?? { role: "", note: "", problems: [] }
+  const problems = draft.problems.length ? `<ul class="po-errors" role="alert">${draft.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""
+  const form = v.viewer.trim()
+    ? `<form class="po-form" data-form="signoff" novalidate><h3>Sign off as ${esc(v.viewer.trim())}</h3>${problems}` +
+      `<p class="po-muted">The sign-off records the verdict, ${verdictWords(o.gonogo.verdict)}, and the counts as they stand now.</p>` +
+      `<label class="po-field"><span>Role</span><input name="role" type="text" maxlength="100" autocomplete="organization-title" value="${esc(draft.role)}"></label>` +
+      `<label class="po-field"><span>Note</span><textarea name="note" maxlength="1000" rows="3">${esc(draft.note)}</textarea></label>` +
+      `<div class="po-actions"><button type="submit" class="po-primary">Sign off</button></div></form>`
+    : empty("The page could not tell who you are, so it cannot record a sign-off.")
+  return `<p class="po-intro">Who signed off on the plan, at what verdict and pass rate. A sign-off is saved with the plan and cannot be changed here.</p>` +
+    `${list}${form}<div class="po-actions"><button type="button" data-action="print">Print the sign-off sheet</button></div>`
+}
+
+// ---- The tab view ----
+
+function tabsHtml(d: Draw): string {
+  const { o, v } = d
+  const badges: Partial<Record<TabId, number>> = { bugs: o.bugs.length, retest: o.retest.length, blocked: o.blocked.length }
+  const title = (tab: TabId) => (tab === "summary" ? "Summary" : SECTIONS.find(s => s.id === tab)!.title)
+  const buttons = TABS.map(tab => {
+    const selected = tab === v.tab
+    const badge = badges[tab] ? ` <span class="po-badge">${badges[tab]}</span>` : ""
+    return `<button type="button" role="tab" id="po-tab-${tab}" data-tab="${tab}" aria-selected="${selected}"${selected ? ' aria-controls="po-panel"' : ""} tabindex="${selected ? 0 : -1}">${title(tab)}${badge}</button>`
+  }).join("")
+  const panel = v.tab === "summary" ? gonogoSection(d) : sectionHtml(d, v.tab)
+  return `<div class="po-tabs" role="tablist" aria-label="Sections">${buttons}</div>` +
+    `<div class="po-panel" id="po-panel" role="tabpanel" aria-labelledby="po-tab-${v.tab}" tabindex="0">${panel}</div>`
+}
+
+// ---- The sign-off sheet, shown only in print ----
+
+function printHtml(d: Draw): string {
+  const { o, v, locale } = d
+  const plan = o.facts.plan
+  const criteria = o.gonogo.criteria.map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")
+  const holding = o.holding.length
+    ? `<ul>${o.holding.map(r => `<li>Bug ${r.bug.id}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}. ${r.bug.assignedTo ? `Assigned to ${esc(r.bug.assignedTo.name)}.` : "Not assigned."}</li>`).join("")}</ul>`
+    : "<p>No Bug holds the go-live.</p>"
+  const signoffs = o.facts.signoffs.length
+    ? `<table class="po-table"><thead><tr>${SIGNOFF_HEADS}</tr></thead><tbody>${signoffRows(o.facts.signoffs, d).join("")}</tbody></table>`
+    : "<p>No one has signed off on this plan yet.</p>"
+  const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
+  return `<div class="po-print"><h1>Sign-off sheet</h1>` +
+    `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale))}</p><p>Printed ${dayWords(v.today, locale)}.</p>` +
+    `<h2>Verdict: ${verdictWords(o.gonogo.verdict)}.</h2><ul>${criteria}</ul>` +
+    `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>` +
+    `<h2>Bugs that hold the go-live</h2>${holding}` +
+    `<h2>Sign-offs recorded</h2>${signoffs}` +
+    `<h2>Signatures</h2><table class="po-table po-sign"><thead><tr>${heads("Name", "Role", "Signature", "Date")}</tr></thead><tbody>${lines}</tbody></table></div>`
+}
