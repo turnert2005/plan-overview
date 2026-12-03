@@ -35,6 +35,8 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 14 | What "since yesterday" means | Default: the 24 hours before the page loaded. |
 | 15 | Sample data in tests | Default: unit tests use invented sample data, and every fixture of an Azure DevOps response is captured from the sandbox organization. |
 | 16 | Private by default | Default: `npm run publish:dev` publishes a private copy, and only `--public` publishes the listing, because the manifest carries the Public flag. |
+| 17 | Analytics version | Default: `v4.0-preview`, then `v3.0-preview` when it is refused, because Microsoft's sample query needs `v3.0-preview` or later. |
+| 18 | How far back the trend reaches | Default: the plan's start, or at most 60 days, to keep the query small. |
 
 ## Layout
 
@@ -70,7 +72,7 @@ The "What is needed" band lists three things, each with its owner.
 | --- | --- | --- |
 | 1 | Go/no-go | The test plan, its points and its Bugs, with the criteria from extension data storage. |
 | 2 | Outcomes | The plan's suites and test points, and the results of the plan's test runs. |
-| 3 | Trend | The Analytics entity set `TestPointHistorySnapshot`, grouped by day and outcome. |
+| 3 | Trend | The Analytics entity set `TestPointHistorySnapshot`, filtered by plan and date and grouped by day and outcome. |
 | 4 | Bugs | The links of the plan's test cases and the Bugs associated with the plan's results. |
 | 5 | Retest queue | The Bugs of section 4 and the setting for the ready-for-retest state. |
 | 6 | Blocked | The blocked points, their cases' open Bugs and their latest results. |
@@ -90,11 +92,13 @@ The "What is needed" band lists three things, each with its owner.
 - Of several Bug criteria, the widest level decides which Bugs hold, and with no Bug criterion no Bug holds.
 - A test point's outcome sorts into passed, failed, blocked, not run or not applicable.
 - A case's pass rate counts its results that passed out of its results that passed, failed or were blocked.
-- Bugs rank by the number of cases they hold failed or blocked, then by severity, then by id.
+- Bugs rank by the number of cases they hold failed or blocked, then open before Closed, then by severity, then by id.
+- A Closed Bug holds no case, so it ranks below every open Bug that holds one.
 - The retest queue holds each failed or blocked point whose case links a Bug in the ready-for-retest state.
 - A blocked point waits on the open Bugs its case links, and each is owned by the Bug's assignee.
 - A blocked point with no open Bug waits on its latest result's comment, owned by its tester.
 - The forecast carries the average daily change in passed points over the last 7 days of the trend forward to the plan's end date.
+- The forecast is rounded down and held between none and the points that apply.
 - Every text from Azure DevOps or from a team is escaped before it is drawn.
 - Every line of the page avoids em dashes and en dashes, and a test checks it.
 
@@ -166,8 +170,8 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 3 | The data model: outcomes, counts per suite and pass rates across runs, test-first. | Done 2026-12-03. |
 | 4 | The go/no-go: Bugs that hold, each criterion, the verdict and reading saved settings, test-first. | Done 2026-12-03. |
 | 5 | Tell the Claude session that asked for the page that the repository builds, tests and holds its plan. | Done 2026-12-03. |
-| 6 | Bugs ranked by cases held, the retest queue, the blocked list and the "What is needed" band, test-first. | Not started. |
-| 7 | The trend from Analytics and its forecast, test-first. | Not started. |
+| 6 | Bugs ranked by cases held, the retest queue, the blocked list and the "What is needed" band, test-first. | Done 2026-12-03. |
+| 7 | The trend from Analytics and its forecast, test-first. | Done 2026-12-03. |
 | 8 | Since yesterday, and builds and configurations, test-first. | Not started. |
 | 9 | The sign-off record and its print view, test-first. | Not started. |
 | 10 | The drawing of every section in both views, with escaping, test-first. | Not started. |
@@ -199,3 +203,5 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-03 | The hub target `ms.vss-test-web.test-hub-group` and the scopes `vso.test`, `vso.work` and `vso.analytics` were checked against Microsoft's docs before use. |
 | 2026-12-03 | The repository builds, its type check passes and its 28 tests pass, for the data model and the go/no-go, each written before its code. |
 | 2026-12-03 | The installed tfx adds a `galleryFlags` override to the manifest's list, while the key `public: false` removes the Public flag, so the publish script uses that key. |
+| 2026-12-03 | The SDK's REST client asks for enums as numbers, so a test point's outcome arrives as a number and is read as one. |
+| 2026-12-03 | Tasks 6 and 7 add the ranked Bugs, the retest queue, the blocked list, the trend and its forecast, and 51 tests pass. |
