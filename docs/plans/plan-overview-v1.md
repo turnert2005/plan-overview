@@ -185,13 +185,13 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 11 | The hub glue: the plan picker and its URL, the REST and Analytics reads, and storage. | Done 2026-12-03. |
 | 12 | A local preview in light and dark in both views, and the listing assets. | Done 2026-12-03, with the listing's screenshots to come from the sandbox in task 16. |
 | 13 | Package the .vsix. | Done 2026-12-03. |
-| 14 | A test plan in the sandbox with every section filled. | Under way: the plan, its suites, cases, Bugs, Tasks and a first run are in, and a second run and two Bug changes follow on 2026-12-05. |
-| 15 | Publish a private copy shared with the sandbox, on Scott's word. | Done: version 0.1.2 is validated, private and shared only with the sandbox. |
-| 16 | A live check in a browser signed in as the sandbox owner, with every section filled. | Not started. |
-| 17 | Create the public GitHub repository, on Scott's word. | Not started. |
-| 18 | Publish the public listing, on Scott's word. | Not started. |
-| 19 | Tell Scott the public listing is live. | Not started. |
-| 20 | Act on the review of 2026-12-04: the default criteria, Azure DevOps Services only, and the record on the plan's work item, test-first. | Done in code 2026-12-04, to be checked live in the next private copy. |
+| 14 | A test plan in the sandbox with every section filled. | Done 2026-12-04: the plan, its suites, cases, Bugs, Tasks and one run, since Scott dropped the second day to ship 1.0.0 the same day. |
+| 15 | Publish a private copy shared with the sandbox, on Scott's word. | Done: version 0.1.3 is private and shared only with the sandbox. |
+| 16 | A live check in a browser signed in as the sandbox owner, with every section filled. | Done 2026-12-04 on version 0.1.3, as Basic + Test Plans. |
+| 17 | Create the public GitHub repository, on Scott's word. | Done 2026-12-04: `turnert2005/plan-overview` is public on GitHub. |
+| 18 | Publish the public listing, on Scott's word. | Done 2026-12-04: version 1.0.0 is public and validated, with its four screenshots. |
+| 19 | Tell Scott the public listing is live. | Done 2026-12-04. |
+| 20 | Act on the review of 2026-12-04: the default criteria, Azure DevOps Services only, and the record on the plan's work item, test-first. | Done 2026-12-04, and checked live on version 0.1.3. |
 
 ## After 1.0.0
 
@@ -209,12 +209,10 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 
 ## Open questions that only a live test answers
 
-- Whether an extension's access token with `vso.analytics` reads the Analytics OData feed from inside the hub.
 - How long a plan with many runs takes to load, since each run's results are a separate read.
 - Who may write the extension's data storage in an organization, which Microsoft does not document.
-- How many days of trend the sandbox plan shows, since Analytics takes one snapshot a day and cannot be backdated.
 - Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
-- Whether the sandbox asks its admin to authorize the new scope before it runs the next private copy, and how the Discussion entries look on the plan's work item.
+- Whether a Basic user, without Test Plans, can sign off and save the exit criteria.
 
 ## Progress notes
 
@@ -258,3 +256,12 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-04 | Scott chose to record each sign-off and criteria change on the plan's work item, since extension data storage keeps no history and no per-document permission. |
 | 2026-12-04 | A validate-only update showed that the plan's work item, of type Test Plan, takes a `System.History` entry with `op` as "add" or as the client's number 0, and its revision stayed at 1. |
 | 2026-12-04 | The installed API client has no call that adds a work item comment, so the entry goes through `updateWorkItem` and `System.History`. |
+| 2026-12-04 | Scott asked for 1.0.0 the same day, so the sandbox plan keeps one day of runs and its trend shows one day. |
+| 2026-12-04 | Scott said yes to the private copy 0.1.3, its new scope, the public GitHub repository and the public listing once the live check passes. |
+| 2026-12-04 | The sandbox listed version 0.1.3 as Pending review until its admin authorized the new scope, Work items (read and write). |
+| 2026-12-04 | Saving the default criteria and signing off each added an entry to the Discussion of the plan's work item, by the signed-in user, worded as the tests expect. |
+| 2026-12-04 | The Analytics read works from inside the hub, since the trend drew its one-day message rather than its failure note. |
+| 2026-12-04 | The sandbox owner stayed on Basic + Test Plans for the live check, so a Basic user's sign-off is still unchecked. |
+| 2026-12-04 | The print dialog was left untried, since it would stop the browser automation. |
+| 2026-12-04 | The listing's screenshots come from the sandbox in the dark theme, with the owner's display name set to Sandbox Owner while they were taken and restored after. |
+| 2026-12-04 | The Marketplace validated version 1.0.0 at 16:45:56 UTC, and the extension's flags read Public and Validated. |
