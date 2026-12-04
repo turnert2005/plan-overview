@@ -4,6 +4,8 @@ A test plan's Progress report says how many points passed.
 It does not say whether the plan can go live, or what it still needs before it can.
 Plan Overview adds a **Plan Overview** page to the Test Plans group that answers both for one plan at a time.
 
+![The go/no-go and the What is needed band of a sample plan, in the dark theme](images/screenshot-dark.png)
+
 ## What it shows
 
 The page opens on one view of the whole plan.
@@ -18,6 +20,10 @@ Its top holds the go/no-go and a **What is needed** band: the Bugs that hold the
 - **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours.
 - **Builds and configurations**, the outcomes on each.
 - **Sign-off**, who signed off, when and on what counts, with a sheet to print.
+
+![The Bugs section, with the three Bugs that hold the go-live first](images/screenshot-bugs-dark.png)
+
+![The builds, the configurations and a No go sign-off](images/screenshot-signoff-dark.png)
 
 Select **Tabs** for a Summary tab and one tab per section.
 The page remembers each viewer's choice of view.
@@ -39,6 +45,8 @@ So a plan that has not been tested never reads Go.
 A Resolved Bug still holds the go-live until it is Closed.
 A Bug counts as Closed when its state is in the Completed or Removed category, so the rule fits any process.
 The Bug state that puts a case in the retest queue is a setting, Resolved by default.
+
+![The exit criteria editor with the two default criteria](images/screenshot-criteria-dark.png)
 
 ## Light and dark
 
