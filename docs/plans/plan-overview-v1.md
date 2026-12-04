@@ -178,7 +178,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 11 | The hub glue: the plan picker and its URL, the REST and Analytics reads, and storage. | Done 2026-12-03. |
 | 12 | A local preview in light and dark in both views, and the listing assets. | Done 2026-12-03, with the listing's screenshots to come from the sandbox in task 16. |
 | 13 | Package the .vsix. | Done 2026-12-03. |
-| 14 | A test plan in the sandbox with every section filled. | Not started. |
+| 14 | A test plan in the sandbox with every section filled. | Under way: the plan, its suites, cases, Bugs, Tasks and a first run are in, and a second run and two Bug changes follow on 2026-12-05. |
 | 15 | Publish a private copy shared with the sandbox, on Scott's word. | Not started. |
 | 16 | A live check in a browser signed in as the sandbox owner, with every section filled. | Not started. |
 | 17 | Create the public GitHub repository, on Scott's word. | Not started. |
@@ -196,8 +196,6 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 - How many days of trend the sandbox plan shows, since Analytics takes one snapshot a day and cannot be backdated.
 - Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
 - Whether the data storage names an etag or a conflict when a save loses a race, since the page reads that to offer a second save.
-- Whether a plan's start and end dates arrive as midnight in the viewer's time zone or in UTC, since the page rounds them to the nearest day.
-- Whether the plan's own work item links to its suites as well as its tasks.
 
 ## Progress notes
 
@@ -217,3 +215,11 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-03 | A read the page can do without, such as the trend or yesterday's states, leaves a note on the page when it fails instead of stopping the page. |
 | 2026-12-03 | The listing has its icon and overview, and its screenshots wait for the sandbox, because the rules allow no other source. |
 | 2026-12-03 | The packaged .vsix holds only the page's files and carries the Public flag, and the private override removes it, checked in each manifest. |
+| 2026-12-04 | A Chrome profile that also holds a work account loses the sandbox sign-in, so the live check runs in a profile signed in only as the sandbox owner. |
+| 2026-12-04 | Creating a test plan needs Basic + Test Plans, while a Basic user still sees the Test Plans group and reads plans through REST. |
+| 2026-12-04 | The sandbox owner holds Basic + Test Plans on a trial while the seed goes in, and goes back to Basic before the live check, so the check runs as a Basic viewer. |
+| 2026-12-04 | A Bug of the Agile process has neither Target Date nor Due Date, so the sandbox project uses an inherited process whose Bug adds Target Date. |
+| 2026-12-04 | An agentless pipeline in the sandbox gives the test runs two real builds. |
+| 2026-12-04 | A test run made through REST with point ids, a build and associated Bugs sets the points' outcomes, so the seed needs no manual runner. |
+| 2026-12-04 | The plan's own work item links only the work items linked to it, and none of its suites, so its Tasks come from those links alone. |
+| 2026-12-04 | The plan's dates arrive at UTC midnight, and its form shows them in the user's Azure DevOps time zone rather than the browser's, so rounding to the nearest day holds. |
