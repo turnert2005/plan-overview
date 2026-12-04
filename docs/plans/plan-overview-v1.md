@@ -37,6 +37,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 16 | Private by default | Default: `npm run publish:dev` publishes a private copy, and only `--public` publishes the listing, because the manifest carries the Public flag. |
 | 17 | Analytics version | Default: `v4.0-preview`, then `v3.0-preview` when it is refused, because Microsoft's sample query needs `v3.0-preview` or later. |
 | 18 | How far back the trend reaches | Default: the plan's start, or at most 60 days, to keep the query small. |
+| 19 | Products | Scott, 2026-12-04: Azure DevOps Services only, through the target `Microsoft.VisualStudio.Services.Cloud`, which Microsoft's manifest reference says installs into Azure DevOps Services. |
 
 ## Layout
 
@@ -231,3 +232,4 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-04 | The sandbox ran a new private version within minutes of its upload, with no reinstall. |
 | 2026-12-04 | Version 0.1.2 shows each sign-off straight after a save, checked live, and the test sign-offs were then deleted from the sandbox. |
 | 2026-12-04 | A review found that the default read Go on a plan with no point run, so Scott added "no point not run" to the default criteria. |
+| 2026-12-04 | The page is tested only in Azure DevOps Services, so Scott limited the install target to it. |

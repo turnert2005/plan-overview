@@ -6,7 +6,7 @@
   "name": "Plan Overview",
   "description": "See whether a test plan can go live and what it still needs: the go/no-go, the Bugs that hold it, the blocked cases and the retest queue, on a Plan Overview page in Test Plans.",
   "categories": ["Azure Test Plans"],
-  "targets": [{ "id": "Microsoft.VisualStudio.Services" }],
+  "targets": [{ "id": "Microsoft.VisualStudio.Services.Cloud" }],
   "scopes": ["vso.test", "vso.work", "vso.analytics"],
   "galleryFlags": ["Public"],
   "tags": ["test plan", "testing", "go/no-go", "exit criteria", "UAT", "release", "bugs", "sign-off"],
