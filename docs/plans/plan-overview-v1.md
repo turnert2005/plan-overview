@@ -179,7 +179,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 12 | A local preview in light and dark in both views, and the listing assets. | Done 2026-12-03, with the listing's screenshots to come from the sandbox in task 16. |
 | 13 | Package the .vsix. | Done 2026-12-03. |
 | 14 | A test plan in the sandbox with every section filled. | Under way: the plan, its suites, cases, Bugs, Tasks and a first run are in, and a second run and two Bug changes follow on 2026-12-05. |
-| 15 | Publish a private copy shared with the sandbox, on Scott's word. | Done: version 0.1.0 is validated, private and shared only with the sandbox. |
+| 15 | Publish a private copy shared with the sandbox, on Scott's word. | Done: version 0.1.2 is validated, private and shared only with the sandbox. |
 | 16 | A live check in a browser signed in as the sandbox owner, with every section filled. | Not started. |
 | 17 | Create the public GitHub repository, on Scott's word. | Not started. |
 | 18 | Publish the public listing, on Scott's word. | Not started. |
@@ -229,3 +229,4 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-04 | A save over a stale etag fails with status 400 and `InvalidDocumentVersionException`, and a create over a saved document fails with 400 and `DocumentExistsException`. |
 | 2026-12-04 | A save answers with each ISO time in the document turned into a Date, while a read answers with the saved string, so the sign-off reader takes both. |
 | 2026-12-04 | The sandbox ran a new private version within minutes of its upload, with no reinstall. |
+| 2026-12-04 | Version 0.1.2 shows each sign-off straight after a save, checked live, and the test sign-offs were then deleted from the sandbox. |
