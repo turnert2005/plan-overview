@@ -5,7 +5,8 @@ It shows one test plan at a time: whether it can go live, and what it still need
 
 ## Status
 
-In development, version 0.1.3, published only as a private copy for testing.
+1.0.0, public on the Visual Studio Marketplace since 2026-12-04, after a live check in a sandbox organization.
+Install it from the Marketplace listing "Plan Overview" by Scott Turner.
 See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 
 ## How it works
@@ -57,6 +58,7 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 1.0.0 | 2026-12-04 | First public release: the go/no-go, what is needed and every section of one test plan, with exit criteria and sign-off. |
 | 0.1.3 | 2026-12-04 | Records each sign-off and criteria change on the plan's work item, adds "no point not run" to the default criteria, and installs only in Azure DevOps Services. |
 | 0.1.2 | 2026-12-04 | Shows each sign-off straight after a save, instead of saying it cannot be read. |
 | 0.1.1 | 2026-12-04 | Reads storage errors correctly. |
