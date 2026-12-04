@@ -1,6 +1,7 @@
 // Plan Overview: a page in the Test Plans group that shows one test plan, whether it can go live and
 // what it still needs. It reads the plan live with the viewer's own access, draws it with
-// src/render.ts, and keeps each plan's exit criteria and sign-offs in the extension's data storage.
+// src/render.ts, and keeps each plan's exit criteria and sign-offs in the extension's data storage,
+// after recording each change in the Discussion of the plan's work item, which keeps who and when.
 // The URL keeps the plan as the query value planId, and each viewer's choice of view is saved for them.
 
 import * as SDK from "azure-devops-extension-sdk"
@@ -15,6 +16,7 @@ import {
   analyticsBase, bugIdsOf, bugsOf, caseLinksOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, planChoices, planIdOf, planInfoOf,
   pointsOf, readLayout, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, type StateCategories,
 } from "./adapt"
+import { criteriaEntry, historyPatch, signoffEntry } from "./audit"
 import { draftOf, editorHtml, readDraft, settingsOf, type CriteriaDraft } from "./editor"
 import { isConflict, isMissing, messageOf } from "./errors"
 import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "./gonogo"
@@ -115,6 +117,12 @@ async function readDoc(collection: string, id: string): Promise<unknown> {
 async function writeDoc(collection: string, doc: { id: string; [key: string]: unknown }, etag: number | undefined): Promise<unknown> {
   const m = await dataManager()
   return withTimeout(etag === undefined ? m.createDocument(collection, doc) : m.setDocument(collection, { ...doc, __etag: etag }), SAVE_TIMEOUT_MS)
+}
+
+// Adds an entry to the Discussion of the plan's work item, whose new revision keeps who made it and
+// when. A test plan is a work item with the plan's id.
+async function recordOnPlan(data: Loaded, entry: string): Promise<void> {
+  await withTimeout(getClient(WorkItemTrackingRestClient).updateWorkItem(historyPatch(entry), data.facts.plan.id, data.project), SAVE_TIMEOUT_MS)
 }
 
 async function navigation(): Promise<IHostNavigationService> {
@@ -384,26 +392,40 @@ async function saveCriteria(form: HTMLFormElement): Promise<void> {
   if (!settings) return drawEditor(draft, problems)
   saving = true
   busy(form, "Saving")
-  const id = String(loaded.facts.plan.id)
+  const data = loaded
+  const id = String(data.facts.plan.id)
+  let recorded = false
   try {
-    const saved = await writeDoc(SETTINGS, { id, ...settings }, loaded.settingsEtag)
-    loaded.settings = settings
-    loaded.settingsEtag = etagOf(saved)
-    loaded.notes.settings = []
+    // A save over criteria someone else saved meanwhile stops here, before the work item records it.
+    const latest = await readDoc(SETTINGS, id)
+    if (etagOf(latest) !== data.settingsEtag) return takeNewer(data, draft, latest, [THEIRS])
+    try {
+      await recordOnPlan(data, criteriaEntry(settings))
+    } catch (error) {
+      return drawEditor(draft, [`The exit criteria were not saved, because the plan's work item could not record the change: ${messageOf(error)}`])
+    }
+    recorded = true
+    const saved = await writeDoc(SETTINGS, { id, ...settings }, data.settingsEtag)
+    data.settings = settings
+    data.settingsEtag = etagOf(saved)
+    data.notes.settings = []
     draw('[data-action="edit"]')
   } catch (error) {
-    if (isConflict(error)) {
-      // Take the newer document, so a second save replaces it knowingly.
-      const newer = await readDoc(SETTINGS, id).catch(() => null)
-      loaded.settings = readPlanSettings(newer).settings
-      loaded.settingsEtag = etagOf(newer)
-      drawEditor(draft, ["Someone else saved this plan's exit criteria while you edited them. Save again to replace theirs with yours, or cancel to see theirs."])
-    } else {
-      drawEditor(draft, [`The exit criteria were not saved: ${messageOf(error)}`])
-    }
+    const lead = recorded ? ["The plan's work item recorded the change, but the exit criteria were not saved."] : []
+    if (isConflict(error)) takeNewer(data, draft, await readDoc(SETTINGS, id).catch(() => null), [...lead, THEIRS])
+    else drawEditor(draft, [...lead, `The exit criteria were not saved: ${messageOf(error)}`])
   } finally {
     saving = false
   }
+}
+
+const THEIRS = "Someone else saved this plan's exit criteria while you edited them. Save again to replace theirs with yours, or cancel to see theirs."
+
+// Takes the criteria someone else saved, so a second save replaces them knowingly.
+function takeNewer(data: Loaded, draft: CriteriaDraft, newer: unknown, problems: string[]): void {
+  data.settings = readPlanSettings(newer).settings
+  data.settingsEtag = etagOf(newer)
+  drawEditor(draft, problems)
 }
 
 async function signOff(form: HTMLFormElement): Promise<void> {
@@ -418,19 +440,28 @@ async function signOff(form: HTMLFormElement): Promise<void> {
   }
   saving = true
   busy(form, "Signing off")
-  const id = String(loaded.facts.plan.id)
+  const data = loaded
+  const signoff = made.signoff
+  const id = String(data.facts.plan.id)
+  let step: "reading" | "recording" | "saving" = "reading"
   try {
     // Each try reads the record afresh, so a sign-off made by someone else meanwhile is kept.
     for (let tries = 1; ; tries++) {
       const saved = await readDoc(SIGNOFFS, id)
-      const record = addSignoff(saved, made.signoff)
+      const record = addSignoff(saved, signoff)
       if (!record) throw new Error("the saved sign-offs are from a newer version of this page.")
+      // The plan's work item records the sign-off once, after the record here is known to be readable.
+      if (step === "reading") {
+        step = "recording"
+        await recordOnPlan(data, signoffEntry(signoff))
+        step = "saving"
+      }
       try {
         // Shows the record as written: the save's answer turns each time into a Date.
         await writeDoc(SIGNOFFS, { id, ...record }, etagOf(saved))
         const read = readSignoffs(record)
-        loaded.facts.signoffs = read.signoffs
-        loaded.notes.signoffs = read.problems
+        data.facts.signoffs = read.signoffs
+        data.notes.signoffs = read.problems
         break
       } catch (error) {
         if (tries < 3 && isConflict(error)) continue
@@ -440,7 +471,13 @@ async function signOff(form: HTMLFormElement): Promise<void> {
     signoffDraft = undefined
     draw('[data-action="print"]')
   } catch (error) {
-    signoffDraft = { role, note, problems: [`The sign-off was not saved: ${messageOf(error)}`] }
+    const why = messageOf(error)
+    const problem = {
+      reading: `The sign-off was not saved: ${why}`,
+      recording: `The sign-off was not saved, because the plan's work item could not record it: ${why}`,
+      saving: `The plan's work item recorded the sign-off, but the page could not save it: ${why}`,
+    }[step]
+    signoffDraft = { role, note, problems: [problem] }
     draw('[name="role"]')
   } finally {
     saving = false

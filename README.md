@@ -18,6 +18,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Trend | `src/trend.ts` | Reads the Analytics trend and forecasts the points that pass by the end date. |
 | Changes | `src/changes.ts` | Finds what changed since yesterday and counts outcomes by build and configuration. |
 | Sign-off | `src/signoff.ts` | Makes, reads and adds sign-offs. |
+| Record | `src/audit.ts` | Writes the entries the page adds to the Discussion of the plan's work item. |
 | Overview | `src/overview.ts` | Gathers every section from the plan's facts. |
 | Drawing | `src/render.ts` | Draws the one-page view, the tab view and the print sheet. |
 | Charts | `src/chart.ts` | Draws the outcome bar and the trend. |
@@ -28,6 +29,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Preview | `src/preview.ts` | Draws the page with an invented plan, for a check on screen. |
 
 A team's exit criteria are stored once per plan in the extension's own data storage, as `{ version: 1, criteria: [...], readyForRetest: "Resolved" }`.
+Each change to them, and each sign-off, is first recorded in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.
 With nothing saved, the plan has two criteria: no Bug of severity 1 or 2 that is not Closed, and no point not run.
 A Resolved Bug still holds the go-live until it is Closed.
 

@@ -98,7 +98,8 @@ export function editorHtml(draft: CriteriaDraft, view: EditorView): string {
   const states = `<datalist id="po-states">${view.states.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>`
   return `<form class="po-form po-editor" data-form="criteria" novalidate>` +
     `<h2 id="po-editor-title">Exit criteria for ${esc(view.planName)}</h2>` +
-    `<p class="po-intro">The plan is a Go when every criterion is met. The criteria are saved with the plan, for everyone who opens it.</p>` +
+    `<p class="po-intro">The plan is a Go when every criterion is met. The criteria are saved with the plan, for everyone who opens it. ` +
+    `Each save is recorded in the Discussion of the plan's work item, which keeps who made it and when.</p>` +
     problems +
     `<input name="count" type="hidden" value="${rows.length}">` +
     `<ol class="po-rows">${rows.map(rowHtml).join("")}</ol>${add}` +

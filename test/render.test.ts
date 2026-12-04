@@ -209,6 +209,10 @@ describe("the sections", () => {
     expect(signoff).toContain('data-action="print"')
   })
 
+  it("says each sign-off is also recorded on the plan's work item", () => {
+    expect(sectionOf(page, "signoff")).toContain("Each sign-off is also recorded in the Discussion of the plan's work item, which keeps who made it and when.")
+  })
+
   it("keeps what was typed when a sign-off has problems", () => {
     const signoff = sectionOf(draw(samplePlan(), { signoff: { role: "Lead", note: "Ship it.", problems: ["Keep the note to 1000 characters."] } }), "signoff")
     expect(signoff).toContain('value="Lead"')

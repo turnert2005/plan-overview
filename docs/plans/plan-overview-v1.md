@@ -31,13 +31,14 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 10 | Scope for builds | Default: none, because test read already gives each result's build id and build number. |
 | 11 | Which Bugs a case fails | Default: a Bug that the case links by Tests or Tested By, or that one of the case's results is associated with. |
 | 12 | When a Bug is Closed | Default: its state is in the Completed or Removed category of its work item type, so the rule fits any process. |
-| 13 | Who can change criteria and settings | Default: anyone who can open the hub, saved once per plan. |
+| 13 | Who can change criteria and settings | Default, after decision 20: anyone who can open the hub and edit the plan's work item, saved once per plan. |
 | 14 | What "since yesterday" means | Default: the 24 hours before the page loaded. |
 | 15 | Sample data in tests | Default: unit tests use invented sample data, and every fixture of an Azure DevOps response is captured from the sandbox organization. |
 | 16 | Private by default | Default: `npm run publish:dev` publishes a private copy, and only `--public` publishes the listing, because the manifest carries the Public flag. |
 | 17 | Analytics version | Default: `v4.0-preview`, then `v3.0-preview` when it is refused, because Microsoft's sample query needs `v3.0-preview` or later. |
 | 18 | How far back the trend reaches | Default: the plan's start, or at most 60 days, to keep the query small. |
 | 19 | Products | Scott, 2026-12-04: Azure DevOps Services only, through the target `Microsoft.VisualStudio.Services.Cloud`, which Microsoft's manifest reference says installs into Azure DevOps Services. |
+| 20 | Who did what, and when | Scott, 2026-12-04: each sign-off and each change to the exit criteria is recorded in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when, at the cost of the scope Work items (read and write). |
 
 ## Layout
 
@@ -124,6 +125,9 @@ The default criteria are `{ kind: "openBugs", maxSeverity: 2 }` and `{ kind: "no
 | Exit criteria and the ready-for-retest state | Collection `plan-settings`, one document per plan, keyed by the plan id | `{ version: 1, criteria: [...], readyForRetest: "Resolved" }` |
 | Sign-offs | Collection `plan-signoffs`, one document per plan, keyed by the plan id | `{ version: 1, signoffs: [...] }` |
 | Each viewer's view | A value scoped to the user | `"page"` or `"tabs"` |
+| Who signed off or changed the criteria, and when | The Discussion of the plan's work item, through its field `System.History` | An HTML entry from `src/audit.ts`, in a revision of that work item |
+
+The page records a sign-off or a change to the criteria on the plan's work item before it saves it in storage. A person who cannot edit that work item can therefore neither sign off nor change the criteria. When the record is made but the save then fails, the page says so.
 
 A saved document can be old or edited by hand, so the page checks it and names each problem in one sentence. A document it cannot read shows the default, with the problems above it.
 
@@ -132,10 +136,11 @@ A saved document can be old or edited by hand, so the page checks it and names e
 | Scope | Why |
 | --- | --- |
 | `vso.test` | Plans, suites, points, runs and results, with each result's build. |
-| `vso.work` | Bugs, their states and links, and the work items linked to the plan. |
+| `vso.work_write` | Bugs, their states and links, the work items linked to the plan, and the Discussion entries the page adds to the plan's work item. |
 | `vso.analytics` | The daily outcome history of the trend. |
 
 Microsoft's manifest reference says an organization that installed an earlier version must authorize new scopes before it can upgrade. So every scope ships in 1.0.0.
+Microsoft's OAuth scopes table names Work items (read and write) `vso.work_write`, verified 2026-12-04.
 
 ## Toolchain
 
@@ -185,6 +190,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 17 | Create the public GitHub repository, on Scott's word. | Not started. |
 | 18 | Publish the public listing, on Scott's word. | Not started. |
 | 19 | Tell Scott the public listing is live. | Not started. |
+| 20 | Act on the review of 2026-12-04: the default criteria, Azure DevOps Services only, and the record on the plan's work item, test-first. | Done in code 2026-12-04, to be checked live in the next private copy. |
 
 ## Open questions that only a live test answers
 
@@ -193,6 +199,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 - Who may write the extension's data storage in an organization, which Microsoft does not document.
 - How many days of trend the sandbox plan shows, since Analytics takes one snapshot a day and cannot be backdated.
 - Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
+- Whether the sandbox asks its admin to authorize the new scope before it runs the next private copy, and how the Discussion entries look on the plan's work item.
 
 ## Progress notes
 
@@ -233,3 +240,6 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-04 | Version 0.1.2 shows each sign-off straight after a save, checked live, and the test sign-offs were then deleted from the sandbox. |
 | 2026-12-04 | A review found that the default read Go on a plan with no point run, so Scott added "no point not run" to the default criteria. |
 | 2026-12-04 | The page is tested only in Azure DevOps Services, so Scott limited the install target to it. |
+| 2026-12-04 | Scott chose to record each sign-off and criteria change on the plan's work item, since extension data storage keeps no history and no per-document permission. |
+| 2026-12-04 | A validate-only update showed that the plan's work item, of type Test Plan, takes a `System.History` entry with `op` as "add" or as the client's number 0, and its revision stayed at 1. |
+| 2026-12-04 | The installed API client has no call that adds a work item comment, so the entry goes through `updateWorkItem` and `System.History`. |

@@ -1,0 +1,64 @@
+// The entries the page adds to the Discussion of a plan's work item (src/audit.ts), so Azure DevOps
+// keeps who signed off or changed the exit criteria, and when. Every person here is invented.
+
+import { describe, expect, it } from "vitest"
+
+import { criteriaEntry, historyPatch, signoffEntry } from "../src/audit"
+import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
+import type { Counts } from "../src/model"
+import type { Signoff } from "../src/signoff"
+
+const COUNTS: Counts = { passed: 9, failed: 1, blocked: 0, notRun: 0, notApplicable: 0, total: 10 }
+
+const SIGNOFF: Signoff = {
+  name: "Reviewer A", role: "Test lead", at: "2026-12-04T16:00:00.000Z", verdict: "go", counts: COUNTS, passPercent: 90, note: "Ship after the fix.",
+}
+
+describe("the entry for a sign-off", () => {
+  it("names the verdict, the signer and role, the counts and the note", () => {
+    expect(signoffEntry(SIGNOFF)).toBe(
+      "<p><b>Plan Overview sign-off: Go.</b></p>" +
+      "<p>Reviewer A signed off as Test lead.</p>" +
+      "<p>9 of 10 applicable points pass (90%). Points: 9 passed, 1 failed, 0 blocked, 0 not run.</p>" +
+      "<p>Note: Ship after the fix.</p>",
+    )
+  })
+
+  it("says No go, and leaves out an empty note", () => {
+    const entry = signoffEntry({ ...SIGNOFF, verdict: "noGo", note: "" })
+    expect(entry).toContain("<b>Plan Overview sign-off: No go.</b>")
+    expect(entry).not.toContain("Note:")
+  })
+
+  it("escapes what a person typed and keeps the note's line breaks", () => {
+    const entry = signoffEntry({ ...SIGNOFF, name: "A <b>", role: "Lead & \"QA\"", note: "One\nTwo <script>" })
+    expect(entry).toContain("<p>A &lt;b&gt; signed off as Lead &amp; &quot;QA&quot;.</p>")
+    expect(entry).toContain("<p>Note: One<br>Two &lt;script&gt;</p>")
+    expect(entry).not.toContain("<script>")
+  })
+})
+
+describe("the entry for a change to the exit criteria", () => {
+  it("lists each criterion in the page's words and the ready-for-retest state", () => {
+    expect(criteriaEntry(DEFAULT_SETTINGS)).toBe(
+      "<p><b>Plan Overview exit criteria changed.</b></p>" +
+      "<p>The plan is a Go when every criterion is met:</p>" +
+      "<ul><li>Every Bug of severity 1 to 2 is Closed.</li><li>Every point has run.</li></ul>" +
+      "<p>A Bug in Resolved puts its failed or blocked cases in the retest queue.</p>",
+    )
+  })
+
+  it("escapes the state a team typed", () => {
+    const settings: PlanSettings = { version: 1, criteria: [{ kind: "passRate", atLeast: 95 }], readyForRetest: "Ready <now>" }
+    const entry = criteriaEntry(settings)
+    expect(entry).toContain("<li>At least 95% of the points pass.</li>")
+    expect(entry).toContain("<p>A Bug in Ready &lt;now&gt; puts its failed or blocked cases in the retest queue.</p>")
+  })
+})
+
+describe("the change to the work item", () => {
+  it("adds the entry to the Discussion as one patch operation", () => {
+    // 0 is the REST client's Operation.Add, which the service took live in place of "add".
+    expect(historyPatch("<p>x</p>")).toEqual([{ op: 0, path: "/fields/System.History", value: "<p>x</p>" }])
+  })
+})

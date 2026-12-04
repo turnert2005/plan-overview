@@ -95,6 +95,10 @@ describe("the form", () => {
     expect(html).toContain('<datalist id="po-states"><option value="New"></option><option value="Active"></option><option value="Resolved"></option><option value="Closed"></option></datalist>')
   })
 
+  it("says a save is recorded on the plan's work item", () => {
+    expect(html).toContain("Each save is recorded in the Discussion of the plan's work item, which keeps who made it and when.")
+  })
+
   it("adds, saves, cancels and goes back to the default", () => {
     for (const action of ['data-action="add-criterion"', 'type="submit"', 'data-action="cancel"', 'data-action="defaults"']) expect(html).toContain(action)
     expect(html).toContain('data-form="criteria"')

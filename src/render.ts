@@ -10,7 +10,7 @@ import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import type { Signoff } from "./signoff"
 import { daysBetween } from "./trend"
-import { countsWords, dayWords, escapeHtml as esc, OUTCOME_WORDS, plural, spanWords, timeWords } from "./words"
+import { countsWords, dayWords, escapeHtml as esc, OUTCOME_WORDS, passWords, plural, spanWords, timeWords } from "./words"
 
 export const SECTIONS = [
   { id: "outcomes", title: "Outcomes" },
@@ -97,14 +97,6 @@ const section = (id: string, title: string, body: string) =>
   `<section class="po-section" id="po-s-${id}" aria-labelledby="po-h-${id}"><h2 id="po-h-${id}">${title}</h2>${body}</section>`
 
 const severityWords = (severity: number | null) => (severity === null ? "No severity" : `Severity ${severity}`)
-
-// "6 of 13 applicable points pass (46%)."
-function passWords(counts: Counts, percent: number): string {
-  const applicable = counts.total - counts.notApplicable
-  if (counts.total === 0) return "The plan has no test points yet."
-  if (applicable === 0) return "No point of the plan applies."
-  return `${counts.passed} of ${applicable} applicable ${applicable === 1 ? "point passes" : "points pass"} (${percent}%).`
-}
 
 // "Mon 11/23 to Fri 12/11, 8 days left."
 function datesWords(plan: PlanInfo, today: string, locale: string): string {
@@ -382,7 +374,8 @@ function signoffBody(d: Draw): string {
       `<label class="po-field"><span>Note</span><textarea name="note" maxlength="1000" rows="3">${esc(draft.note)}</textarea></label>` +
       `<div class="po-actions"><button type="submit" class="po-primary">Sign off</button></div></form>`
     : empty("The page could not tell who you are, so it cannot record a sign-off.")
-  return `<p class="po-intro">Who signed off on the plan, at what verdict and pass rate. A sign-off is saved with the plan and cannot be changed here.</p>` +
+  return `<p class="po-intro">Who signed off on the plan, at what verdict and pass rate. A sign-off is saved with the plan and cannot be changed here. ` +
+    `Each sign-off is also recorded in the Discussion of the plan's work item, which keeps who made it and when.</p>` +
     `${list}${form}<div class="po-actions"><button type="button" data-action="print">Print the sign-off sheet</button></div>`
 }
 
