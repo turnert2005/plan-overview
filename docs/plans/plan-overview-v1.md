@@ -179,7 +179,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 12 | A local preview in light and dark in both views, and the listing assets. | Done 2026-12-03, with the listing's screenshots to come from the sandbox in task 16. |
 | 13 | Package the .vsix. | Done 2026-12-03. |
 | 14 | A test plan in the sandbox with every section filled. | Under way: the plan, its suites, cases, Bugs, Tasks and a first run are in, and a second run and two Bug changes follow on 2026-12-05. |
-| 15 | Publish a private copy shared with the sandbox, on Scott's word. | Not started. |
+| 15 | Publish a private copy shared with the sandbox, on Scott's word. | Done: version 0.1.0 is validated, private and shared only with the sandbox. |
 | 16 | A live check in a browser signed in as the sandbox owner, with every section filled. | Not started. |
 | 17 | Create the public GitHub repository, on Scott's word. | Not started. |
 | 18 | Publish the public listing, on Scott's word. | Not started. |
@@ -223,3 +223,5 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-04 | A test run made through REST with point ids, a build and associated Bugs sets the points' outcomes, so the seed needs no manual runner. |
 | 2026-12-04 | The plan's own work item links only the work items linked to it, and none of its suites, so its Tasks come from those links alone. |
 | 2026-12-04 | The plan's dates arrive at UTC midnight, and its form shows them in the user's Azure DevOps time zone rather than the browser's, so rounding to the nearest day holds. |
+| 2026-12-04 | The publish token is a Marketplace Publish token for all accessible organizations that expires on 2027-01-03, and Microsoft stops such tokens on 2027-01-27. |
+| 2026-12-04 | The Marketplace validated the first upload after tfx stopped waiting, so the share went out afterward with `tfx extension share`. |
