@@ -23,6 +23,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Charts | `src/chart.ts` | Draws the outcome bar and the trend. |
 | Criteria editor | `src/editor.ts` | Draws the exit criteria form and checks it before a save. |
 | Adapter | `src/adapt.ts` | Turns Azure DevOps answers into the plan's facts. |
+| Errors | `src/errors.ts` | Tells a document not saved yet from a lost save race and reads a message fit to show. |
 | Page | `src/hub.ts` | Reads the plan, draws it and saves settings and sign-offs. |
 | Preview | `src/preview.ts` | Draws the page with an invented plan, for a check on screen. |
 

@@ -16,6 +16,7 @@ import {
   pointsOf, readLayout, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, type StateCategories,
 } from "./adapt"
 import { draftOf, editorHtml, readDraft, settingsOf, type CriteriaDraft } from "./editor"
+import { isConflict, isMissing, messageOf } from "./errors"
 import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "./gonogo"
 import type { Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
@@ -71,8 +72,6 @@ let signoffDraft: PageView["signoff"]
 let loads = 0
 let saving = false
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
 function showMessage(text: string, alert = false): void {
   root().innerHTML = `<p class="po-status" role="${alert ? "alert" : "status"}">${escapeHtml(text)}</p>`
   SDK.resize()
@@ -99,8 +98,6 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   })
 }
 
-const isConflict = (error: unknown) => /etag|conflict|409|already exists/i.test(messageOf(error))
-const isMissing = (error: unknown) => /404|not found|does not exist/i.test(messageOf(error))
 const etagOf = (doc: unknown) => (doc && typeof doc === "object" ? (doc as { __etag?: number }).__etag : undefined)
 
 // A saved document, or null when there is none yet.
