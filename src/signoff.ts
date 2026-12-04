@@ -53,20 +53,27 @@ function readCounts(raw: unknown): Counts | null {
   return COUNT_KEYS.every(k => isCount(r[k])) ? (Object.fromEntries(COUNT_KEYS.map(k => [k, r[k]])) as unknown as Counts) : null
 }
 
+// The time as an ISO 8601 string. A save hands the time back as a Date, a read as the saved string.
+function readTime(raw: unknown): string | null {
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw.toISOString()
+  return typeof raw === "string" && /^\d{4}-\d{2}-\d{2}T/.test(raw) && !Number.isNaN(Date.parse(raw)) ? raw : null
+}
+
 function readSignoff(raw: unknown): Signoff | null {
   if (!raw || typeof raw !== "object") return null
   const r = raw as Record<string, unknown>
   const counts = readCounts(r.counts)
+  const at = readTime(r.at)
   const ok =
     typeof r.name === "string" && r.name.trim() !== "" &&
     typeof r.role === "string" &&
-    typeof r.at === "string" && /^\d{4}-\d{2}-\d{2}T/.test(r.at) && !Number.isNaN(Date.parse(r.at)) &&
+    at !== null &&
     (r.verdict === "go" || r.verdict === "noGo") &&
     counts !== null &&
     isCount(r.passPercent) && (r.passPercent as number) <= 100 &&
     typeof r.note === "string"
   if (!ok) return null
-  return { name: r.name as string, role: r.role as string, at: r.at as string, verdict: r.verdict as Signoff["verdict"], counts: counts!, passPercent: r.passPercent as number, note: r.note as string }
+  return { name: r.name as string, role: r.role as string, at: at!, verdict: r.verdict as Signoff["verdict"], counts: counts!, passPercent: r.passPercent as number, note: r.note as string }
 }
 
 // The sign-offs of a saved record, leaving out any it cannot read, with a problem for each.

@@ -43,11 +43,16 @@ describe("reading the saved sign-offs", () => {
     expect(readSignoffs({ id: "41", __etag: 3, version: 1, signoffs: [SIGNOFF] })).toEqual({ signoffs: [SIGNOFF], problems: [] })
   })
 
+  // A save answers with the time turned into a Date, while a read answers with the saved string.
+  it("reads a time that the storage handed back as a Date", () => {
+    expect(readSignoffs({ version: 1, signoffs: [{ ...SIGNOFF, at: new Date(SIGNOFF.at) }] })).toEqual({ signoffs: [SIGNOFF], problems: [] })
+  })
+
   it("leaves out a sign-off it cannot read and says which", () => {
-    const bad = [{ ...SIGNOFF, verdict: "maybe" }, { ...SIGNOFF, at: "yesterday" }, { ...SIGNOFF, counts: { passed: -1 } }, { ...SIGNOFF, passPercent: 101 }, "x"]
+    const bad = [{ ...SIGNOFF, verdict: "maybe" }, { ...SIGNOFF, at: "yesterday" }, { ...SIGNOFF, counts: { passed: -1 } }, { ...SIGNOFF, passPercent: 101 }, "x", { ...SIGNOFF, at: new Date(Number.NaN) }]
     const read = readSignoffs({ version: 1, signoffs: [SIGNOFF, ...bad] })
     expect(read.signoffs).toEqual([SIGNOFF])
-    expect(read.problems).toEqual([2, 3, 4, 5, 6].map(n => `Sign-off ${n} cannot be read, so it is left out.`))
+    expect(read.problems).toEqual([2, 3, 4, 5, 6, 7].map(n => `Sign-off ${n} cannot be read, so it is left out.`))
   })
 
   it("says so when the record cannot be read or is from a newer version", () => {

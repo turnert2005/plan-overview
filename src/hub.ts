@@ -426,8 +426,9 @@ async function signOff(form: HTMLFormElement): Promise<void> {
       const record = addSignoff(saved, made.signoff)
       if (!record) throw new Error("the saved sign-offs are from a newer version of this page.")
       try {
-        const written = await writeDoc(SIGNOFFS, { id, ...record }, etagOf(saved))
-        const read = readSignoffs(written ?? record)
+        // Shows the record as written: the save's answer turns each time into a Date.
+        await writeDoc(SIGNOFFS, { id, ...record }, etagOf(saved))
+        const read = readSignoffs(record)
         loaded.facts.signoffs = read.signoffs
         loaded.notes.signoffs = read.problems
         break
