@@ -5,7 +5,7 @@ It shows one test plan at a time: whether it can go live, and what it still need
 
 ## Status
 
-In development, version 0.1.0, not yet published.
+In development, version 0.1.1, published only as a private copy for testing.
 See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 
 ## How it works
@@ -55,4 +55,5 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
-| 0.1.0 | In development | Every section in both views, the hub glue and the listing, with tests. |
+| 0.1.1 | 2026-12-04 | Reads storage errors correctly and places the page right after Progress report. |
+| 0.1.0 | 2026-12-04 | Every section in both views, the hub glue and the listing, with tests. |
