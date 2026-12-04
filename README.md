@@ -1,6 +1,6 @@
 # Plan Overview
 
-An Azure DevOps extension that adds a **Plan Overview** page to the Test Plans group, beside Progress report.
+An Azure DevOps extension that adds a **Plan Overview** page to the Test Plans group.
 It shows one test plan at a time: whether it can go live, and what it still needs before it can.
 
 ## Status
@@ -55,5 +55,5 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
-| 0.1.1 | 2026-12-04 | Reads storage errors correctly and places the page right after Progress report. |
+| 0.1.1 | 2026-12-04 | Reads storage errors correctly. |
 | 0.1.0 | 2026-12-04 | Every section in both views, the hub glue and the listing, with tests. |

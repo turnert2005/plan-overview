@@ -2,7 +2,7 @@
 
 A test plan's Progress report says how many points passed.
 It does not say whether the plan can go live, or what it still needs before it can.
-Plan Overview adds a **Plan Overview** page to Test Plans, beside Progress report, that answers both for one plan at a time.
+Plan Overview adds a **Plan Overview** page to the Test Plans group that answers both for one plan at a time.
 
 ## What it shows
 

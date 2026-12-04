@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-03
+lastUpdated: 2026-12-04
 owner: Scott Turner
 ---
 
@@ -11,7 +11,7 @@ owner: Scott Turner
 
 ## Summary
 
-Scott asked on 2026-12-03 for a page in Azure DevOps that shows the reality of one test plan and what it still needs. The built-in Progress report shows a pass rate, but not whether the plan can go live, which Bugs hold it, or who owes the next step. Plan Overview is a public extension that adds a hub to the Test Plans group, beside Progress report, for any plan in any organization.
+Scott asked on 2026-12-03 for a page in Azure DevOps that shows the reality of one test plan and what it still needs. The built-in Progress report shows a pass rate, but not whether the plan can go live, which Bugs hold it, or who owes the next step. Plan Overview is a public extension that adds a hub to the Test Plans group for any plan in any organization.
 
 The page reads Azure DevOps live with the viewer's own access, through the REST clients of the extension SDK and through Analytics. It needs no outside service. A team saves its exit criteria and its sign-offs once per plan in the extension's own data storage.
 
@@ -19,7 +19,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 
 | # | Decision | Ruling |
 | --- | --- | --- |
-| 1 | Name and place | Scott, 2026-12-03: a hub named Plan Overview in the Test Plans group, beside Progress report. |
+| 1 | Name and place | Scott, 2026-12-04: a hub named Plan Overview in the Test Plans group, with no promise of its place in that group. |
 | 2 | Who can install it | Scott, 2026-12-03: a public listing under the publisher `scott-turner`, as Sprint Timeline and Tall Text are. |
 | 3 | Views | Scott, 2026-12-03: a toggle between one scrolling page and tabs, opening in the one-page view. |
 | 4 | Where the view choice lives | Scott, 2026-12-03: in extension data storage, scoped to the user. |
@@ -188,14 +188,10 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 ## Open questions that only a live test answers
 
 - Whether an extension's access token with `vso.analytics` reads the Analytics OData feed from inside the hub.
-- Where the hub sits in the Test Plans group for a given `order`, and whether it shows beside Progress report.
-- Whether the Fluent icon name `TestPlan` draws an icon beside the hub's name.
-- Whether the hub's query value `planId` survives a reload and opens the same plan from a shared link.
 - How long a plan with many runs takes to load, since each run's results are a separate read.
 - Who may write the extension's data storage in an organization, which Microsoft does not document.
 - How many days of trend the sandbox plan shows, since Analytics takes one snapshot a day and cannot be backdated.
 - Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
-- Whether the data storage names an etag or a conflict when a save loses a race, since the page reads that to offer a second save.
 
 ## Progress notes
 
@@ -225,3 +221,11 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-04 | The plan's dates arrive at UTC midnight, and its form shows them in the user's Azure DevOps time zone rather than the browser's, so rounding to the nearest day holds. |
 | 2026-12-04 | The publish token is a Marketplace Publish token for all accessible organizations that expires on 2027-01-03, and Microsoft stops such tokens on 2027-01-27. |
 | 2026-12-04 | The Marketplace validated the first upload after tfx stopped waiting, so the share went out afterward with `tfx extension share`. |
+| 2026-12-04 | The new navigation draws every extension's hub after the built-in pages of its group, whatever its `order`, so the page cannot sit beside Progress report. |
+| 2026-12-04 | Scott dropped "beside Progress report" from decision 1 for that reason, and the README, the listing and this plan now say "in the Test Plans group". |
+| 2026-12-04 | The Fluent icon name `TestPlan` draws an icon beside the hub's name. |
+| 2026-12-04 | The hub's query value `planId` stays in the URL, and that URL opens the same plan. |
+| 2026-12-04 | A data storage error reaches the page as a plain object that keeps its status and type key, so the page reads those rather than checking for an Error. |
+| 2026-12-04 | A save over a stale etag fails with status 400 and `InvalidDocumentVersionException`, and a create over a saved document fails with 400 and `DocumentExistsException`. |
+| 2026-12-04 | A save answers with each ISO time in the document turned into a Date, while a read answers with the saved string, so the sign-off reader takes both. |
+| 2026-12-04 | The sandbox ran a new private version within minutes of its upload, with no reinstall. |
