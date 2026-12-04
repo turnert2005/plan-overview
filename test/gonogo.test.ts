@@ -78,7 +78,15 @@ describe("the go/no-go", () => {
     expect(result.verdict).toBe("noGo")
     expect(result.criteria).toEqual([
       { criterion: { kind: "openBugs", maxSeverity: 2 }, met: false, rule: "Every Bug of severity 1 to 2 is Closed.", actual: "1 Bug holds the go-live." },
+      { criterion: { kind: "notRun", atMost: 0 }, met: true, rule: "Every point has run.", actual: "Every point has run." },
     ])
+  })
+
+  it("is No go under the default on a plan that has not run, even with no Bug", () => {
+    const result = goNoGo(DEFAULT_SETTINGS, counts({ notRun: 10 }), [])
+    expect(result.verdict).toBe("noGo")
+    expect(result.criteria.map(c => c.met)).toEqual([true, false])
+    expect(result.criteria[1].actual).toBe("10 points are not run.")
   })
 
   it("is Go when every criterion is met", () => {
@@ -132,8 +140,12 @@ describe("reading a team's saved settings", () => {
     expect(readPlanSettings(null)).toEqual({ settings: DEFAULT_SETTINGS, problems: [] })
   })
 
-  it("has the default criterion of no open Bug of severity 1 or 2, and Resolved as ready for retest", () => {
-    expect(DEFAULT_SETTINGS).toEqual({ version: 1, criteria: [{ kind: "openBugs", maxSeverity: 2 }], readyForRetest: "Resolved" })
+  it("has the default criteria of no open Bug of severity 1 or 2 and no point not run, and Resolved as ready for retest", () => {
+    expect(DEFAULT_SETTINGS).toEqual({
+      version: 1,
+      criteria: [{ kind: "openBugs", maxSeverity: 2 }, { kind: "notRun", atMost: 0 }],
+      readyForRetest: "Resolved",
+    })
   })
 
   it("reads a good document and ignores the storage fields", () => {
@@ -144,7 +156,7 @@ describe("reading a team's saved settings", () => {
     })
   })
 
-  it("falls back to the default criterion when the list is missing or empty", () => {
+  it("falls back to the default criteria when the list is missing or empty", () => {
     expect(readPlanSettings({ version: 1, readyForRetest: "Resolved" }).settings.criteria).toEqual(DEFAULT_SETTINGS.criteria)
     expect(readPlanSettings({ version: 1, criteria: [] })).toEqual({ settings: DEFAULT_SETTINGS, problems: [] })
   })
@@ -171,7 +183,7 @@ describe("reading a team's saved settings", () => {
     ])
   })
 
-  it("keeps the default criterion when every saved criterion is left out", () => {
+  it("keeps the default criteria when every saved criterion is left out", () => {
     const { settings: read, problems } = readPlanSettings({ version: 1, criteria: [{ kind: "speed" }] })
     expect(read.criteria).toEqual(DEFAULT_SETTINGS.criteria)
     expect(problems).toHaveLength(1)
@@ -183,7 +195,7 @@ describe("reading a team's saved settings", () => {
       settings: DEFAULT_SETTINGS,
       problems: ["The saved settings are from a newer version of this page, so the defaults apply."],
     })
-    expect(readPlanSettings({ version: 1, criteria: "all" }).problems).toEqual(["The saved criteria are not a list, so the default criterion applies."])
+    expect(readPlanSettings({ version: 1, criteria: "all" }).problems).toEqual(["The saved criteria are not a list, so the default criteria apply."])
     expect(readPlanSettings({ version: 1, readyForRetest: "  " })).toEqual({
       settings: DEFAULT_SETTINGS,
       problems: ["The saved ready-for-retest state is empty, so Resolved applies."],

@@ -23,7 +23,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 2 | Who can install it | Scott, 2026-12-03: a public listing under the publisher `scott-turner`, as Sprint Timeline and Tall Text are. |
 | 3 | Views | Scott, 2026-12-03: a toggle between one scrolling page and tabs, opening in the one-page view. |
 | 4 | Where the view choice lives | Scott, 2026-12-03: in extension data storage, scoped to the user. |
-| 5 | The default exit criterion | Scott, 2026-12-03: no linked Bug of Severity `1 - Critical` or `2 - High` that is not Closed. |
+| 5 | The default exit criteria | Scott, 2026-12-04: no linked Bug of Severity `1 - Critical` or `2 - High` that is not Closed, and no point not run. |
 | 6 | Scopes | Scott, 2026-12-03: every scope is set in the first version, because a scope change forces a new install consent. |
 | 7 | Data | Scott, 2026-12-03: the page reads Azure DevOps live with the viewer's own access and calls no outside service. |
 | 8 | Hub target | Verified 2026-12-03 in Microsoft's extensibility points reference: the Test Plans hub group is `ms.vss-test-web.test-hub-group`. |
@@ -104,7 +104,7 @@ The "What is needed" band lists three things, each with its owner.
 
 ## Exit criteria
 
-A team sets its exit criteria once per plan, and everyone who opens the plan sees the same criteria. The verdict is Go when every criterion is met, and No go otherwise. A plan with no criteria saved, or with an empty list, gets the default criterion.
+A team sets its exit criteria once per plan, and everyone who opens the plan sees the same criteria. The verdict is Go when every criterion is met, and No go otherwise. A plan with no criteria saved, or with an empty list, gets the default criteria.
 
 | Kind | Met when |
 | --- | --- |
@@ -114,7 +114,7 @@ A team sets its exit criteria once per plan, and everyone who opens the plan see
 | `blocked` | At most `atMost` points are blocked. |
 | `notRun` | At most `atMost` points are not run. |
 
-The default criterion is `{ kind: "openBugs", maxSeverity: 2 }`.
+The default criteria are `{ kind: "openBugs", maxSeverity: 2 }` and `{ kind: "notRun", atMost: 0 }`.
 
 ## Storage
 
@@ -230,3 +230,4 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 2026-12-04 | A save answers with each ISO time in the document turned into a Date, while a read answers with the saved string, so the sign-off reader takes both. |
 | 2026-12-04 | The sandbox ran a new private version within minutes of its upload, with no reinstall. |
 | 2026-12-04 | Version 0.1.2 shows each sign-off straight after a save, checked live, and the test sign-offs were then deleted from the sandbox. |
+| 2026-12-04 | A review found that the default read Go on a plan with no point run, so Scott added "no point not run" to the default criteria. |

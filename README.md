@@ -28,7 +28,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Preview | `src/preview.ts` | Draws the page with an invented plan, for a check on screen. |
 
 A team's exit criteria are stored once per plan in the extension's own data storage, as `{ version: 1, criteria: [...], readyForRetest: "Resolved" }`.
-With nothing saved, the plan has one criterion: no Bug of severity 1 or 2 that is not Closed.
+With nothing saved, the plan has two criteria: no Bug of severity 1 or 2 that is not Closed, and no point not run.
 A Resolved Bug still holds the go-live until it is Closed.
 
 ## Local build

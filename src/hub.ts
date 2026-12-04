@@ -274,7 +274,7 @@ async function readPlan(requested: number | null): Promise<Loaded | null> {
       "The project's Bug types could not be read, so only work items of type Bug count as Bugs.", notes.reads),
     optional(() => wit.getWorkItem(planId, undefined, undefined, undefined, WITH_RELATIONS), null, "The work items linked to the plan could not be read.", notes.reads),
     optional(() => readAnalytics(analyticsBase(collection), project, info, today), null, "The trend could not be read from Analytics, so it is left out.", notes.reads),
-    optional(() => readDoc(SETTINGS, String(planId)), null, "The plan's saved exit criteria could not be read, so the default criterion applies.", notes.settings),
+    optional(() => readDoc(SETTINGS, String(planId)), null, "The plan's saved exit criteria could not be read, so the default criteria apply.", notes.settings),
     optional(() => readDoc(SIGNOFFS, String(planId)), null, "The plan's sign-offs could not be read.", notes.signoffs),
   ])
 

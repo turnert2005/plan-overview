@@ -33,7 +33,10 @@ describe("the draft of the criteria", () => {
       rows: [{ kind: "openBugs", value: "2" }, { kind: "passRate", value: "95" }, { kind: "blocked", value: "0" }],
       readyForRetest: "Ready for test",
     })
-    expect(draftOf(DEFAULT_SETTINGS)).toEqual({ rows: [{ kind: "openBugs", value: "2" }], readyForRetest: "Resolved" })
+    expect(draftOf(DEFAULT_SETTINGS)).toEqual({
+      rows: [{ kind: "openBugs", value: "2" }, { kind: "notRun", value: "0" }],
+      readyForRetest: "Resolved",
+    })
   })
 
   it("comes back the same through the form", () => {

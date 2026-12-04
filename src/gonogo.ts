@@ -31,10 +31,14 @@ export interface GoNoGo {
   criteria: CriterionResult[]
 }
 
-// No Bug of severity 1 or 2 that is not Closed, and Bugs in Resolved wait for a retest.
+// No Bug of severity 1 or 2 that is not Closed and no point not run, so an untested plan is not Go,
+// and Bugs in Resolved wait for a retest.
 export const DEFAULT_SETTINGS: PlanSettings = Object.freeze({
   version: 1,
-  criteria: Object.freeze([Object.freeze({ kind: "openBugs", maxSeverity: 2 })]) as Criterion[],
+  criteria: Object.freeze([
+    Object.freeze({ kind: "openBugs", maxSeverity: 2 }),
+    Object.freeze({ kind: "notRun", atMost: 0 }),
+  ]) as Criterion[],
   readyForRetest: "Resolved",
 }) as PlanSettings
 
@@ -130,7 +134,7 @@ export function readPlanSettings(raw: unknown): ReadSettings {
       else criteria.push(read)
     })
   } else if (raw.criteria !== undefined) {
-    problems.push("The saved criteria are not a list, so the default criterion applies.")
+    problems.push("The saved criteria are not a list, so the default criteria apply.")
   }
   if (criteria.length === 0) criteria = DEFAULT_SETTINGS.criteria
 

@@ -34,7 +34,8 @@ Everyone who opens the plan sees the same criteria.
 - At most N points are blocked.
 - At most N points are not run.
 
-With nothing saved, the plan has one criterion: no linked Bug of severity 1 or 2 that is not Closed.
+With nothing saved, the plan has two criteria: no linked Bug of severity 1 or 2 that is not Closed, and no point not run.
+So a plan that has not been tested never reads Go.
 A Resolved Bug still holds the go-live until it is Closed.
 A Bug counts as Closed when its state is in the Completed or Removed category, so the rule fits any process.
 The Bug state that puts a case in the retest queue is a setting, Resolved by default.
