@@ -38,7 +38,8 @@
       "properties": {
         "name": "Plan Overview",
         "uri": "static/hub.html",
-        "iconName": "TestPlan"
+        "iconName": "TestPlan",
+        "order": 67.5
       }
     }
   ]
