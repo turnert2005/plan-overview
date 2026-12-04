@@ -9,7 +9,7 @@ Plan Overview adds a **Plan Overview** page to the Test Plans group that answers
 The page opens on one view of the whole plan.
 Its top holds the go/no-go and a **What is needed** band: the Bugs that hold the go-live, the blocked cases and the retest queue, each with its owner.
 
-- **Outcomes**, such as "9 of 10 runs passed", for the plan and for each suite.
+- **Outcomes**, such as "9 of 10 applicable points pass (90%)", for the plan and for each suite.
 - **Trend**, the plan's outcomes day by day from Analytics, with a forecast of the points that pass by the plan's end date.
 - **Bugs**, with severity, state, target date and the cases each one fails, ranked by cases blocked.
 - **Retest queue**, the cases whose Bugs are ready for a retest.
