@@ -39,6 +39,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 18 | How far back the trend reaches | Default: the plan's start, or at most 60 days, to keep the query small. |
 | 19 | Products | Scott, 2026-12-04: Azure DevOps Services only, through the target `Microsoft.VisualStudio.Services.Cloud`, which Microsoft's manifest reference says installs into Azure DevOps Services. |
 | 20 | Who did what, and when | Scott, 2026-12-04: each sign-off and each change to the exit criteria is recorded in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when, at the cost of the scope Work items (read and write). |
+| 21 | Features for 1.0.0 | Scott, 2026-12-04: none from the review, so real teams' use decides which come first. |
 
 ## Layout
 
@@ -191,6 +192,20 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 18 | Publish the public listing, on Scott's word. | Not started. |
 | 19 | Tell Scott the public listing is live. | Not started. |
 | 20 | Act on the review of 2026-12-04: the default criteria, Azure DevOps Services only, and the record on the plan's work item, test-first. | Done in code 2026-12-04, to be checked live in the next private copy. |
+
+## After 1.0.0
+
+The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.0.
+
+- A waiver per Bug, with its approver, reason and expiry, printed on the sign-off sheet.
+- A sign-off marked void when the criteria or the counts change after it.
+- Criteria per suite and per configuration, and "every Priority 1 case passes".
+- A criterion for failed points with no linked Bug.
+- Settings for the Bug type, the severity field and the link types.
+- A dashboard widget, and one view across several plans.
+- A pipeline check that refuses to deploy on No go.
+- A forecast against the exit threshold, shown as a range, with the age of the Analytics data.
+- "Since your last visit" in place of "since yesterday".
 
 ## Open questions that only a live test answers
 
