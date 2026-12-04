@@ -187,7 +187,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 13 | Package the .vsix. | Done 2026-12-03. |
 | 14 | A test plan in the sandbox with every section filled. | Done 2026-12-04: the plan, its suites, cases, Bugs, Tasks and one run, since Scott dropped the second day to ship 1.0.0 the same day. |
 | 15 | Publish a private copy shared with the sandbox, on Scott's word. | Done: version 0.1.3 is private and shared only with the sandbox. |
-| 16 | A live check in a browser signed in as the sandbox owner, with every section filled. | Done 2026-12-04 on version 0.1.3, as Basic + Test Plans. |
+| 16 | A live check in a browser signed in as the sandbox owner, with every section filled. | Done 2026-12-04 on version 0.1.3 as Basic + Test Plans, and on version 1.0.0 as Basic. |
 | 17 | Create the public GitHub repository, on Scott's word. | Done 2026-12-04: `turnert2005/plan-overview` is public on GitHub. |
 | 18 | Publish the public listing, on Scott's word. | Done 2026-12-04: version 1.0.0 is public and validated, with its four screenshots. |
 | 19 | Tell Scott the public listing is live. | Done 2026-12-04. |
@@ -212,7 +212,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 - How long a plan with many runs takes to load, since each run's results are a separate read.
 - Who may write the extension's data storage in an organization, which Microsoft does not document.
 - Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
-- Whether a Basic user, without Test Plans, can sign off and save the exit criteria.
 
 ## Progress notes
 
@@ -265,3 +264,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-04 | The print dialog was left untried, since it would stop the browser automation. |
 | 2026-12-04 | The listing's screenshots come from the sandbox in the dark theme, with the owner's display name set to Sandbox Owner while they were taken and restored after. |
 | 2026-12-04 | The Marketplace validated version 1.0.0 at 16:45:56 UTC, and the extension's flags read Public and Validated. |
+| 2026-12-04 | Scott said yes to moving the sandbox owner back to Basic, and Organization settings then listed the owner as Basic. |
+| 2026-12-04 | As a Basic user on version 1.0.0, the page drew every section and saved the exit criteria and a sign-off. |
+| 2026-12-04 | Each of those saves added its entry to the Discussion of the plan's work item, so a Basic user needs no Test Plans access to sign off. |
