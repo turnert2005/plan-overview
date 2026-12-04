@@ -5,7 +5,7 @@ It shows one test plan at a time: whether it can go live, and what it still need
 
 ## Status
 
-In development, version 0.1.2, published only as a private copy for testing.
+In development, version 0.1.3, published only as a private copy for testing.
 See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 
 ## How it works
@@ -57,6 +57,7 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 0.1.3 | 2026-12-04 | Records each sign-off and criteria change on the plan's work item, adds "no point not run" to the default criteria, and installs only in Azure DevOps Services. |
 | 0.1.2 | 2026-12-04 | Shows each sign-off straight after a save, instead of saying it cannot be read. |
 | 0.1.1 | 2026-12-04 | Reads storage errors correctly. |
 | 0.1.0 | 2026-12-04 | Every section in both views, the hub glue and the listing, with tests. |
