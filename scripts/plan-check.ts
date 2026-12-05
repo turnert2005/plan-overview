@@ -1,7 +1,8 @@
 // Reads one test plan by REST, read-only, and prints what Plan Overview counts for it, through the
 // page's own adapters and go/no-go: the Bugs the plan found and those it tests, under the 1.0.0 rule
-// and under the current rule, the outcomes, the go/no-go and the Builds table. It sends only GET requests, and it prints ids
-// and counts, never titles or names.
+// and under the current rule, the outcomes, the go/no-go, the runs that only record again what other
+// runs recorded and the Builds table. It sends only GET requests, and it prints ids, counts and
+// times, never titles or names.
 //
 //   npm run plan-check -- https://dev.azure.com/<organization> <project> <plan id> [<plan id> ...]
 //
@@ -13,8 +14,9 @@ import {
   bugIdsOf, bugsOf, caseLinksOf, chunks, mapLimit, planInfoOf, pointsOf, resultsOf, suitesOf, underTestOf,
   type PlanLike, type PointLike, type ResultLike, type SuiteLike, type WorkItemLike,
 } from "../src/adapt"
+import { buildRows, runsSince } from "../src/changes"
 import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "../src/gonogo"
-import type { Bug, Result } from "../src/model"
+import { caseRuns, rollUpRuns, type Bug, type Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; exitCode?: number }
@@ -184,17 +186,36 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
   pageLine("1.0.0", facts(bugsBefore, []), saved.settings, since)
   pageLine("Now", facts(bugs, underTest), saved.settings, since)
 
-  // A run whose results repeat those of other runs, such as a roll-up, counts them again in the
-  // Builds table and in each case's runs, though not in the outcomes, which come from the points.
-  const runsOfPoint = new Map<number, Set<number>>()
-  for (const r of results) if (r.pointId !== null) runsOfPoint.set(r.pointId, (runsOfPoint.get(r.pointId) ?? new Set()).add(r.runId))
-  console.log("  Runs, with how many of their results are for a point another run also has a result for:")
+  // A run that records outcomes again, such as a roll-up for a sign-off, repeats results. 1.0.0
+  // counted them again in the Builds table, each case's runs and since yesterday. Now a run with a
+  // result for every point the other runs ran, each with an outcome another run has for that point on
+  // the same build or with no build, is set aside. Each run's line shows that test against the runs
+  // that are counted.
+  const aside = rollUpRuns(results)
+  const keyOf = (r: Result) => (r.pointId !== null ? `point ${r.pointId}` : `case ${r.caseId} ${r.configuration}`)
+  console.log("  Runs: results, the points it ran of those the other counted runs ran, the results with an outcome")
+  console.log("  another counted run has for the point on the same build or with no build, and whether it is set aside:")
   for (const [i, run] of runs.entries()) {
     const own = perRun[i]
-    const shared = own.filter(r => r.pointId !== null && (runsOfPoint.get(r.pointId)?.size ?? 0) > 1).length
-    console.log(`    Run ${run.id}: ${own.length} results, ${shared} shared.`)
+    const others = results.filter(r => r.runId !== run.id && !aside.has(r.runId))
+    const otherKeys = new Set(others.map(keyOf))
+    const ownKeys = new Set(own.map(keyOf))
+    const covered = [...otherKeys].filter(key => ownKeys.has(key)).length
+    const repeating = own.filter(r => others.some(o => keyOf(o) === keyOf(r) && o.outcome === r.outcome && (r.build === null || o.build?.id === r.build.id))).length
+    const builds = [...new Set(own.map(r => r.build?.number ?? "no build"))]
+    const times = own.map(r => r.completed).sort()
+    console.log(`    Run ${run.id}: ${own.length} results, ${covered} of ${otherKeys.size} points, ${repeating} repeat;`
+      + ` ${aside.has(run.id) ? "set aside as a roll-up" : "counted"}; builds ${builds.join(", ") || "none"};`
+      + ` completed ${times[0] ?? "never"} to ${times[times.length - 1] ?? "never"}.`)
   }
-  console.log("  Builds table, which counts every result:")
+  const counted = results.filter(r => !aside.has(r.runId))
+  const ofRuns = (rs: readonly Result[]) => [...caseRuns(rs).values()].reduce((n, c) => n + c.of, 0)
+  console.log(`  Results counted: 1.0.0 ${results.length}, now ${counted.length}, in ${runs.length - aside.size} of ${runs.length} runs.`)
+  console.log(`  Case runs counted: 1.0.0 ${ofRuns(results)}, now ${ofRuns(counted)}.`)
+  console.log(`  Results since yesterday: 1.0.0 ${runsSince(results, since)}, now ${now.runsSince}, and ${now.rolledUpSince} left out.`)
+  console.log("  Builds table, 1.0.0, which counted every result:")
+  for (const row of buildRows(results)) console.log(`    ${row.build ? `Build ${row.build.number}` : "No build"}: ${outcomeLine(row.counts)}.`)
+  console.log("  Builds table, now:")
   for (const row of now.builds) console.log(`    ${row.build ? `Build ${row.build.number}` : "No build"}: ${outcomeLine(row.counts)}.`)
 }
 

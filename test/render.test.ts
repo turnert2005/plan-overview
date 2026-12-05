@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest"
 
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
+import type { Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
 import { pageHtml, SECTIONS, TABS, type PageView, type TabId } from "../src/render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "../src/sample"
@@ -204,8 +205,23 @@ describe("the sections", () => {
     expect(sectionOf(draw({ ...samplePlan(), bugStatesBefore: null }), "since")).toContain("Azure DevOps could not say what state each Bug was in yesterday, so Bug changes are not shown.")
   })
 
+  it("says how many results since yesterday are in a roll-up run, which is left out", () => {
+    // A roll-up of each point's latest result, all but the first completed before yesterday began.
+    const rolledUp = (sinceYesterday: number) => {
+      const facts = samplePlan()
+      const latest = new Map<number, Result>()
+      for (const r of facts.results) if (r.pointId !== null && (latest.get(r.pointId)?.completed ?? "") < r.completed) latest.set(r.pointId, r)
+      const rollUp = [...latest.values()].map((r, i) => ({ ...r, id: 900 + i, runId: 9, completed: i < sinceYesterday ? "2026-12-03T18:00:00.000Z" : "2026-12-01T09:00:00.000Z" }))
+      return sectionOf(draw({ ...facts, results: [...facts.results, ...rollUp] }), "since")
+    }
+    expect(rolledUp(12)).toContain("6 results were recorded. 12 more are in a run that only records again what other runs recorded, such as a roll-up for a sign-off, so they are left out.")
+    expect(rolledUp(1)).toContain("6 results were recorded. 1 more is in a run that only records again what other runs recorded, such as a roll-up for a sign-off, so it is left out.")
+    expect(sectionOf(page, "since")).not.toContain("roll-up")
+  })
+
   it("shows the builds, latest first, and the configurations when there is more than one", () => {
     const builds = sectionOf(page, "builds")
+    expect(builds).toContain("A run that only records again what other runs recorded, such as a roll-up for a sign-off, is left out.")
     expect(builds.indexOf("4.2.3")).toBeLessThan(builds.indexOf("4.2.2"))
     expect(builds).toContain("<h3>Configurations</h3>")
     const chromeOnly = { ...samplePlan(), points: samplePlan().points.filter(p => p.configuration === "Chrome") }

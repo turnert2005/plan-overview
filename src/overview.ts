@@ -3,7 +3,7 @@
 
 import { bugChanges, buildRows, configurationRows, outcomeChanges, runsSince, type BugChange, type BuildRow, type ConfigurationRow, type OutcomeChange } from "./changes"
 import { goNoGo, holdingSeverity, type GoNoGo, type PlanSettings } from "./gonogo"
-import { countOutcomes, passPercent, suiteRows, type Bug, type Counts, type LinkedItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
+import { countOutcomes, passPercent, suiteRows, withoutRollUps, type Bug, type Counts, type LinkedItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
 import { blockedList, rankBugs, retestQueue, type BlockedRow, type BugRow, type RetestRow } from "./needs"
 import type { Signoff } from "./signoff"
 import { forecast, type Forecast, type TrendDay } from "./trend"
@@ -43,7 +43,10 @@ export interface Overview {
   forecast: Forecast | null
   // When yesterday began, as an ISO 8601 time.
   since: string
+  // The results recorded since then, and those of runs that only record again what other runs
+  // recorded, which are left out.
   runsSince: number
+  rolledUpSince: number
   outcomeChanges: OutcomeChange[]
   // Null when the Bugs' states of yesterday could not be read.
   bugChanges: BugChange[] | null
@@ -54,24 +57,28 @@ export interface Overview {
 export function overview(facts: PlanFacts, settings: PlanSettings, since: string): Overview {
   const counts = countOutcomes(facts.points)
   const bugs = rankBugs(facts.bugs, facts.points, holdingSeverity(settings))
+  // The Bugs come from every result; the runs, builds and changes leave out roll-up runs.
+  const ran = withoutRollUps(facts.results)
+  const runs = runsSince(ran, since)
   return {
     facts,
     settings,
     counts,
     passPercent: passPercent(counts),
     gonogo: goNoGo(settings, counts, facts.bugs),
-    suites: suiteRows(facts.suites, facts.points, facts.results),
+    suites: suiteRows(facts.suites, facts.points, ran),
     bugs,
     holding: bugs.filter(b => b.holds),
     underTest: rankBugs(facts.underTest, facts.points, null),
     retest: retestQueue(facts.points, facts.bugs, settings.readyForRetest),
-    blocked: blockedList(facts.points, facts.bugs, facts.results),
+    blocked: blockedList(facts.points, facts.bugs, ran),
     forecast: facts.trend ? forecast(facts.trend, facts.plan.endDate) : null,
     since,
-    runsSince: runsSince(facts.results, since),
-    outcomeChanges: outcomeChanges(facts.results, facts.points, since),
+    runsSince: runs,
+    rolledUpSince: runsSince(facts.results, since) - runs,
+    outcomeChanges: outcomeChanges(ran, facts.points, since),
     bugChanges: facts.bugStatesBefore ? bugChanges(facts.bugs, facts.bugStatesBefore) : null,
-    builds: buildRows(facts.results),
+    builds: buildRows(ran),
     configurations: configurationRows(facts.points),
   }
 }

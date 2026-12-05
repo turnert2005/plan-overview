@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { caseRuns, countOutcomes, outcomeOf, passPercent, suiteRows, suiteTotals, type Point, type Result, type Suite } from "../src/model"
+import { caseRuns, countOutcomes, outcomeOf, passPercent, rollUpRuns, suiteRows, suiteTotals, withoutRollUps, type Point, type Result, type Suite } from "../src/model"
 
 const SUITES: Suite[] = [
   { id: 1, name: "Release 4", parentId: null, requirementId: null },
@@ -116,5 +116,52 @@ describe("the rows of the Outcomes section", () => {
   it("totals each suite with the suites under it, for the suite's row", () => {
     expect(suiteTotals(rows).map(c => c.total)).toEqual([6, 3, 1, 3])
     expect(suiteTotals(rows)[0]).toEqual({ passed: 2, failed: 1, blocked: 1, notRun: 1, notApplicable: 1, total: 6 })
+  })
+})
+
+describe("runs that only record again what other runs recorded", () => {
+  const on = (id: number, runId: number, pointId: number | null, outcome: Result["outcome"], buildId: number | null, completed = "2026-12-02T15:00:00Z", configuration = "Chrome"): Result => ({
+    id, runId, pointId, caseId: 101, outcome, completed, configuration, build: buildId === null ? null : { id: buildId, number: `4.2.${buildId}` }, comment: "", bugIds: [],
+  })
+  const aside = (results: Result[]) => [...rollUpRuns(results)].sort((a, b) => a - b)
+
+  // Run 4 ran three points on build 7 and one failed; run 8 retested that one on build 8 and it passed.
+  const real = [
+    on(1, 4, 11, "failed", 7, "2026-12-01T15:00:00Z"), on(2, 4, 12, "passed", 7, "2026-12-01T15:00:00Z"), on(3, 4, 13, "passed", 7, "2026-12-01T15:00:00Z"),
+    on(4, 8, 11, "passed", 8, "2026-12-02T15:00:00Z"),
+  ]
+
+  it("sets aside a run with the outcome another run has for every point, even with earlier times and a lower id than a run it repeats", () => {
+    const noBuild = [on(5, 6, 11, "passed", null, "2026-12-01T09:00:00Z"), on(6, 6, 12, "passed", null, "2026-12-01T09:00:00Z"), on(7, 6, 13, "passed", null, "2026-12-01T09:00:00Z")]
+    expect(aside([...real, ...noBuild])).toEqual([6])
+    expect(withoutRollUps([...real, ...noBuild]).map(r => r.id)).toEqual([1, 2, 3, 4])
+    const sameBuilds = [on(5, 6, 11, "passed", 8), on(6, 6, 12, "passed", 7), on(7, 6, 13, "passed", 7)]
+    expect(aside([...real, ...sameBuilds])).toEqual([6])
+  })
+
+  it("keeps a retest of some of the points, even one that fails again on the same build", () => {
+    expect(aside(real)).toEqual([])
+    const again = [on(1, 4, 11, "failed", 7), on(2, 4, 12, "passed", 7), on(3, 5, 11, "failed", 7)]
+    expect(aside(again)).toEqual([])
+    expect(caseRuns(withoutRollUps(again)).get(101)).toEqual({ passed: 1, of: 3 })
+  })
+
+  it("keeps a run of every point on a build no other run had, or with an outcome no other run had", () => {
+    const first = [on(1, 4, 11, "passed", 7), on(2, 4, 12, "passed", 7)]
+    expect(aside([...first, on(3, 5, 11, "passed", 8), on(4, 5, 12, "passed", 8)])).toEqual([])
+    expect(aside([...first, on(3, 5, 11, "passed", 7), on(4, 5, 12, "failed", 7)])).toEqual([])
+  })
+
+  it("keeps the older of two runs that record the same, and a plan's only run", () => {
+    const first = [on(1, 4, 11, "passed", 7), on(2, 4, 12, "passed", 7)]
+    expect(aside([...first, on(3, 5, 11, "passed", 7), on(4, 5, 12, "passed", 7)])).toEqual([5])
+    expect(aside(first)).toEqual([])
+  })
+
+  it("matches a result with no point by its case and configuration", () => {
+    const first = [on(1, 4, null, "passed", 7), on(2, 4, null, "failed", 7, undefined, "Edge")]
+    expect(aside([...first, on(3, 5, null, "passed", null), on(4, 5, null, "failed", null, undefined, "Edge")])).toEqual([5])
+    expect(aside([...first, on(3, 5, null, "passed", null), on(4, 5, null, "passed", null, undefined, "Edge")])).toEqual([])
+    expect(aside([...first, on(3, 5, null, "passed", null)])).toEqual([])
   })
 })

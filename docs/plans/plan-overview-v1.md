@@ -40,6 +40,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 19 | Products | Scott, 2026-12-04: Azure DevOps Services only, through the target `Microsoft.VisualStudio.Services.Cloud`, which Microsoft's manifest reference says installs into Azure DevOps Services. |
 | 20 | Who did what, and when | Scott, 2026-12-04: each sign-off and each change to the exit criteria is recorded in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when, at the cost of the scope Work items (read and write). |
 | 21 | Features for 1.0.0 | Scott, 2026-12-04: none from the review, so real teams' use decides which come first. |
+| 22 | Roll-up runs | Scott, 2026-12-05: fixed before 1.0.1 ships, so the Builds table, each case's runs and since yesterday leave out a run that only records again what other runs recorded. |
 
 ## Layout
 
@@ -96,6 +97,10 @@ The "What is needed" band lists three things, each with its owner.
 - Of several Bug criteria, the widest level decides which Bugs hold, and with no Bug criterion no Bug holds.
 - A test point's outcome sorts into passed, failed, blocked, not run or not applicable.
 - A case's pass rate counts its results that passed out of its results that passed, failed or were blocked.
+- A run is a roll-up when it has a result for every point the other runs ran, each with an outcome another run has for that point, on the same build or with no build.
+- A roll-up run is left out of the Builds table, each case's runs and since yesterday, while the Bugs found still come from every result.
+- Runs are weighed from the newest, so of two runs that record the same the older stays.
+- A run of only some of the points is never a roll-up, so a retest keeps its place in each case's runs.
 - Bugs rank by the number of cases they hold failed or blocked, then open before Closed, then by severity, then by id.
 - A Closed Bug holds no case, so it ranks below every open Bug that holds one.
 - The retest queue holds each failed or blocked point whose case links a Bug in the ready-for-retest state.
@@ -273,4 +278,10 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | So in 1.0.1 a Bug holds the go-live only when a result of this plan is associated with it, and the Bugs the cases test or relate to are listed apart as under test. |
 | 2026-12-05 | Under that rule a Bug that a failed case only links does not hold the go-live, which the "no point fails" criterion covers. |
 | 2026-12-05 | A roll-up run counts its results again in the Builds table and in each case's runs, but not in the outcomes or the go/no-go, which come from each point's latest outcome. |
+| 2026-12-05 | A sign-off roll-up on a real plan held one result for every point the other runs ran, each with the latest real outcome. |
+| 2026-12-05 | Its results carried earlier completed times than the real results on many points, and its run id was lower than some real runs. |
+| 2026-12-05 | So neither time nor run id tells a roll-up apart, and the rule goes by what a run holds rather than when it ran. |
+| 2026-12-05 | Scott chose to fix the roll-up before 1.0.1 ships, and the rule under Rules leaves it out. |
+| 2026-12-05 | 198 tests pass, and breaking any one clause of the rule fails at least one of them. |
 | 2026-12-05 | `npm run plan-check` reads a plan by REST and prints what the page counts, as ids and counts only, so a plan elsewhere can be checked without the page installed. |
+| 2026-12-05 | The plan check prints each run's test, and on the sandbox plan, which has one run, it sets nothing aside. |

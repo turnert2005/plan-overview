@@ -333,7 +333,10 @@ function tasksBody(d: Draw): string {
 function sinceBody(d: Draw): string {
   const { o, v, locale } = d
   const recorded = o.runsSince === 0 ? "No result was recorded." : o.runsSince === 1 ? "1 result was recorded." : `${o.runsSince} results were recorded.`
-  const intro = `<p class="po-intro">The 24 hours since ${esc(timeWords(o.since, locale, v.timeZone))}. ${recorded}</p>`
+  const repeated = o.rolledUpSince === 0 ? ""
+    : o.rolledUpSince === 1 ? " 1 more is in a run that only records again what other runs recorded, such as a roll-up for a sign-off, so it is left out."
+      : ` ${o.rolledUpSince} more are in a run that only records again what other runs recorded, such as a roll-up for a sign-off, so they are left out.`
+  const intro = `<p class="po-intro">The 24 hours since ${esc(timeWords(o.since, locale, v.timeZone))}. ${recorded}${repeated}</p>`
   const outcomes = o.outcomeChanges.length
     ? table(heads("Case", "Configuration", "Was", "Now", "When"), o.outcomeChanges.map(c =>
       `<tr><td>${link(d.url(c.caseId), c.title)}</td><td>${esc(c.configuration)}</td><td>${outcomeTag(c.from)}</td><td>${outcomeTag(c.to)}</td>` +
@@ -352,7 +355,7 @@ function sinceBody(d: Draw): string {
 function buildsBody(d: Draw): string {
   const { o, v, locale } = d
   const builds = o.builds.length
-    ? `<p class="po-intro">The results of each build, the build with the latest result first.</p>` +
+    ? `<p class="po-intro">The results of each build, the build with the latest result first. A run that only records again what other runs recorded, such as a roll-up for a sign-off, is left out.</p>` +
       table(`<th scope="col">Build</th>${COUNT_HEADS}<th scope="col">Latest result</th>`, o.builds.map(b =>
         `<tr><td>${b.build ? esc(b.build.number) : `<span class="po-muted">No build</span>`}</td>${countCells(b.counts)}<td>${esc(timeWords(b.last, locale, v.timeZone))}</td></tr>`))
     : empty("No result is recorded yet.")

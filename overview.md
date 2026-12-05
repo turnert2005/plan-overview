@@ -18,7 +18,7 @@ Its top holds the go/no-go and a **What is needed** band: the Bugs that hold the
 - **Blocked**, what each blocked case waits on and who owns it.
 - **Tasks**, the work items linked to the plan.
 - **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours.
-- **Builds and configurations**, the outcomes on each.
+- **Builds and configurations**, the outcomes on each, where a roll-up run that records results again for a sign-off does not count them twice.
 - **Sign-off**, who signed off, when and on what counts, with a sheet to print.
 
 ![The Bugs section, with the three Bugs that hold the go-live first](images/screenshot-bugs-dark.png)

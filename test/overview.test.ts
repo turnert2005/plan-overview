@@ -4,8 +4,19 @@
 import { describe, expect, it } from "vitest"
 
 import { DEFAULT_SETTINGS } from "../src/gonogo"
-import { overview } from "../src/overview"
+import type { Result } from "../src/model"
+import { overview, type PlanFacts } from "../src/overview"
 import { SAMPLE_SINCE, samplePlan } from "../src/sample"
+
+// The sample plan with one more run that records again the latest result of each point on its own
+// build, as a roll-up run for a sign-off does.
+function rolledUp(): PlanFacts {
+  const facts = samplePlan()
+  const latest = new Map<number, Result>()
+  for (const r of facts.results) if (r.pointId !== null && (latest.get(r.pointId)?.completed ?? "") < r.completed) latest.set(r.pointId, r)
+  const rollUp = [...latest.values()].map((r, i) => ({ ...r, id: 900 + i, runId: 9, completed: "2026-12-03T18:00:00.000Z", comment: "", bugIds: [] }))
+  return { ...facts, results: [...facts.results, ...rollUp] }
+}
 
 describe("the overview of the sample plan", () => {
   const o = overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE)
@@ -37,6 +48,18 @@ describe("the overview of the sample plan", () => {
     expect(o.bugChanges?.map(c => [c.bug.id, c.from, c.to])).toEqual([[205, null, "New"], [201, "Active", "Resolved"], [203, "New", "Active"]])
     expect(o.builds.map(b => b.build?.number)).toEqual(["4.2.3", "4.2.2", "4.2.1"])
     expect(o.configurations.map(c => [c.configuration, c.counts.passed, c.counts.total])).toEqual([["Chrome", 4, 11], ["Edge", 2, 3]])
+  })
+
+  it("leaves out a run that only records again each point's latest result, such as a roll-up for a sign-off", () => {
+    const rolled = overview(rolledUp(), DEFAULT_SETTINGS, SAMPLE_SINCE)
+    expect(rolled.runsSince).toBe(6)
+    expect(rolled.rolledUpSince).toBe(12)
+    expect(rolled.builds).toEqual(o.builds)
+    expect(rolled.suites).toEqual(o.suites)
+    expect(rolled.outcomeChanges).toEqual(o.outcomeChanges)
+    expect(rolled.blocked).toEqual(o.blocked)
+    expect(rolled.counts).toEqual(o.counts)
+    expect(rolled.bugs).toEqual(o.bugs)
   })
 
   it("has no forecast and no Bug changes when Analytics or yesterday's states could not be read", () => {

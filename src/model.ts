@@ -136,6 +136,41 @@ export function isResultOf(point: Point, result: Result): boolean {
   return result.pointId !== null ? result.pointId === point.id : result.caseId === point.caseId && result.configuration === point.configuration
 }
 
+// The runs that only record again what the other runs recorded, such as a roll-up made for a
+// sign-off: a run with a result for every point the other runs have a result for, each with an
+// outcome another run already has for that point, on the same build or with no build. It goes by
+// what the runs hold, not when they were completed, since a roll-up can carry earlier times than the
+// runs it repeats. Runs are weighed from the newest, against the runs not yet set aside, so of two
+// runs that repeat each other the older stays. A run of only some of the points is never set aside,
+// so a retest keeps its place in each case's runs.
+export function rollUpRuns(results: readonly Result[]): Set<number> {
+  const keyOf = (r: Result) => (r.pointId !== null ? `point ${r.pointId}` : `case ${r.caseId} ${r.configuration}`)
+  const byKey = new Map<string, Result[]>()
+  const byRun = new Map<number, Result[]>()
+  for (const r of results) {
+    byKey.set(keyOf(r), [...(byKey.get(keyOf(r)) ?? []), r])
+    byRun.set(r.runId, [...(byRun.get(r.runId) ?? []), r])
+  }
+  const aside = new Set<number>()
+  for (const runId of [...byRun.keys()].sort((a, b) => b - a)) {
+    const own = byRun.get(runId)!
+    const kept = (o: Result) => o.runId !== runId && !aside.has(o.runId)
+    const ran = [...byKey].filter(([, rs]) => rs.some(kept)).map(([key]) => key)
+    if (ran.length === 0) continue
+    const covered = new Set(own.map(keyOf))
+    if (!ran.every(key => covered.has(key))) continue
+    const repeats = own.every(r => byKey.get(keyOf(r))!.some(o => kept(o) && o.outcome === r.outcome && (r.build === null || o.build?.id === r.build.id)))
+    if (repeats) aside.add(runId)
+  }
+  return aside
+}
+
+// The results less those of the runs that only record again what the other runs recorded.
+export function withoutRollUps(results: readonly Result[]): Result[] {
+  const aside = rollUpRuns(results)
+  return results.filter(r => !aside.has(r.runId))
+}
+
 export function emptyCounts(): Counts {
   return { passed: 0, failed: 0, blocked: 0, notRun: 0, notApplicable: 0, total: 0 }
 }

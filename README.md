@@ -46,7 +46,7 @@ npm run package    # tests, build, then a .vsix in out/
 npm run plan-check -- https://dev.azure.com/<organization> <project> <plan id>
 ```
 
-`npm run plan-check` reads one or more plans by REST, with GET requests only, and prints what the page counts for each: the Bugs found and under test, the go/no-go and the Builds table.
+`npm run plan-check` reads one or more plans by REST, with GET requests only, and prints what the page counts for each: the Bugs found and under test, the go/no-go, the runs it sets aside as roll-ups and the Builds table.
 It prints ids and counts, never titles or names.
 It reads a bearer token from `ADO_TOKEN`, or a personal access token from `ADO_PAT`, with read access to test plans, work items and extension data.
 
@@ -64,7 +64,7 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
-| 1.0.1 | 2026-12-05 | Holds the go-live only on Bugs that the plan's tests found, and lists apart the Bugs its cases test or relate to. |
+| 1.0.1 | 2026-12-05 | Holds the go-live only on Bugs that the plan's tests found, lists apart the Bugs its cases test or relate to, and does not count a sign-off roll-up run again in the Builds table, each case's runs or since yesterday. |
 | 1.0.0 | 2026-12-04 | First public release: the go/no-go, what is needed and every section of one test plan, with exit criteria and sign-off. |
 | 0.1.3 | 2026-12-04 | Records each sign-off and criteria change on the plan's work item, adds "no point not run" to the default criteria, and installs only in Azure DevOps Services. |
 | 0.1.2 | 2026-12-04 | Shows each sign-off straight after a save, instead of saying it cannot be read. |
