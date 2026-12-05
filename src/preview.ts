@@ -1,6 +1,7 @@
 // A local preview of the page with the invented sample plan, in light and dark, for a check on screen
 // and for the Marketplace screenshots. It loads no SDK and calls nothing. The query picks the view:
-// ?layout=tabs&tab=bugs shows the tab view on its Bugs tab, and ?print shows the sign-off sheet.
+// ?layout=tabs&tab=bugs shows the tab view on its Bugs tab, ?open=cases opens the list of cases, and
+// ?print shows the sign-off sheet.
 
 import { DEFAULT_SETTINGS } from "./gonogo"
 import { overview } from "./overview"
@@ -19,6 +20,7 @@ const html = pageHtml(overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE), {
   today: SAMPLE_TODAY,
   locale: "en-US",
   timeZone: "UTC",
+  open: query.getAll("open"),
 })
 
 for (const id of ["light", "dark"]) {

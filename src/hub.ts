@@ -22,7 +22,7 @@ import { isConflict, isMissing, messageOf } from "./errors"
 import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "./gonogo"
 import type { Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
-import { pageHtml, TABS, type Layout, type PageView, type TabId, isTabId } from "./render"
+import { ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, pageHtml, TABS, type CaseFilter, type Layout, type PageView, type TabId } from "./render"
 import { addSignoff, makeSignoff, readSignoffs } from "./signoff"
 import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
 import { escapeHtml } from "./words"
@@ -71,6 +71,9 @@ let current: Overview | null = null
 let layout: Layout = "page"
 let tab: TabId = "summary"
 let signoffDraft: PageView["signoff"]
+// How the viewer finds and sorts the cases, and the parts they opened, kept across drawings.
+let cases: CaseFilter = ANY_CASE
+const opened = new Set<string>()
 let loads = 0
 let saving = false
 
@@ -348,12 +351,26 @@ function view(data: Loaded): PageView {
     tab,
     plans: data.plans,
     notes: [...data.notes.settings, ...data.notes.signoffs, ...data.notes.reads],
-    workItemUrl: id => `${data.collectionUrl}${encodeURIComponent(data.project)}/_workitems/edit/${id}`,
+    workItemUrl: itemUrl(data),
     viewer: SDK.getUser().displayName ?? "",
     today: data.today,
     locale: navigator.language,
     signoff: signoffDraft,
+    cases,
+    open: [...opened],
   }
+}
+
+const itemUrl = (data: Loaded) => (id: number) => `${data.collectionUrl}${encodeURIComponent(data.project)}/_workitems/edit/${id}`
+
+// Draws the cases again alone, so the box being typed in keeps its focus and the page its place.
+function drawCases(): void {
+  if (!loaded || !current) return
+  const t = caseTable(current, cases, itemUrl(loaded))
+  const box = root().querySelector("#po-cases-box")
+  const shown = root().querySelector("#po-cases-shown")
+  if (box) box.innerHTML = t.html
+  if (shown) shown.textContent = t.words
 }
 
 function draw(focus?: string): void {
@@ -541,12 +558,39 @@ function onClick(event: MouseEvent): void {
   }
 }
 
+function onInput(event: Event): void {
+  const box = event.target as HTMLElement
+  if (!(box instanceof HTMLInputElement) || box.dataset.cases !== "text") return
+  cases = { ...cases, text: box.value }
+  drawCases()
+}
+
+// Keeps which parts the viewer opened, by their data-keep key. A details element's toggle event does
+// not bubble, so the page listens for it on the way down.
+function onToggle(event: Event): void {
+  const part = event.target
+  const key = part instanceof HTMLDetailsElement ? part.dataset.keep : undefined
+  if (!key || !(part instanceof HTMLDetailsElement)) return
+  if (part.open) opened.add(key)
+  else opened.delete(key)
+}
+
 function onChange(event: Event): void {
   const select = event.target as HTMLElement
-  if (!(select instanceof HTMLSelectElement) || !select.hasAttribute("data-plan")) return
+  if (!(select instanceof HTMLSelectElement)) return
+  if (select.dataset.cases === "outcome" && isCaseOutcome(select.value)) {
+    cases = { ...cases, outcome: select.value }
+    return drawCases()
+  }
+  if (select.dataset.cases === "sort" && isCaseSort(select.value)) {
+    cases = { ...cases, sort: select.value }
+    return drawCases()
+  }
+  if (!select.hasAttribute("data-plan")) return
   const planId = Number(select.value)
   if (!Number.isInteger(planId) || planId <= 0) return
   signoffDraft = undefined
+  cases = ANY_CASE
   void keepPlanInUrl(planId)
   void load(planId, "[data-plan]")
 }
@@ -577,6 +621,8 @@ async function main(): Promise<void> {
   const page = root()
   page.addEventListener("click", onClick)
   page.addEventListener("change", onChange)
+  page.addEventListener("input", onInput)
+  page.addEventListener("toggle", onToggle, true)
   page.addEventListener("submit", onSubmit)
   page.addEventListener("keydown", onKeyDown)
   const [view, query] = await Promise.all([readView(), queryValues()])

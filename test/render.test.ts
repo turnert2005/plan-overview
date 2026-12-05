@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 import type { Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
-import { pageHtml, SECTIONS, TABS, type PageView, type TabId } from "../src/render"
+import { ANY_CASE, caseTable, pageHtml, SECTIONS, TABS, type CaseFilter, type PageView, type TabId } from "../src/render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "../src/sample"
 
 const VIEW: PageView = {
@@ -144,6 +144,45 @@ describe("the sections", () => {
     expect(outcomes).toContain('<th scope="row" class="po-d0">Checkout release</th><td class="po-num">6</td><td class="po-num">3</td><td class="po-num">3</td><td class="po-num">1</td>')
     for (const words of ["3 of 3 runs passed", "2 of 3 runs passed", "0 of 3 runs passed", "1 of 1 run passed", "Not run yet"]) expect(outcomes).toContain(words)
     expect(outcomes).toContain('<a href="https://example.test/items/7" target="_blank" rel="noopener noreferrer">Requirement 7</a>')
+  })
+
+  it("lists each case with its worst outcome, failed first, under a filter, a sort and a count", () => {
+    const outcomes = sectionOf(page, "outcomes")
+    const ids = (html: string) => [...html.matchAll(/<th scope="row"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))
+    expect(ids(outcomes)).toEqual([102, 103, 109, 104, 111, 105, 101, 107, 108, 110, 106])
+    for (const control of ['data-cases="text"', 'data-cases="outcome"', 'data-cases="sort"']) expect(outcomes).toContain(control)
+    expect(outcomes).toMatch(/<label[^>]*>Find a case <input type="search"/)
+    expect(outcomes).toContain('<p class="po-shown" id="po-cases-shown" role="status">Showing 11 of 11 cases.</p>')
+    expect(outcomes).toContain('<th scope="col" aria-sort="descending">Outcome</th>')
+    expect(outcomes).toMatch(/<div class="po-tablebox" id="po-cases-box" tabindex="0" role="region" aria-label="Cases">/)
+    expect(outcomes).toMatch(/<tr class="po-row-failed"><td><span class="po-tag"><span class="po-swatch po-failed"><\/span>Failed<\/span><\/td>/)
+    expect(outcomes).not.toContain('class="po-group"')
+    expect(outcomes).toMatch(/<details class="po-details" data-keep="cases">/)
+    expect(sectionOf(draw(samplePlan(), { open: ["cases"] }), "outcomes")).toMatch(/<details class="po-details" data-keep="cases" open>/)
+  })
+
+  it("finds cases by title or suite, by outcome, and sorts them by title", () => {
+    const o = overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE)
+    const url = (id: number) => `https://example.test/items/${id}`
+    const ids = (filter: Partial<CaseFilter>) => {
+      const t = caseTable(o, { ...ANY_CASE, ...filter }, url)
+      return { ids: [...t.html.matchAll(/<th scope="row"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1])), words: t.words, html: t.html }
+    }
+    expect(ids({ text: "SAVED" }).ids).toEqual([109, 107, 108, 110])
+    expect(ids({ text: "saved" }).words).toBe("Showing 4 of 11 cases.")
+    expect(ids({ text: "104" }).ids).toEqual([104])
+    expect(ids({ outcome: "notRun" }).ids).toEqual([105])
+    expect(ids({ outcome: "blocked" }).ids).toEqual([103, 104, 111])
+    const byTitle = ids({ sort: "title" })
+    expect(byTitle.ids).toEqual([104, 110, 103, 109, 105, 111, 106, 108, 102, 107, 101])
+    expect(byTitle.html).toContain('<th scope="col" aria-sort="ascending">Case</th>')
+    expect(byTitle.html).not.toContain('aria-sort="descending"')
+    expect(ids({ sort: "suite" }).ids).toEqual([101, 102, 103, 104, 105, 106, 111, 107, 108, 109, 110])
+    const none = ids({ text: "no such case" })
+    expect(none.ids).toEqual([])
+    expect(none.words).toBe("Showing 0 of 11 cases.")
+    expect(none.html).toContain("No case matches.")
+    expect(caseTable(o, { ...ANY_CASE, text: "<b>" }, url).html).not.toContain("<b>")
   })
 
   it("draws the trend with its forecast and table, or says why not", () => {

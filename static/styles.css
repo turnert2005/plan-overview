@@ -109,6 +109,7 @@ select {
 
 input[type="text"],
 input[type="number"],
+input[type="search"],
 textarea {
   padding: 6px 8px;
   border: 1px solid var(--po-edge);
@@ -540,10 +541,66 @@ textarea {
 .po-table .po-d6 { padding-left: 118px; }
 .po-table .po-d7 { padding-left: 136px; }
 
-.po-table .po-group th {
-  background: var(--po-soft);
+/* The cases: found and sorted above, in a box that scrolls under a header that stays, each row
+   marked at its start in the color of its worst outcome, which its first cell also names. */
+.po-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 16px;
+  margin: 4px 0 8px;
+}
+
+.po-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
   font-weight: 600;
 }
+
+.po-filter input,
+.po-filter select {
+  font-weight: 400;
+}
+
+.po-filter input {
+  width: 240px;
+  max-width: 100%;
+}
+
+.po-shown {
+  margin: 0 0 4px;
+  color: var(--po-muted);
+  font-size: 13px;
+}
+
+.po-tablebox {
+  max-height: 70vh;
+  margin: 0 0 8px;
+  overflow: auto;
+  border: 1px solid var(--po-line);
+  border-radius: 4px;
+}
+
+.po-tablebox thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--po-surface);
+  box-shadow: inset 0 -1px 0 var(--po-edge);
+}
+
+.po-cases-table tbody td:first-child {
+  white-space: nowrap;
+  box-shadow: inset 3px 0 0 var(--po-c, transparent);
+}
+
+.po-row-passed { --po-c: var(--po-passed); }
+.po-row-failed { --po-c: var(--po-failed); }
+.po-row-blocked { --po-c: var(--po-blocked); }
+.po-row-notRun { --po-c: var(--po-notrun); }
+.po-row-notApplicable { --po-c: var(--po-na); }
 
 .po-req {
   margin-left: 6px;

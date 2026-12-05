@@ -50,7 +50,29 @@ export interface PageView {
   timeZone?: string
   // What the viewer typed in the sign-off form, kept when it had problems.
   signoff?: { role: string; note: string; problems: string[] }
+  // How the viewer finds and sorts the cases.
+  cases?: CaseFilter
+  // The keys of the parts the viewer opened, such as "cases", so a new drawing keeps them open.
+  open?: readonly string[]
 }
+
+// How the cases are sorted: worst outcome first, in the suites' order, or by title.
+export type CaseSort = "worst" | "suite" | "title"
+
+export interface CaseFilter {
+  // Words a case's title, id or suite must hold, in any case.
+  text: string
+  // An outcome at least one of the case's points must have, or any.
+  outcome: Outcome | "any"
+  sort: CaseSort
+}
+
+export const ANY_CASE: CaseFilter = { text: "", outcome: "any", sort: "worst" }
+
+export const isCaseSort = (value: unknown): value is CaseSort => value === "worst" || value === "suite" || value === "title"
+
+export const isCaseOutcome = (value: unknown): value is CaseFilter["outcome"] =>
+  value === "any" || (typeof value === "string" && Object.prototype.hasOwnProperty.call(OUTCOME_WORDS, value))
 
 interface Draw {
   o: Overview
@@ -250,15 +272,55 @@ function outcomesBody(d: Draw): string {
     return `<tr><th scope="row" class="${depthClass(s.depth)}">${esc(s.name)}${requirement}</th>${countCells(totals[i])}<td class="po-barcell">${miniBar(totals[i])}</td></tr>`
   })
   const suites = table(`<th scope="col">Suite</th>${COUNT_HEADS}<th scope="col"><span class="po-hidden">Outcomes as a bar</span></th>`, suiteRowsHtml)
-  const caseGroups = o.suites.filter(s => s.cases.length).map(s =>
-    `<tbody><tr class="po-group"><th scope="colgroup" colspan="7">${esc(s.name)}</th></tr>` +
-    s.cases.map(c => `<tr><th scope="row" class="po-d1">${link(d.url(c.caseId), c.title)}</th>${countCells(c.counts)}<td>${runsWords(c.runs)}</td></tr>`).join("") +
-    "</tbody>").join("")
-  const cases = caseGroups
-    ? `<details class="po-details"><summary>Show each case and its runs</summary><div class="po-scroll"><table class="po-table">` +
-      `<thead><tr><th scope="col">Case</th>${COUNT_HEADS}<th scope="col">Runs</th></tr></thead>${caseGroups}</table></div></details>`
-    : ""
+  const cases = o.suites.some(s => s.cases.length) ? casesHtml(d) : ""
   return `<p class="po-intro">Points by suite, each suite with the suites under it. A run counts when it passed, failed or was blocked.</p>${suites}${cases}`
+}
+
+// The order of outcomes from worst to best, which sorts the cases failed first.
+const WORST_FIRST: readonly Outcome[] = ["failed", "blocked", "notRun", "passed", "notApplicable"]
+
+const worstOf = (c: Counts): Outcome => WORST_FIRST.find(o => c[o] > 0) ?? "notRun"
+
+// Every case of every suite, with its worst outcome, its counts and its runs, found and sorted as the
+// viewer asks. The hub draws it again alone as the viewer types, so the box keeps its focus.
+export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => string): { words: string; html: string } {
+  const all = o.suites.flatMap(s => s.cases.map(c => ({ c, suite: s.name, worst: worstOf(c.counts) })))
+  const words = filter.text.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const shown = all.filter(({ c, suite }) => {
+    if (filter.outcome !== "any" && c.counts[filter.outcome] === 0) return false
+    const hay = `${c.title} ${c.caseId} ${suite}`.toLowerCase()
+    return words.every(w => hay.includes(w))
+  })
+  if (filter.sort === "worst") shown.sort((a, b) => WORST_FIRST.indexOf(a.worst) - WORST_FIRST.indexOf(b.worst))
+  else if (filter.sort === "title") shown.sort((a, b) => a.c.title.localeCompare(b.c.title) || a.c.caseId - b.c.caseId)
+  const sortedBy = (sort: CaseSort, title: string) =>
+    `<th scope="col"${filter.sort === sort ? ` aria-sort="${sort === "worst" ? "descending" : "ascending"}"` : ""}>${title}</th>`
+  const head = sortedBy("worst", "Outcome") + sortedBy("title", "Case") + sortedBy("suite", "Suite") + COUNT_HEADS + heads("Runs")
+  const rows = shown.length
+    ? shown.map(({ c, suite, worst }) =>
+      `<tr class="po-row-${worst}"><td>${outcomeTag(worst)}</td><th scope="row">${link(url(c.caseId), c.title)} <span class="po-id">${c.caseId}</span></th>` +
+      `<td>${esc(suite)}</td>${countCells(c.counts)}<td class="po-nowrap">${runsWords(c.runs)}</td></tr>`).join("")
+    : `<tr><td colspan="9" class="po-empty">No case matches.</td></tr>`
+  return {
+    words: `Showing ${shown.length} of ${plural(all.length, "case")}.`,
+    html: `<table class="po-table po-cases-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`,
+  }
+}
+
+function casesHtml(d: Draw): string {
+  const filter = d.v.cases ?? ANY_CASE
+  const t = caseTable(d.o, filter, d.url)
+  const option = (value: string, text: string, chosen: string) => `<option value="${value}"${value === chosen ? " selected" : ""}>${text}</option>`
+  const outcomes = option("any", "Any outcome", filter.outcome) + WORST_FIRST.map(o => option(o, OUTCOME_WORDS[o], filter.outcome)).join("")
+  const sorts = option("worst", "Failed first", filter.sort) + option("suite", "Suite order", filter.sort) + option("title", "Title", filter.sort)
+  const open = d.v.open?.includes("cases") ? " open" : ""
+  return `<details class="po-details" data-keep="cases"${open}><summary>Show each case and its runs</summary>` +
+    `<div class="po-filters" role="group" aria-label="Find and sort the cases">` +
+    `<label class="po-filter">Find a case <input type="search" data-cases="text" value="${esc(filter.text)}" placeholder="Title, id or suite" autocomplete="off"></label>` +
+    `<label class="po-filter">Outcome <select data-cases="outcome">${outcomes}</select></label>` +
+    `<label class="po-filter">Sort <select data-cases="sort">${sorts}</select></label></div>` +
+    `<p class="po-shown" id="po-cases-shown" role="status">${esc(t.words)}</p>` +
+    `<div class="po-tablebox" id="po-cases-box" tabindex="0" role="region" aria-label="Cases">${t.html}</div></details>`
 }
 
 function trendBody(d: Draw): string {
