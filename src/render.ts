@@ -10,7 +10,7 @@ import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import type { Signoff } from "./signoff"
 import { daysBetween } from "./trend"
-import { countsWords, dayWords, escapeHtml as esc, OUTCOME_WORDS, passWords, plural, spanWords, timeWords } from "./words"
+import { configurationName, countsWords, dayWords, escapeHtml as esc, OUTCOME_WORDS, passWords, plural, spanWords, timeWords } from "./words"
 
 export const SECTIONS = [
   { id: "outcomes", title: "Outcomes" },
@@ -95,6 +95,12 @@ const icon = (yes: boolean) =>
 
 const section = (id: string, title: string, body: string) =>
   `<section class="po-section" id="po-s-${id}" aria-labelledby="po-h-${id}"><h2 id="po-h-${id}">${title}</h2>${body}</section>`
+
+// A configuration by the name the page shows, with its whole name on hover when that differs.
+const configuration = (raw: string) => {
+  const name = configurationName(raw)
+  return name === raw ? esc(raw) : `<span title="${esc(raw)}">${esc(name)}</span>`
+}
 
 const severityWords = (severity: number | null) => (severity === null ? "No severity" : `Severity ${severity}`)
 
@@ -184,7 +190,7 @@ const bugRefs = (bugs: readonly { id: number }[], d: Draw) => bugs.map(b => link
 
 function retestItem(row: RetestRow, d: Draw): string {
   const ready = `${bugRefs(row.bugs, d)} ${row.bugs.length === 1 ? "is" : "are"} ${esc(d.o.settings.readyForRetest)}`
-  return item(link(d.url(row.caseId), row.title), [`${esc(row.configuration)}, ${OUTCOME_WORDS[row.outcome].toLowerCase()}. ${ready}.`], [row.owner])
+  return item(link(d.url(row.caseId), row.title), [`${configuration(row.configuration)}, ${OUTCOME_WORDS[row.outcome].toLowerCase()}. ${ready}.`], [row.owner])
 }
 
 function waitsWords(w: WaitsOn, d: Draw): string {
@@ -194,7 +200,7 @@ function waitsWords(w: WaitsOn, d: Draw): string {
 }
 
 function blockedItem(row: BlockedRow, d: Draw): string {
-  return item(link(d.url(row.caseId), row.title), [esc(row.configuration), ...row.waitsOn.map(w => waitsWords(w, d))], row.waitsOn.map(w => w.owner))
+  return item(link(d.url(row.caseId), row.title), [configuration(row.configuration), ...row.waitsOn.map(w => waitsWords(w, d))], row.waitsOn.map(w => w.owner))
 }
 
 function needsGroup(title: string, items: string[], none: string): string {
@@ -277,7 +283,7 @@ function bugRow(d: Draw, r: BugRow, goLive: boolean): string {
   const cases = r.cases.map(c => link(d.url(c.caseId), c.title)).join(", ")
   return `<tr><td>${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span></td>` +
     `<td class="po-nowrap">${severityWords(b.severity)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
-    `<td class="po-nowrap">${b.targetDate ? dayWords(b.targetDate, d.locale) : `<span class="po-muted">None</span>`}</td>` +
+    `<td class="po-nowrap">${b.targetDate ? dayWords(b.targetDate, d.locale) : `<span class="po-muted">No target date</span>`}</td>` +
     (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
     `${numCell(r.held)}<td>${cases}</td></tr>`
 }
@@ -305,7 +311,7 @@ function retestBody(d: Draw): string {
   const intro = `<p class="po-intro">Failed or blocked cases whose Bug is ${esc(o.settings.readyForRetest)}, ready for a retest.</p>`
   if (!o.retest.length) return intro + empty("No case waits for a retest.")
   const rows = o.retest.map(r =>
-    `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${esc(r.configuration)}</td><td>${outcomeTag(r.outcome)}</td>` +
+    `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${configuration(r.configuration)}</td><td>${outcomeTag(r.outcome)}</td>` +
     `<td>${r.bugs.map(b => `${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span>`).join("<br>")}</td><td>${who(r.owner)}</td></tr>`)
   return intro + table(heads("Case", "Configuration", "Outcome", "Bug", "Tester"), rows)
 }
@@ -314,7 +320,7 @@ function blockedBody(d: Draw): string {
   const { o } = d
   if (!o.blocked.length) return empty("No case is blocked.")
   const rows = o.blocked.map(r =>
-    `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${esc(r.configuration)}</td>` +
+    `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${configuration(r.configuration)}</td>` +
     `<td>${r.waitsOn.map(w => `<div>${waitsWords(w, d)}</div>`).join("")}</td>` +
     `<td>${r.waitsOn.map(w => `<div>${who(w.owner)}</div>`).join("")}</td></tr>`)
   return `<p class="po-intro">Each blocked point and what it waits on: its case's open Bugs, or else the comment of its latest result.</p>` +
@@ -339,7 +345,7 @@ function sinceBody(d: Draw): string {
   const intro = `<p class="po-intro">The 24 hours since ${esc(timeWords(o.since, locale, v.timeZone))}. ${recorded}${repeated}</p>`
   const outcomes = o.outcomeChanges.length
     ? table(heads("Case", "Configuration", "Was", "Now", "When"), o.outcomeChanges.map(c =>
-      `<tr><td>${link(d.url(c.caseId), c.title)}</td><td>${esc(c.configuration)}</td><td>${outcomeTag(c.from)}</td><td>${outcomeTag(c.to)}</td>` +
+      `<tr><td>${link(d.url(c.caseId), c.title)}</td><td>${configuration(c.configuration)}</td><td>${outcomeTag(c.from)}</td><td>${outcomeTag(c.to)}</td>` +
       `<td>${esc(timeWords(c.at, locale, v.timeZone))}</td></tr>`))
     : empty("No point's outcome changed.")
   const bugs = o.bugChanges === null
@@ -363,9 +369,9 @@ function buildsBody(d: Draw): string {
   const configurations = configs.length === 0
     ? empty("The plan has no test points yet.")
     : configs.length === 1
-      ? empty(`Every point runs on ${esc(configs[0].configuration)}.`)
+      ? empty(`Every point runs on ${configuration(configs[0].configuration)}.`)
       : table(`<th scope="col">Configuration</th>${COUNT_HEADS}<th scope="col"><span class="po-hidden">Outcomes as a bar</span></th>`, configs.map(c =>
-        `<tr><td>${esc(c.configuration)}</td>${countCells(c.counts)}<td class="po-barcell">${miniBar(c.counts)}</td></tr>`))
+        `<tr><td>${configuration(c.configuration)}</td>${countCells(c.counts)}<td class="po-barcell">${miniBar(c.counts)}</td></tr>`))
   return `<h3>Builds</h3>${builds}<h3>Configurations</h3>${configurations}`
 }
 

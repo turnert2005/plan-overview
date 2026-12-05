@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { countsWords, dayWords, escapeHtml, plural, shortDate, spanWords, timeWords } from "../src/words"
+import { configurationName, countsWords, dayWords, escapeHtml, plural, shortDate, spanWords, timeWords } from "../src/words"
 
 describe("escaping", () => {
   it("escapes the five characters that can break out of text or an attribute", () => {
@@ -19,13 +19,21 @@ describe("days and times", () => {
     expect(spanWords("2026-11-23", "2026-11-23")).toBe("Mon 11/23")
   })
 
-  it("names a time by its day and hour in the time zone given, with plain spaces", () => {
-    expect(timeWords("2026-12-02T17:05:00.000Z", "en-US", "UTC")).toBe("Wed 12/2, 5:05 PM")
-    expect(timeWords("2026-12-03T02:00:00.000Z", "en-US", "America/Denver")).toBe("Wed 12/2, 7:00 PM")
+  it("names a time by its day, hour and time zone, in the zone given, with plain spaces", () => {
+    expect(timeWords("2026-12-02T17:05:00.000Z", "en-US", "UTC")).toBe("Wed 12/2, 5:05 PM UTC")
+    expect(timeWords("2026-12-03T02:00:00.000Z", "en-US", "America/Denver")).toBe("Wed 12/2, 7:00 PM MST")
   })
 
   it("says nothing for a time it cannot read", () => {
     expect(timeWords("yesterday")).toBe("")
+  })
+})
+
+describe("configurations", () => {
+  it("shows the configuration Azure DevOps makes by the name before its time of making", () => {
+    expect(configurationName("Default configuration created @ 11/20/2026 10:15:04 AM")).toBe("Default")
+    expect(configurationName("Windows 11 and Edge")).toBe("Windows 11 and Edge")
+    expect(configurationName(" Chrome ")).toBe("Chrome")
   })
 })
 

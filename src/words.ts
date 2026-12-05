@@ -41,13 +41,21 @@ export function spanWords(start: string, end: string, locale = "en-US"): string 
   return start === end ? dayWords(start, locale) : `${dayWords(start, locale)} to ${dayWords(end, locale)}`
 }
 
-// "Wed 12/2, 5:05 PM" in en-US, in the time zone given or else the viewer's, or nothing for a time it
-// cannot read.
+// "Wed 12/2, 5:05 PM MST" in en-US, in the time zone given or else the viewer's, always naming the
+// zone, or nothing for a time it cannot read.
 export function timeWords(iso: string, locale = "en-US", timeZone?: string): string {
   const time = new Date(iso)
   if (Number.isNaN(time.getTime())) return ""
   const part = (options: Intl.DateTimeFormatOptions) => plain(formatter(locale, { ...options, timeZone }).format(time))
-  return `${part({ weekday: "short" })} ${part({ month: "numeric", day: "numeric" })}, ${part({ hour: "numeric", minute: "2-digit" })}`
+  return `${part({ weekday: "short" })} ${part({ month: "numeric", day: "numeric" })}, ${part({ hour: "numeric", minute: "2-digit", timeZoneName: "short" })}`
+}
+
+// The name of a configuration as the page shows it. Azure DevOps names the configuration it makes
+// with a project "Default configuration created @" and the time, so the page shows the name before
+// that, and the whole name on hover.
+export function configurationName(raw: string): string {
+  const made = /^\s*(.+?)\s+configuration created @/i.exec(raw)
+  return made ? made[1] : raw.trim()
 }
 
 // "1 day" or "8 days"; the many form is given when it is not the one form with an s.

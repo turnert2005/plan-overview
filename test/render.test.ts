@@ -168,6 +168,27 @@ describe("the sections", () => {
     expect(count(found, /<span>Holds<\/span>/g)).toBe(2)
   })
 
+  it("says when a Bug has no target date", () => {
+    const noDate = { ...samplePlan(), bugs: samplePlan().bugs.map(b => ({ ...b, targetDate: null })) }
+    expect(sectionOf(draw(noDate), "bugs")).toContain('<span class="po-muted">No target date</span>')
+    expect(sectionOf(draw(noDate), "bugs")).not.toContain(">None<")
+  })
+
+  it("shows the configuration Azure DevOps makes by a short name, with its whole name on hover", () => {
+    const raw = "Default configuration created @ 11/20/2026 10:15:04 AM"
+    const facts = samplePlan()
+    const renamed: PlanFacts = {
+      ...facts,
+      points: facts.points.map(p => (p.configuration === "Chrome" ? { ...p, configuration: raw } : p)),
+      results: facts.results.map(r => (r.configuration === "Chrome" ? { ...r, configuration: raw } : r)),
+    }
+    const html = draw(renamed)
+    const shown = `<span title="${raw}">Default</span>`
+    for (const id of ["retest", "blocked", "builds"]) expect(sectionOf(html, id)).toContain(shown)
+    expect(sectionOf(html, "needs")).toContain(shown)
+    expect(html).not.toMatch(new RegExp(`>${raw}<`))
+  })
+
   it("lists apart the Bugs the cases only test, which do not hold the go-live", () => {
     const [, underTest] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
     expect([...underTest.matchAll(/<tr><td><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([206, 207])
@@ -198,7 +219,7 @@ describe("the sections", () => {
 
   it("shows what changed since yesterday", () => {
     const since = sectionOf(page, "since")
-    expect(since).toContain("The 24 hours since Wed 12/2, 3:00 PM.")
+    expect(since).toContain("The 24 hours since Wed 12/2, 3:00 PM UTC.")
     expect(since).toContain("6 results were recorded.")
     expect(count(since, /<tr><td>/g)).toBe(4 + 3)
     expect(since).toContain("Not filed yet")
@@ -230,7 +251,7 @@ describe("the sections", () => {
 
   it("shows the sign-offs and a form to sign off as the viewer", () => {
     const signoff = sectionOf(page, "signoff")
-    for (const words of ["Reviewer A", "Product owner", "Wed 12/2, 5:00 PM", "38%", "Waiting on the card payment fix."]) expect(signoff).toContain(words)
+    for (const words of ["Reviewer A", "Product owner", "Wed 12/2, 5:00 PM UTC", "38%", "Waiting on the card payment fix."]) expect(signoff).toContain(words)
     expect(signoff).toContain('data-form="signoff"')
     expect(signoff).toContain("Sign off as Reviewer B")
     expect(signoff).toContain('data-action="print"')
