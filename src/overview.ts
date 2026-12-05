@@ -13,7 +13,10 @@ export interface PlanFacts {
   suites: Suite[]
   points: Point[]
   results: Result[]
+  // The Bugs a result of this plan is associated with.
   bugs: Bug[]
+  // The Bugs the plan's cases test or relate to that no result of this plan is associated with.
+  underTest: Bug[]
   // Each Bug's state when yesterday began, or null when Azure DevOps could not say.
   bugStatesBefore: Map<number, string> | null
   // The plan's outcomes by day, or null when Analytics could not be read.
@@ -29,10 +32,12 @@ export interface Overview {
   passPercent: number
   gonogo: GoNoGo
   suites: SuiteRow[]
-  // Every Bug of the plan, ranked by the cases it holds.
+  // Every Bug the plan found, ranked by the cases it holds.
   bugs: BugRow[]
   // The Bugs that hold the go-live, in the same order.
   holding: BugRow[]
+  // The Bugs the plan tests, ranked the same way. None holds the go-live.
+  underTest: BugRow[]
   retest: RetestRow[]
   blocked: BlockedRow[]
   forecast: Forecast | null
@@ -58,6 +63,7 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
     suites: suiteRows(facts.suites, facts.points, facts.results),
     bugs,
     holding: bugs.filter(b => b.holds),
+    underTest: rankBugs(facts.underTest, facts.points, null),
     retest: retestQueue(facts.points, facts.bugs, settings.readyForRetest),
     blocked: blockedList(facts.points, facts.bugs, facts.results),
     forecast: facts.trend ? forecast(facts.trend, facts.plan.endDate) : null,

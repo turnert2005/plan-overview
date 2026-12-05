@@ -271,20 +271,33 @@ function trendBody(d: Draw): string {
   return `<p class="po-intro">${words}</p>${trendLegend(f !== null)}<div class="po-chart">${trendChart(days, f, end, locale)}</div>${trendTable(days, locale)}`
 }
 
+// One Bug's row. The Go-live column is left out of the Bugs under test, since none of them holds.
+function bugRow(d: Draw, r: BugRow, goLive: boolean): string {
+  const b = r.bug
+  const cases = r.cases.map(c => link(d.url(c.caseId), c.title)).join(", ")
+  return `<tr><td>${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span></td>` +
+    `<td class="po-nowrap">${severityWords(b.severity)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
+    `<td class="po-nowrap">${b.targetDate ? dayWords(b.targetDate, d.locale) : `<span class="po-muted">None</span>`}</td>` +
+    (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
+    `${numCell(r.held)}<td>${cases}</td></tr>`
+}
+
+function bugTable(d: Draw, rows: readonly BugRow[], goLive: boolean): string {
+  const head = heads("Bug", "Severity", "State", "Assigned to", "Target date", ...(goLive ? ["Go-live"] : [])) +
+    `<th scope="col" class="po-num">Cases failed or blocked</th>` + heads("Cases")
+  return table(head, rows.map(r => bugRow(d, r, goLive)))
+}
+
 function bugsBody(d: Draw): string {
-  const { o, locale } = d
-  if (!o.bugs.length) return empty("No Bug that a test found is linked to this plan.")
-  const rows = o.bugs.map(r => {
-    const b = r.bug
-    const cases = r.cases.map(c => link(d.url(c.caseId), c.title)).join(", ")
-    return `<tr><td>${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span></td>` +
-      `<td class="po-nowrap">${severityWords(b.severity)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
-      `<td class="po-nowrap">${b.targetDate ? dayWords(b.targetDate, locale) : `<span class="po-muted">None</span>`}</td>` +
-      `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` +
-      `${numCell(r.held)}<td>${cases}</td></tr>`
-  })
-  return `<p class="po-intro">Every Bug linked to a case of the plan, most cases failed or blocked first.</p>` +
-    table(heads("Bug", "Severity", "State", "Assigned to", "Target date", "Go-live") + `<th scope="col" class="po-num">Cases failed or blocked</th>` + heads("Cases"), rows)
+  const { o } = d
+  const found = o.bugs.length
+    ? `<p class="po-intro">The Bugs a test of this plan found, most cases failed or blocked first.</p>` + bugTable(d, o.bugs, true)
+    : empty("No test of this plan has found a Bug.")
+  const underTest = o.underTest.length
+    ? `<p class="po-intro">Bugs the cases test or relate to that no test of this plan found, such as a fix delivered as a Bug or a defect found in use. They do not hold the go-live.</p>` +
+      bugTable(d, o.underTest, false)
+    : empty("No case tests a Bug that this plan did not find.")
+  return `<h3>Found by this plan</h3>${found}<h3>Under test</h3>${underTest}`
 }
 
 function retestBody(d: Draw): string {

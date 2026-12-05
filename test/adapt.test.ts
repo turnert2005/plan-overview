@@ -6,8 +6,9 @@ import { describe, expect, it } from "vitest"
 import {
   analyticsBase, bugIdsOf, bugsOf, caseLinksOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, personOf,
   planChoices, planIdOf, planInfoOf, pointsOf, readLayout, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, textOf, trendUrl,
+  underTestOf,
 } from "../src/adapt"
-import type { Result } from "../src/model"
+import type { Bug, Result } from "../src/model"
 
 const caseItem = (id: number, links: [rel: string, target: number][]) => ({
   id,
@@ -156,13 +157,13 @@ describe("Bugs", () => {
     id: caseId * 10, runId: 1, pointId: null, caseId, outcome: "failed", completed: "2026-12-03T09:00:00.000Z", configuration: "", build: null, comment: "", bugIds,
   })
 
-  it("finds the work items each case links by Tests or Tested By, and no other link", () => {
+  it("finds the work items each case links by Tests, Tested By or Related, and no other link", () => {
     const links = caseLinksOf([
-      caseItem(101, [[TESTS, 201], ["System.LinkTypes.Related", 205]]),
+      caseItem(101, [[TESTS, 201], ["System.LinkTypes.Related", 205], ["System.LinkTypes.Hierarchy-Reverse", 206]]),
       caseItem(102, [[TESTED_BY, 201], [TESTS, 202]]),
       null,
     ])
-    expect([...links]).toEqual([[201, [101, 102]], [202, [102]]])
+    expect([...links]).toEqual([[201, [101, 102]], [205, [101]], [202, [102]]])
   })
 
   it("asks for the Bugs the cases link and those the results are associated with, once each", () => {
@@ -200,10 +201,10 @@ describe("Bugs", () => {
     ])
   })
 
-  it("counts a Bug only when a test result is associated with it, so a fix that a case only tests is not a defect", () => {
-    const bug = (id: number, links: { rel: string; url: string }[] | undefined) => ({
+  it("holds a Bug a result of this plan found, and lists apart the Bugs the cases only test or relate to", () => {
+    const bug = (id: number, links: { rel: string; url: string }[] | undefined, type = "Bug") => ({
       id,
-      fields: { "System.WorkItemType": "Bug", "System.Title": `Bug ${id}`, "System.State": "Active", "Microsoft.VSTS.Common.Severity": "2 - High" },
+      fields: { "System.WorkItemType": type, "System.Title": `Bug ${id}`, "System.State": "Active", "Microsoft.VSTS.Common.Severity": "2 - High" },
       relations: links,
     })
     const testedBy = { rel: TESTED_BY, url: "https://example.test/org/_apis/wit/workItems/101" }
@@ -212,16 +213,21 @@ describe("Bugs", () => {
       bug(211, [testedBy]),
       // A defect a test found in another plan, which a case of this plan retests.
       bug(212, [testedBy, { rel: "ArtifactLink", url: "vstfs:///TestManagement/TcmResult/7.100002" }]),
+      // A defect a result of this plan is associated with, which a case also tests.
+      bug(213, [testedBy]),
+      // A defect found outside testing, which a case relates to.
+      bug(214, [{ rel: "System.LinkTypes.Related", url: "https://example.test/org/_apis/wit/workItems/104" }]),
       // A defect a result of this plan is associated with, read without its links.
-      bug(213, undefined),
-      // A link to a build is not a test result.
-      bug(214, [testedBy, { rel: "ArtifactLink", url: "vstfs:///Build/Build/503" }]),
+      bug(215, undefined),
+      // A story a case relates to is not a Bug.
+      bug(216, undefined, "User Story"),
+      null,
     ]
-    const caseLinks = new Map([[211, [101]], [212, [102]], [214, [104]]])
-    expect(bugsOf(items, new Set(["Bug"]), new Map(), caseLinks, [results([213], 103)]).map(b => [b.id, b.caseIds])).toEqual([
-      [212, [102]],
-      [213, [103]],
-    ])
+    const caseLinks = new Map([[211, [101]], [212, [102]], [213, [103]], [214, [104]], [216, [105]]])
+    const found = [results([213], 106), results([215, 213], 107)]
+    const ids = (bugs: Bug[]) => bugs.map(b => [b.id, b.caseIds])
+    expect(ids(bugsOf(items, new Set(["Bug"]), new Map(), caseLinks, found))).toEqual([[213, [103, 106, 107]], [215, [107]]])
+    expect(ids(underTestOf(items, new Set(["Bug"]), new Map(), caseLinks, found))).toEqual([[211, [101]], [212, [102]], [214, [104]]])
   })
 
   it("reads each Bug's state as it was, leaving out one that did not exist then", () => {

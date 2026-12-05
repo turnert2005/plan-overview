@@ -57,7 +57,7 @@ export interface Bug {
   assignedTo: Person | null
   // The target date, as yyyy-mm-dd, or null.
   targetDate: string | null
-  // The cases of the plan this Bug fails.
+  // The cases of the plan linked to this Bug, by a link or by a result associated with it.
   caseIds: number[]
 }
 

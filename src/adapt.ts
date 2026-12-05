@@ -206,20 +206,20 @@ export function resultsOf(results: readonly ResultLike[], runId: number): Result
   })
 }
 
-const TESTED_BY = new Set(["Microsoft.VSTS.Common.TestedBy-Forward", "Microsoft.VSTS.Common.TestedBy-Reverse"])
+const CASE_LINKS = new Set(["Microsoft.VSTS.Common.TestedBy-Forward", "Microsoft.VSTS.Common.TestedBy-Reverse", "System.LinkTypes.Related"])
 
 function workItemIdOf(url: string | undefined): number | null {
   const match = /\/workitems\/(\d+)$/i.exec(url ?? "")
   return match ? idOf(match[1]) : null
 }
 
-// Each work item the plan's cases link by Tests or Tested By, with the cases that link it.
+// Each work item the plan's cases link by Tests, Tested By or Related, with the cases that link it.
 export function caseLinksOf(cases: readonly (WorkItemLike | null)[]): Map<number, number[]> {
   const links = new Map<number, number[]>()
   for (const item of cases) {
     if (!item?.id) continue
     for (const relation of item.relations ?? []) {
-      const target = TESTED_BY.has(relation.rel ?? "") ? workItemIdOf(relation.url) : null
+      const target = CASE_LINKS.has(relation.rel ?? "") ? workItemIdOf(relation.url) : null
       if (target === null) continue
       const owners = links.get(target) ?? []
       if (!owners.includes(item.id)) owners.push(item.id)
@@ -230,7 +230,7 @@ export function caseLinksOf(cases: readonly (WorkItemLike | null)[]): Map<number
 }
 
 // The work items that may be the plan's Bugs: those its cases link and those its results are
-// associated with, once each and in id order. bugsOf keeps those a test result is associated with.
+// associated with, once each and in id order. bugsOf and underTestOf sort them.
 export function bugIdsOf(caseLinks: ReadonlyMap<number, number[]>, results: readonly Result[]): number[] {
   return unique([...caseLinks.keys(), ...results.flatMap(r => r.bugIds)]).sort((a, b) => a - b)
 }
@@ -253,33 +253,26 @@ export function stateCategoryOf(type: string, state: string, categories: StateCa
   return "InProgress"
 }
 
-const TEST_RESULT = /^vstfs:\/\/\/TestManagement\/TcmResult\//i
-
-// Whether a test result, of any plan, is associated with the work item, which Azure DevOps records as
-// a link to the result on the work item itself.
-function hasTestResult(item: WorkItemLike): boolean {
-  return (item.relations ?? []).some(r => r.rel === "ArtifactLink" && TEST_RESULT.test(r.url ?? ""))
-}
-
-// The Bugs that tests found, each with the cases of the plan it fails: those that link it and those
-// whose results are associated with it. A Bug counts when a test result is associated with it, in this
-// plan or another. A Bug that a case only tests, such as a fix delivered as a Bug, is what the plan
-// tests rather than a defect it found, so it is left out.
-export function bugsOf(
+type BugReader = (
   items: readonly (WorkItemLike | null)[],
   bugTypes: ReadonlySet<string>,
   categories: StateCategories,
   caseLinks: ReadonlyMap<number, number[]>,
   results: readonly Result[],
-): Bug[] {
-  return items.flatMap(item => {
+) => Bug[]
+
+// The Bugs among the work items, each with the cases of the plan linked to it: those that link it and
+// those whose results are associated with it. found says whether to keep the Bugs a result of this plan
+// is associated with or the others.
+function bugsWhere(found: boolean): BugReader {
+  return (items, bugTypes, categories, caseLinks, results) => items.flatMap(item => {
     const fields = item?.fields ?? {}
     const type = textField(fields["System.WorkItemType"])
     if (!item?.id || !bugTypes.has(type)) return []
     const id = item.id
-    const state = textField(fields["System.State"])
     const fromResults = results.filter(r => r.bugIds.includes(id)).map(r => r.caseId)
-    if (!fromResults.length && !hasTestResult(item)) return []
+    if ((fromResults.length > 0) !== found) return []
+    const state = textField(fields["System.State"])
     return [{
       id,
       title: textField(fields["System.Title"]),
@@ -292,6 +285,14 @@ export function bugsOf(
     }]
   })
 }
+
+// The Bugs this plan found: those a result of this plan is associated with. They hold the go-live.
+export const bugsOf: BugReader = bugsWhere(true)
+
+// The Bugs the plan's cases test or relate to that no result of this plan is associated with, such as
+// a fix delivered as a Bug, a defect found in production or one an earlier plan found. The plan tests
+// them rather than found them, so they do not hold the go-live.
+export const underTestOf: BugReader = bugsWhere(false)
 
 // Each work item's state as it was at an earlier time. One that did not exist then is left out.
 export function statesBeforeOf(items: readonly (WorkItemLike | null)[]): Map<number, string> {

@@ -14,7 +14,7 @@ import { WorkItemTrackingRestClient, type WorkItem } from "azure-devops-extensio
 
 import {
   analyticsBase, bugIdsOf, bugsOf, caseLinksOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, planChoices, planIdOf, planInfoOf,
-  pointsOf, readLayout, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, type StateCategories,
+  pointsOf, readLayout, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, underTestOf, type StateCategories,
 } from "./adapt"
 import { criteriaEntry, historyPatch, signoffEntry } from "./audit"
 import { draftOf, editorHtml, readDraft, settingsOf, type CriteriaDraft } from "./editor"
@@ -289,9 +289,9 @@ async function readPlan(requested: number | null): Promise<Loaded | null> {
   const caseIds = [...new Set(points.map(p => p.caseId))]
   const cases = await workItems(caseIds, ids => wit.getWorkItems(ids, undefined, undefined, undefined, WITH_RELATIONS, OMIT_MISSING))
   const caseLinks = caseLinksOf(cases)
-  // With their links, since a Bug counts only when a test result is linked to it.
-  const candidates = await workItems(bugIdsOf(caseLinks, results), ids => wit.getWorkItems(ids, undefined, undefined, undefined, WITH_RELATIONS, OMIT_MISSING))
+  const candidates = await workItems(bugIdsOf(caseLinks, results), ids => wit.getWorkItems(ids, undefined, undefined, undefined, undefined, OMIT_MISSING))
   const bugs = bugsOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results)
+  const underTest = underTestOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results)
 
   const bugIds = bugs.map(b => b.id)
   const [bugStatesBefore, linked] = await Promise.all([
@@ -308,13 +308,13 @@ async function readPlan(requested: number | null): Promise<Loaded | null> {
   notes.reads = [...new Set(notes.reads)]
 
   const states = [...bugTypes.states]
-  for (const name of [...bugs.map(b => b.state), settings.settings.readyForRetest]) if (name && !states.includes(name)) states.push(name)
+  for (const name of [...bugs, ...underTest].map(b => b.state).concat(settings.settings.readyForRetest)) if (name && !states.includes(name)) states.push(name)
 
   return {
     project,
     collectionUrl: collection,
     plans,
-    facts: { plan: info, suites, points, results, bugs, bugStatesBefore, trend, tasks: tasksOf(linked), signoffs: signoffs.signoffs },
+    facts: { plan: info, suites, points, results, bugs, underTest, bugStatesBefore, trend, tasks: tasksOf(linked), signoffs: signoffs.signoffs },
     settings: settings.settings,
     settingsEtag: etagOf(savedSettings),
     states,

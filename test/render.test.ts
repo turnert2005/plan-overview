@@ -159,12 +159,23 @@ describe("the sections", () => {
     expect(sectionOf(draw(withPlan({ endDate: "2026-12-01" })), "trend")).toContain("The plan's end date has passed, so there is no forecast.")
   })
 
-  it("ranks the Bugs, with their severity, state, target date and cases", () => {
-    const bugs = sectionOf(page, "bugs")
-    expect([...bugs.matchAll(/<tr><td><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([201, 203, 202, 205, 204])
-    expect(bugs).toContain("Tue 12/8")
-    expect(bugs).toContain("Pay by saved card")
-    expect(count(bugs, /<span>Holds<\/span>/g)).toBe(2)
+  it("ranks the Bugs the plan found, with their severity, state, target date and cases", () => {
+    const [found] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
+    expect([...found.matchAll(/<tr><td><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([201, 203, 202, 205, 204])
+    expect(found).toContain("Tue 12/8")
+    expect(found).toContain("Pay by saved card")
+    expect(count(found, /<span>Holds<\/span>/g)).toBe(2)
+  })
+
+  it("lists apart the Bugs the cases only test, which do not hold the go-live", () => {
+    const [, underTest] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
+    expect([...underTest.matchAll(/<tr><td><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([206, 207])
+    expect(underTest).toContain("They do not hold the go-live.")
+    expect(underTest).not.toContain("Go-live")
+    expect(count(underTest, /<span>Holds<\/span>/g)).toBe(0)
+    const none = sectionOf(draw({ ...samplePlan(), bugs: [], underTest: [] }), "bugs")
+    expect(none).toContain("No test of this plan has found a Bug.")
+    expect(none).toContain("No case tests a Bug that this plan did not find.")
   })
 
   it("lists the retest queue with the state that fills it", () => {
@@ -281,6 +292,7 @@ describe("every view", () => {
       points: base.points.map(p => ({ ...p, caseTitle: evil, configuration: p.configuration + evil, tester: { name: evil } })),
       results: base.results.map(r => ({ ...r, comment: evil, configuration: r.configuration + evil, build: r.build && { ...r.build, number: evil } })),
       bugs: base.bugs.map(b => ({ ...b, title: evil, assignedTo: { name: evil } })),
+      underTest: base.underTest.map(b => ({ ...b, title: evil, state: evil, assignedTo: { name: evil } })),
       tasks: base.tasks.map(t => ({ ...t, type: evil, title: evil, state: evil, assignedTo: { name: evil } })),
       signoffs: base.signoffs.map(s => ({ ...s, name: evil, role: evil, note: evil })),
     }

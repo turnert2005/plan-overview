@@ -75,8 +75,8 @@ const run = (runId: number, completed: string, entries: [pointId: number, outcom
 
 const RESULTS: Result[] = [
   ...run(1, "2026-11-25T16:00:00.000Z", [[1, "passed"], [3, "passed"], [5, "failed", "", [201]], [10, "passed"], [12, "passed"]]),
-  ...run(2, "2026-12-01T16:00:00.000Z", [[2, "passed"], [4, "passed"], [5, "failed", "", [201]], [6, "blocked"], [11, "passed"], [12, "failed", "", [201]], [13, "failed"]]),
-  ...run(3, "2026-12-03T14:00:00.000Z", [[3, "failed", "", [202]], [7, "blocked"], [13, "passed"], [14, "blocked", "Waiting for a test voucher from the payments team"], [1, "passed"], [10, "passed"]]),
+  ...run(2, "2026-12-01T16:00:00.000Z", [[2, "passed"], [4, "passed"], [5, "failed", "", [201]], [6, "blocked"], [11, "passed"], [12, "failed", "", [201]], [13, "failed", "", [204]]]),
+  ...run(3, "2026-12-03T14:00:00.000Z", [[3, "failed", "", [202]], [7, "blocked", "", [203]], [13, "passed"], [14, "blocked", "Waiting for a test voucher from the payments team"], [1, "passed"], [10, "passed", "", [205]]]),
 ]
 
 const bug = (id: number, title: string, severity: number | null, state: string, stateCategory: Bug["stateCategory"], assignee: string | null, targetDate: string | null, caseIds: number[]): Bug => ({
@@ -87,8 +87,14 @@ const BUGS: Bug[] = [
   bug(201, "Card payment declined for a valid card", 2, "Resolved", "Resolved", "Developer A", "2026-12-08", [103, 109]),
   bug(202, "Password reset email never arrives", 3, "Active", "InProgress", "Developer B", null, [102]),
   bug(203, "Gift card service times out", 1, "Active", "InProgress", "Developer B", "2026-12-05", [104]),
-  bug(204, "Receipt shows the wrong total", 2, "Closed", "Completed", "Developer A", null, [106]),
+  bug(204, "Expired card shows no message", 2, "Closed", "Completed", "Developer A", null, [110]),
   bug(205, "Saved card list flickers", null, "New", "Proposed", null, null, [107]),
+]
+
+// The Bugs the cases test rather than found: a fix delivered as a Bug, and a defect found in use.
+const UNDER_TEST: Bug[] = [
+  bug(206, "Gift card balance rounds down", 2, "Resolved", "Resolved", "Developer A", "2026-12-04", [104]),
+  bug(207, "Receipt total leaves out the voucher", 3, "Active", "InProgress", "Developer B", null, [106, 111]),
 ]
 
 const BEFORE = new Map<number, string>([[201, "Active"], [202, "Active"], [203, "New"], [204, "Closed"]])
@@ -113,6 +119,7 @@ export function samplePlan(): PlanFacts {
     points: POINTS,
     results: RESULTS,
     bugs: BUGS,
+    underTest: UNDER_TEST,
     bugStatesBefore: BEFORE,
     trend: TREND,
     tasks: TASKS,
