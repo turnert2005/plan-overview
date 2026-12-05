@@ -1,0 +1,225 @@
+// Reads one test plan by REST, read-only, and prints what Plan Overview counts for it, through the
+// page's own adapters and go/no-go: the Bugs the plan found and those it tests, under the 1.0.0 rule
+// and under the current rule, the outcomes, the go/no-go and the Builds table. It sends only GET requests, and it prints ids
+// and counts, never titles or names.
+//
+//   npm run plan-check -- https://dev.azure.com/<organization> <project> <plan id> [<plan id> ...]
+//
+// It reads a token from ADO_TOKEN (a bearer token, such as `az account get-access-token` gives for
+// the resource 499b84ac-1321-427f-aa17-267ca6975798) or a personal access token from ADO_PAT or
+// AZURE_DEVOPS_EXT_PAT. The token needs read access to test plans, work items and extension data.
+
+import {
+  bugIdsOf, bugsOf, caseLinksOf, chunks, mapLimit, planInfoOf, pointsOf, resultsOf, suitesOf, underTestOf,
+  type PlanLike, type PointLike, type ResultLike, type SuiteLike, type WorkItemLike,
+} from "../src/adapt"
+import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "../src/gonogo"
+import type { Bug, Result } from "../src/model"
+import { overview, type PlanFacts } from "../src/overview"
+
+declare const process: { argv: string[]; env: Record<string, string | undefined>; exitCode?: number }
+
+const API = "api-version=7.1"
+const READS_AT_ONCE = 6
+const RUN_PAGE = 100
+const RESULT_PAGE = 200
+const ID_BATCH = 200
+const MAX_PAGES = 200
+const DAY_MS = 86_400_000
+const RELATED = "System.LinkTypes.Related"
+const TEST_RESULT = /^vstfs:\/\/\/TestManagement\/TcmResult\//i
+
+interface Answer { status: number; body: any; continuation: string | null }
+
+function authorization(): string | null {
+  const token = process.env.ADO_TOKEN
+  if (token) return `Bearer ${token}`
+  const pat = process.env.ADO_PAT ?? process.env.AZURE_DEVOPS_EXT_PAT
+  return pat ? `Basic ${btoa(`:${pat}`)}` : null
+}
+
+async function get(url: string, auth: string): Promise<Answer> {
+  const response = await fetch(url, { method: "GET", headers: { Authorization: auth, Accept: "application/json" } })
+  const text = await response.text()
+  let body: any = null
+  try { body = text ? JSON.parse(text) : null } catch { body = null }
+  return { status: response.status, body, continuation: response.headers.get("x-ms-continuationtoken") }
+}
+
+async function must(url: string, auth: string): Promise<Answer> {
+  const answer = await get(url, auth)
+  if (answer.status !== 200) throw new Error(`GET ${url.split("?")[0]} answered ${answer.status}.`)
+  return answer
+}
+
+// Every item of a list that pages by continuation token.
+async function allPages<T>(url: string, auth: string): Promise<T[]> {
+  const all: T[] = []
+  let token: string | null = null
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const answer: Answer = await must(token ? `${url}&continuationToken=${encodeURIComponent(token)}` : url, auth)
+    all.push(...(answer.body?.value ?? []))
+    token = answer.continuation
+    if (!token) break
+  }
+  return all
+}
+
+// Every item of a list that pages by $skip and $top.
+async function allSkipped<T>(url: string, size: number, auth: string): Promise<T[]> {
+  const all: T[] = []
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const batch: T[] = (await must(`${url}&$skip=${page * size}&$top=${size}`, auth)).body?.value ?? []
+    all.push(...batch)
+    if (batch.length < size) break
+  }
+  return all
+}
+
+async function workItems(base: string, ids: number[], auth: string): Promise<(WorkItemLike | null)[]> {
+  const batches = await mapLimit(chunks(ids, ID_BATCH), READS_AT_ONCE, async batch =>
+    (await must(`${base}/_apis/wit/workitems?ids=${batch.join(",")}&$expand=relations&errorPolicy=omit&${API}`, auth)).body?.value ?? [])
+  return batches.flat()
+}
+
+async function bugTypes(base: string, auth: string) {
+  const category = (await must(`${base}/_apis/wit/workitemtypecategories/Microsoft.BugCategory?${API}`, auth)).body
+  const types: string[] = (category?.workItemTypes ?? []).map((t: { name?: string }) => t.name).filter(Boolean)
+  const categories = new Map<string, Map<string, string>>()
+  for (const type of types) {
+    const states = (await must(`${base}/_apis/wit/workitemtypes/${encodeURIComponent(type)}/states?${API}`, auth)).body?.value ?? []
+    categories.set(type, new Map(states.map((s: { name: string; category: string }) => [s.name, s.category])))
+  }
+  return { types: new Set(types), categories }
+}
+
+// The plan's saved exit criteria, read from the extension's data storage, or the defaults.
+async function savedSettings(org: string, planId: number, auth: string): Promise<{ settings: PlanSettings; note: string }> {
+  const host = new URL(org)
+  if (host.hostname !== "dev.azure.com") return { settings: DEFAULT_SETTINGS, note: "not read for this kind of URL, so the defaults apply" }
+  const name = host.pathname.split("/").filter(Boolean)[0]
+  const url = `https://extmgmt.dev.azure.com/${name}/_apis/ExtensionManagement/InstalledExtensions/scott-turner/plan-overview`
+    + `/Data/Scopes/Default/Current/Collections/plan-settings/Documents/${planId}?api-version=7.1-preview.1`
+  let answer: Answer
+  try {
+    answer = await get(url, auth)
+  } catch (error) {
+    return { settings: DEFAULT_SETTINGS, note: `could not be read (${error instanceof Error ? error.message : String(error)}), so the defaults apply` }
+  }
+  if (answer.status === 404) return { settings: DEFAULT_SETTINGS, note: "none saved, so the defaults apply" }
+  if (answer.status !== 200) return { settings: DEFAULT_SETTINGS, note: `could not be read (${answer.status}), so the defaults apply` }
+  const read = readPlanSettings(answer.body)
+  return { settings: read.settings, note: read.problems.length ? `read, with problems: ${read.problems.join(" ")}` : "read" }
+}
+
+const outcomeLine = (c: { passed: number; failed: number; blocked: number; notRun: number; notApplicable: number; total: number }) =>
+  `${c.passed} passed, ${c.failed} failed, ${c.blocked} blocked, ${c.notRun} not run, ${c.notApplicable} not applicable, of ${c.total}`
+
+function pageLine(label: string, facts: PlanFacts, settings: PlanSettings, since: string): void {
+  const o = overview(facts, settings, since)
+  const open = o.bugs.filter(r => r.bug.stateCategory !== "Completed" && r.bug.stateCategory !== "Removed").length
+  console.log(`  ${label}: ${o.bugs.length} Bugs found, ${open} not Closed, ${o.holding.length} hold the go-live, ${o.underTest.length} under test,`
+    + ` verdict ${o.gonogo.verdict === "go" ? "Go" : "No go"}.`)
+  for (const c of o.gonogo.criteria) console.log(`    ${c.met ? "met" : "not met"}: ${c.rule} ${c.actual}`)
+}
+
+async function checkPlan(org: string, project: string, planId: number, auth: string): Promise<void> {
+  const base = `${org.replace(/\/+$/, "")}/${encodeURIComponent(project)}`
+  const plan = (await must(`${base}/_apis/testplan/plans/${planId}?${API}`, auth)).body as PlanLike & { rootSuite?: { id?: number } }
+  const rootSuiteId = plan.rootSuite?.id
+  const [suites, points, runs, types, saved] = await Promise.all([
+    allPages<SuiteLike>(`${base}/_apis/testplan/Plans/${planId}/suites?${API}`, auth).then(suitesOf),
+    rootSuiteId
+      ? allPages<PointLike>(`${base}/_apis/testplan/Plans/${planId}/Suites/${rootSuiteId}/TestPoint?includePointDetails=true&isRecursive=true&returnIdentityRef=true&${API}`, auth)
+        .then(p => pointsOf(p, rootSuiteId))
+      : Promise.resolve([]),
+    allSkipped<{ id: number }>(`${base}/_apis/test/runs?planId=${planId}&includeRunDetails=false&${API}`, RUN_PAGE, auth),
+    bugTypes(base, auth),
+    savedSettings(org, planId, auth),
+  ])
+  const perRun = await mapLimit(runs, READS_AT_ONCE, async run =>
+    resultsOf(await allSkipped<ResultLike>(`${base}/_apis/test/Runs/${run.id}/results?detailsToInclude=WorkItems&${API}`, RESULT_PAGE, auth), run.id))
+  const results: Result[] = perRun.flat()
+
+  const cases = await workItems(base, [...new Set(points.map(p => p.caseId))], auth)
+  const caseLinks = caseLinksOf(cases)
+  const candidates = await workItems(base, bugIdsOf(caseLinks, results), auth)
+  const bugs = bugsOf(candidates, types.types, types.categories, caseLinks, results)
+  const underTest = underTestOf(candidates, types.types, types.categories, caseLinks, results)
+  // 1.0.0 followed Tests and Tested By, not Related, and counted every Bug it found that way.
+  const oneLinks = caseLinksOf(cases.map(c => c && { ...c, relations: (c.relations ?? []).filter(r => r.rel !== RELATED) }))
+  const oneIds = new Set(bugIdsOf(oneLinks, results))
+  const oneItems = candidates.filter(item => item?.id && oneIds.has(item.id))
+  const bugsBefore: Bug[] = [...bugsOf(oneItems, types.types, types.categories, oneLinks, results), ...underTestOf(oneItems, types.types, types.categories, oneLinks, results)]
+
+  const since = new Date(Date.now() - DAY_MS).toISOString()
+  const facts = (found: Bug[], tested: Bug[]): PlanFacts => ({
+    plan: planInfoOf(plan), suites, points, results, bugs: found, underTest: tested, bugStatesBefore: null, trend: null, tasks: [], signoffs: [],
+  })
+  const now = overview(facts(bugs, underTest), saved.settings, since)
+
+  console.log(`Plan ${planId}: ${points.length} points, ${runs.length} runs, ${results.length} results.`)
+  console.log(`  Saved exit criteria: ${saved.note}.`)
+  console.log(`  Outcomes: ${outcomeLine(now.counts)}; ${now.passPercent}% pass.`)
+
+  console.log("  Bug candidates, the work items the plan's cases link and its results are associated with:")
+  const found = new Set(bugs.map(b => b.id))
+  const tested = new Set(underTest.map(b => b.id))
+  const before = new Set(bugsBefore.map(b => b.id))
+  for (const item of candidates) {
+    if (!item?.id) continue
+    const fields = item.fields ?? {}
+    const type = String(fields["System.WorkItemType"] ?? "")
+    const testedBy = oneLinks.get(item.id)?.length ?? 0
+    const related = (caseLinks.get(item.id)?.length ?? 0) - testedBy
+    const fromResults = results.filter(r => r.bugIds.includes(item.id!)).length
+    const resultLinks = (item.relations ?? []).filter(r => r.rel === "ArtifactLink" && TEST_RESULT.test(r.url ?? "")).length
+    const now = found.has(item.id) ? "found" : tested.has(item.id) ? "under test" : "not a Bug"
+    console.log(`    ${item.id} ${type || "(no type)"}, ${String(fields["System.State"] ?? "")}, severity ${String(fields["Microsoft.VSTS.Common.Severity"] ?? "none")}:`
+      + ` cases link it ${testedBy} by Tests or Tested By and ${related} only by Related, ${fromResults} results of this plan, ${resultLinks} test result links;`
+      + ` 1.0.0 ${before.has(item.id) ? "counts it" : "leaves it out"}, now ${now}.`)
+  }
+
+  console.log("  The page:")
+  pageLine("1.0.0", facts(bugsBefore, []), saved.settings, since)
+  pageLine("Now", facts(bugs, underTest), saved.settings, since)
+
+  // A run whose results repeat those of other runs, such as a roll-up, counts them again in the
+  // Builds table and in each case's runs, though not in the outcomes, which come from the points.
+  const runsOfPoint = new Map<number, Set<number>>()
+  for (const r of results) if (r.pointId !== null) runsOfPoint.set(r.pointId, (runsOfPoint.get(r.pointId) ?? new Set()).add(r.runId))
+  console.log("  Runs, with how many of their results are for a point another run also has a result for:")
+  for (const [i, run] of runs.entries()) {
+    const own = perRun[i]
+    const shared = own.filter(r => r.pointId !== null && (runsOfPoint.get(r.pointId)?.size ?? 0) > 1).length
+    console.log(`    Run ${run.id}: ${own.length} results, ${shared} shared.`)
+  }
+  console.log("  Builds table, which counts every result:")
+  for (const row of now.builds) console.log(`    ${row.build ? `Build ${row.build.number}` : "No build"}: ${outcomeLine(row.counts)}.`)
+}
+
+async function main(): Promise<void> {
+  const [org, project, ...plans] = process.argv.slice(2)
+  const planIds = plans.map(Number).filter(n => Number.isInteger(n) && n > 0)
+  if (!org || !project || !planIds.length) {
+    console.error("Usage: npm run plan-check -- https://dev.azure.com/<organization> <project> <plan id> [<plan id> ...]")
+    process.exitCode = 2
+    return
+  }
+  const auth = authorization()
+  if (!auth) {
+    console.error("Set ADO_TOKEN to a bearer token, or ADO_PAT to a personal access token, with read access.")
+    process.exitCode = 2
+    return
+  }
+  for (const planId of planIds) {
+    try {
+      await checkPlan(org, project, planId, auth)
+    } catch (error) {
+      console.error(`Plan ${planId} could not be read: ${error instanceof Error ? error.message : String(error)}`)
+      process.exitCode = 1
+    }
+  }
+}
+
+void main()

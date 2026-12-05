@@ -43,7 +43,12 @@ npm test           # the model, the go/no-go, every section, the drawing and the
 npm run typecheck
 npm run preview    # screenshots of static/preview.html in light and dark, to out/preview/
 npm run package    # tests, build, then a .vsix in out/
+npm run plan-check -- https://dev.azure.com/<organization> <project> <plan id>
 ```
+
+`npm run plan-check` reads one or more plans by REST, with GET requests only, and prints what the page counts for each: the Bugs found and under test, the go/no-go and the Builds table.
+It prints ids and counts, never titles or names.
+It reads a bearer token from `ADO_TOKEN`, or a personal access token from `ADO_PAT`, with read access to test plans, work items and extension data.
 
 `npm run preview` uses the installed Google Chrome through Playwright, headless.
 

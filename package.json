@@ -12,6 +12,7 @@
     "test": "vitest run",
     "preview": "npm run build && node scripts/preview-shot.mjs",
     "package": "npm run typecheck && npm test && npm run build:ship && tfx extension create --manifest-globs vss-extension.json --output-path out",
+    "plan-check": "esbuild scripts/plan-check.ts --bundle --platform=node --format=esm --outfile=out/plan-check.mjs --log-level=warning && node out/plan-check.mjs",
     "publish:dev": "npm run typecheck && npm test && npm run build:ship && node scripts/publish.mjs"
   },
   "dependencies": {
