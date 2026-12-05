@@ -16,7 +16,7 @@ Its top holds the go/no-go and a **What is needed** band: the Bugs that hold the
 - **Bugs** that the plan's tests found, ranked by cases blocked, and apart from them the Bugs its cases only test, each with severity, state, target date and cases.
 - **Retest queue**, the cases whose Bugs are ready for a retest.
 - **Blocked**, what each blocked case waits on and who owns it.
-- **Tasks**, the work items linked to the plan.
+- **Linked work items**, the work items linked to the plan, of any type.
 - **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours.
 - **Builds and configurations**, the outcomes on each, where a roll-up run that records results again for a sign-off does not count them twice.
 - **Sign-off**, who signed off, when and on what counts, with a sheet to print.

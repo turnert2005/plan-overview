@@ -18,7 +18,7 @@ export const SECTIONS = [
   { id: "bugs", title: "Bugs" },
   { id: "retest", title: "Retest queue" },
   { id: "blocked", title: "Blocked" },
-  { id: "tasks", title: "Tasks" },
+  { id: "linked", title: "Linked work items" },
   { id: "since", title: "Since yesterday" },
   { id: "builds", title: "Builds and configurations" },
   { id: "signoff", title: "Sign-off" },
@@ -231,7 +231,7 @@ const SECTION_BODIES: Record<SectionId, (d: Draw) => string> = {
   bugs: bugsBody,
   retest: retestBody,
   blocked: blockedBody,
-  tasks: tasksBody,
+  linked: linkedBody,
   since: sinceBody,
   builds: buildsBody,
   signoff: signoffBody,
@@ -277,21 +277,29 @@ function trendBody(d: Draw): string {
   return `<p class="po-intro">${words}</p>${trendLegend(f !== null)}<div class="po-chart">${trendChart(days, f, end, locale)}</div>${trendTable(days, locale)}`
 }
 
+// A Bug's cases one to a line, and past three behind a count that opens, so a long list does not
+// stretch the row.
+function bugCases(d: Draw, r: BugRow): string {
+  const list = `<ul class="po-cases">${r.cases.map(c => `<li>${link(d.url(c.caseId), c.title)}</li>`).join("")}</ul>`
+  return r.cases.length > 3 ? `<details class="po-more"><summary>${plural(r.cases.length, "case")}</summary>${list}</details>` : list
+}
+
 // One Bug's row. The Go-live column is left out of the Bugs under test, since none of them holds.
 function bugRow(d: Draw, r: BugRow, goLive: boolean): string {
   const b = r.bug
-  const cases = r.cases.map(c => link(d.url(c.caseId), c.title)).join(", ")
   return `<tr><td>${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span></td>` +
     `<td class="po-nowrap">${severityWords(b.severity)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
     `<td class="po-nowrap">${b.targetDate ? dayWords(b.targetDate, d.locale) : `<span class="po-muted">No target date</span>`}</td>` +
     (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
-    `${numCell(r.held)}<td>${cases}</td></tr>`
+    `${numCell(r.held)}<td>${bugCases(d, r)}</td></tr>`
 }
 
-function bugTable(d: Draw, rows: readonly BugRow[], goLive: boolean): string {
-  const head = heads("Bug", "Severity", "State", "Assigned to", "Target date", ...(goLive ? ["Go-live"] : [])) +
-    `<th scope="col" class="po-num">Cases failed or blocked</th>` + heads("Cases")
-  return table(head, rows.map(r => bugRow(d, r, goLive)))
+// The Bugs under test were not found by a result of this plan, so their cases are the cases linked to
+// them, and the count says so.
+function bugTable(d: Draw, rows: readonly BugRow[], found: boolean): string {
+  const head = heads("Bug", "Severity", "State", "Assigned to", "Target date", ...(found ? ["Go-live"] : [])) +
+    `<th scope="col" class="po-num">${found ? "Cases failed or blocked" : "Linked cases failed or blocked"}</th>` + heads(found ? "Cases" : "Linked cases")
+  return table(head, rows.map(r => bugRow(d, r, found)))
 }
 
 function bugsBody(d: Draw): string {
@@ -300,7 +308,7 @@ function bugsBody(d: Draw): string {
     ? `<p class="po-intro">The Bugs a test of this plan found, most cases failed or blocked first.</p>` + bugTable(d, o.bugs, true)
     : empty("No test of this plan has found a Bug.")
   const underTest = o.underTest.length
-    ? `<p class="po-intro">Bugs the cases test or relate to that no test of this plan found, such as a fix delivered as a Bug or a defect found in use. They do not hold the go-live.</p>` +
+    ? `<p class="po-intro">Bugs the cases test or relate to, such as a fix delivered as a Bug or a defect found in use. No result of this plan names them. They do not hold the go-live.</p>` +
       bugTable(d, o.underTest, false)
     : empty("No case tests a Bug that this plan did not find.")
   return `<h3>Found by this plan</h3>${found}<h3>Under test</h3>${underTest}`
@@ -327,13 +335,17 @@ function blockedBody(d: Draw): string {
     table(heads("Case", "Configuration", "Waits on", "Owner"), rows)
 }
 
-function tasksBody(d: Draw): string {
+// The work items linked to the plan, of any type, with how many of each type.
+function linkedBody(d: Draw): string {
   const tasks = d.o.facts.tasks
   if (!tasks.length) return empty("No work item is linked to the test plan.")
+  const types = new Map<string, number>()
+  for (const t of tasks) types.set(t.type, (types.get(t.type) ?? 0) + 1)
+  const intro = `<p class="po-intro">${plural(tasks.length, "work item")} ${tasks.length === 1 ? "is" : "are"} linked to the test plan: ${[...types].map(([type, n]) => `${esc(type)} ${n}`).join(", ")}.</p>`
   const rows = tasks.map(t =>
     `<tr><td>${link(d.url(t.id), t.title)} <span class="po-id">${t.id}</span></td><td>${esc(t.type)}</td><td>${esc(t.state)}</td>` +
     `<td>${t.assignedTo ? esc(t.assignedTo.name) : `<span class="po-muted">No one</span>`}</td></tr>`)
-  return table(heads("Work item", "Type", "State", "Assigned to"), rows)
+  return intro + table(heads("Work item", "Type", "State", "Assigned to"), rows)
 }
 
 function sinceBody(d: Draw): string {

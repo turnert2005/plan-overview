@@ -467,6 +467,27 @@ textarea {
   cursor: pointer;
 }
 
+/* A Bug's cases, one to a line; past three they open from a count. */
+.po-cases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.po-cases li + li {
+  margin-top: 2px;
+}
+
+.po-more > summary {
+  color: var(--po-link);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.po-more[open] > summary {
+  margin-bottom: 2px;
+}
+
 /* ---- Tables ---- */
 
 .po-scroll {

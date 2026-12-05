@@ -67,7 +67,7 @@ The "What is needed" band lists three things, each with its owner.
 | 4 | Bugs | Each Bug's severity, state, target date, whether it holds the go-live and the cases it fails, ranked by cases held. |
 | 5 | Retest queue | The cases whose Bug is in the state the team sets as ready for retest. |
 | 6 | Blocked | Each blocked case, what it waits on and who owns that. |
-| 7 | Tasks | The work items linked to the plan. |
+| 7 | Linked work items | The work items linked to the plan, of any type, with how many of each type. |
 | 8 | Since yesterday | The outcomes and Bug states that changed since the day before. |
 | 9 | Builds and configurations | The build of each result, and outcomes by configuration when the plan has more than one. |
 | 10 | Sign-off | Who signed off, when and on what counts, with a print view. |
@@ -80,7 +80,7 @@ The "What is needed" band lists three things, each with its owner.
 | 4 | Bugs | The links of the plan's test cases and the Bugs associated with the plan's results. |
 | 5 | Retest queue | The Bugs of section 4 and the setting for the ready-for-retest state. |
 | 6 | Blocked | The blocked points, their cases' open Bugs and their latest results. |
-| 7 | Tasks | The links of the test plan's own work item. |
+| 7 | Linked work items | The links of the test plan's own work item. |
 | 8 | Since yesterday | The plan's results by completed date, and each Bug's state as of 24 hours ago. |
 | 9 | Builds and configurations | The build of each result and the configuration of each point. |
 | 10 | Sign-off | The sign-off record from extension data storage. |

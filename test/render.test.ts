@@ -40,7 +40,7 @@ const withPlan = (plan: Partial<PlanFacts["plan"]>): PlanFacts => ({ ...samplePl
 describe("the one-page view", () => {
   it("shows the go/no-go, the band and then every section in the plan's order", () => {
     expect([...page.matchAll(/<h2 id="po-h-([a-z]+)"/g)].map(m => m[1])).toEqual(["gonogo", "needs", ...SECTIONS.map(s => s.id)])
-    expect(SECTIONS.map(s => s.title)).toEqual(["Outcomes", "Trend", "Bugs", "Retest queue", "Blocked", "Tasks", "Since yesterday", "Builds and configurations", "Sign-off"])
+    expect(SECTIONS.map(s => s.title)).toEqual(["Outcomes", "Trend", "Bugs", "Retest queue", "Blocked", "Linked work items", "Since yesterday", "Builds and configurations", "Sign-off"])
   })
 
   it("has no tabs", () => {
@@ -168,6 +168,16 @@ describe("the sections", () => {
     expect(count(found, /<span>Holds<\/span>/g)).toBe(2)
   })
 
+  it("lists a Bug's cases one to a line, and more than three behind a count that opens", () => {
+    const [found] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
+    expect(found).toMatch(/<ul class="po-cases"><li><a [^>]+>[^<]+<\/a><\/li><li><a /)
+    const many = { ...samplePlan(), bugs: samplePlan().bugs.map(b => (b.id === 201 ? { ...b, caseIds: [101, 102, 103, 104, 105, 106] } : b)) }
+    const [manyFound] = sectionOf(draw(many), "bugs").split("<h3>Under test</h3>")
+    const row = manyFound.slice(manyFound.indexOf("items/201"), manyFound.indexOf("</tr>", manyFound.indexOf("items/201")))
+    expect(row).toMatch(/<details class="po-more"><summary>\d+ cases<\/summary><ul class="po-cases">/)
+    expect(count(row, /<li>/g)).toBeGreaterThan(3)
+  })
+
   it("says when a Bug has no target date", () => {
     const noDate = { ...samplePlan(), bugs: samplePlan().bugs.map(b => ({ ...b, targetDate: null })) }
     expect(sectionOf(draw(noDate), "bugs")).toContain('<span class="po-muted">No target date</span>')
@@ -194,6 +204,9 @@ describe("the sections", () => {
     expect([...underTest.matchAll(/<tr><td><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([206, 207])
     expect(underTest).toContain("They do not hold the go-live.")
     expect(underTest).not.toContain("Go-live")
+    expect(underTest).toContain("Linked cases failed or blocked")
+    expect(underTest).not.toContain(">Cases failed or blocked<")
+    expect(underTest).toContain("No result of this plan names them.")
     expect(count(underTest, /<span>Holds<\/span>/g)).toBe(0)
     const none = sectionOf(draw({ ...samplePlan(), bugs: [], underTest: [] }), "bugs")
     expect(none).toContain("No test of this plan has found a Bug.")
@@ -212,9 +225,16 @@ describe("the sections", () => {
     expect(blocked).toContain("Waiting for a test voucher from the payments team")
   })
 
-  it("lists the tasks, or says there are none", () => {
-    expect(sectionOf(page, "tasks")).toContain("Load test data for gift cards")
-    expect(sectionOf(draw({ ...samplePlan(), tasks: [] }), "tasks")).toContain("No work item is linked to the test plan.")
+  it("lists the work items linked to the plan with each one's type, or says there are none", () => {
+    const linked = sectionOf(page, "linked")
+    expect(linked).toContain("Load test data for gift cards")
+    expect(linked).toContain("2 work items are linked to the test plan: Task 2.")
+    expect(linked).toContain("<td>Task</td>")
+    const mixed = { ...samplePlan(), tasks: [...samplePlan().tasks, { id: 303, type: "User Story", title: "Pay with a gift card", state: "New", assignedTo: null }] }
+    const shown = sectionOf(draw(mixed), "linked")
+    expect(shown).toContain("3 work items are linked to the test plan: Task 2, User Story 1.")
+    expect(shown).toContain("<td>User Story</td>")
+    expect(sectionOf(draw({ ...samplePlan(), tasks: [] }), "linked")).toContain("No work item is linked to the test plan.")
   })
 
   it("shows what changed since yesterday", () => {
