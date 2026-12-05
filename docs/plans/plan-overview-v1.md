@@ -285,3 +285,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | 198 tests pass, and breaking any one clause of the rule fails at least one of them. |
 | 2026-12-05 | `npm run plan-check` reads a plan by REST and prints what the page counts, as ids and counts only, so a plan elsewhere can be checked without the page installed. |
 | 2026-12-05 | The plan check prints each run's test, and on the sandbox plan, which has one run, it sets nothing aside. |
+| 2026-12-05 | On the real plan, the plan check of the fix set the roll-up aside, counted every other run and left the Bugs and the verdict as they were. |
+| 2026-12-05 | A separate recount of that plan's results, less the roll-up, matched the new Builds table exactly. |
+| 2026-12-05 | Every run on that plan has no build, so the build clause of the rule is checked only by the tests. |
+| 2026-12-05 | Scott said yes to the public 1.0.1, and the Marketplace validated it at 23:10:36 UTC with the extension's flags Public and Validated. |
