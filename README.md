@@ -64,6 +64,7 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 1.0.1 | 2026-12-05 | Holds the go-live only on Bugs that the plan's tests found, and lists apart the Bugs its cases test or relate to. |
 | 1.0.0 | 2026-12-04 | First public release: the go/no-go, what is needed and every section of one test plan, with exit criteria and sign-off. |
 | 0.1.3 | 2026-12-04 | Records each sign-off and criteria change on the plan's work item, adds "no point not run" to the default criteria, and installs only in Azure DevOps Services. |
 | 0.1.2 | 2026-12-04 | Shows each sign-off straight after a save, instead of saying it cannot be read. |
