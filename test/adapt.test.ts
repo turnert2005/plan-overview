@@ -200,6 +200,30 @@ describe("Bugs", () => {
     ])
   })
 
+  it("counts a Bug only when a test result is associated with it, so a fix that a case only tests is not a defect", () => {
+    const bug = (id: number, links: { rel: string; url: string }[] | undefined) => ({
+      id,
+      fields: { "System.WorkItemType": "Bug", "System.Title": `Bug ${id}`, "System.State": "Active", "Microsoft.VSTS.Common.Severity": "2 - High" },
+      relations: links,
+    })
+    const testedBy = { rel: TESTED_BY, url: "https://example.test/org/_apis/wit/workItems/101" }
+    const items = [
+      // A fix delivered as a Bug: a case tests it, and no test result is associated with it.
+      bug(211, [testedBy]),
+      // A defect a test found in another plan, which a case of this plan retests.
+      bug(212, [testedBy, { rel: "ArtifactLink", url: "vstfs:///TestManagement/TcmResult/7.100002" }]),
+      // A defect a result of this plan is associated with, read without its links.
+      bug(213, undefined),
+      // A link to a build is not a test result.
+      bug(214, [testedBy, { rel: "ArtifactLink", url: "vstfs:///Build/Build/503" }]),
+    ]
+    const caseLinks = new Map([[211, [101]], [212, [102]], [214, [104]]])
+    expect(bugsOf(items, new Set(["Bug"]), new Map(), caseLinks, [results([213], 103)]).map(b => [b.id, b.caseIds])).toEqual([
+      [212, [102]],
+      [213, [103]],
+    ])
+  })
+
   it("reads each Bug's state as it was, leaving out one that did not exist then", () => {
     expect([...statesBeforeOf([{ id: 201, fields: { "System.State": "Active" } }, null, { id: 202, fields: {} }])]).toEqual([[201, "Active"]])
   })

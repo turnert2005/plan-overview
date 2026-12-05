@@ -13,7 +13,7 @@ Its top holds the go/no-go and a **What is needed** band: the Bugs that hold the
 
 - **Outcomes**, such as "9 of 10 applicable points pass (90%)", for the plan and for each suite.
 - **Trend**, the plan's outcomes day by day from Analytics, with a forecast of the points that pass by the plan's end date.
-- **Bugs**, with severity, state, target date and the cases each one fails, ranked by cases blocked.
+- **Bugs** that tests found, with severity, state, target date and the cases each one fails, ranked by cases blocked.
 - **Retest queue**, the cases whose Bugs are ready for a retest.
 - **Blocked**, what each blocked case waits on and who owns it.
 - **Tasks**, the work items linked to the plan.
@@ -44,6 +44,8 @@ With nothing saved, the plan has two criteria: no linked Bug of severity 1 or 2 
 So a plan that has not been tested never reads Go.
 A Resolved Bug still holds the go-live until it is Closed.
 A Bug counts as Closed when its state is in the Completed or Removed category, so the rule fits any process.
+A Bug counts when a test result is associated with it, in this plan or another.
+A Bug that a case only tests, such as a fix delivered as a Bug, is what the plan tests, so it does not hold the go-live.
 The Bug state that puts a case in the retest queue is a setting, Resolved by default.
 
 ![The exit criteria editor with the two default criteria](images/screenshot-criteria-dark.png)

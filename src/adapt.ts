@@ -230,7 +230,7 @@ export function caseLinksOf(cases: readonly (WorkItemLike | null)[]): Map<number
 }
 
 // The work items that may be the plan's Bugs: those its cases link and those its results are
-// associated with, once each and in id order.
+// associated with, once each and in id order. bugsOf keeps those a test result is associated with.
 export function bugIdsOf(caseLinks: ReadonlyMap<number, number[]>, results: readonly Result[]): number[] {
   return unique([...caseLinks.keys(), ...results.flatMap(r => r.bugIds)]).sort((a, b) => a - b)
 }
@@ -253,8 +253,18 @@ export function stateCategoryOf(type: string, state: string, categories: StateCa
   return "InProgress"
 }
 
-// The work items that are Bugs, each with the cases of the plan it fails: those that link it and those
-// whose results are associated with it.
+const TEST_RESULT = /^vstfs:\/\/\/TestManagement\/TcmResult\//i
+
+// Whether a test result, of any plan, is associated with the work item, which Azure DevOps records as
+// a link to the result on the work item itself.
+function hasTestResult(item: WorkItemLike): boolean {
+  return (item.relations ?? []).some(r => r.rel === "ArtifactLink" && TEST_RESULT.test(r.url ?? ""))
+}
+
+// The Bugs that tests found, each with the cases of the plan it fails: those that link it and those
+// whose results are associated with it. A Bug counts when a test result is associated with it, in this
+// plan or another. A Bug that a case only tests, such as a fix delivered as a Bug, is what the plan
+// tests rather than a defect it found, so it is left out.
 export function bugsOf(
   items: readonly (WorkItemLike | null)[],
   bugTypes: ReadonlySet<string>,
@@ -269,6 +279,7 @@ export function bugsOf(
     const id = item.id
     const state = textField(fields["System.State"])
     const fromResults = results.filter(r => r.bugIds.includes(id)).map(r => r.caseId)
+    if (!fromResults.length && !hasTestResult(item)) return []
     return [{
       id,
       title: textField(fields["System.Title"]),

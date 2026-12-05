@@ -273,7 +273,7 @@ function trendBody(d: Draw): string {
 
 function bugsBody(d: Draw): string {
   const { o, locale } = d
-  if (!o.bugs.length) return empty("No Bug is linked to a case of this plan.")
+  if (!o.bugs.length) return empty("No Bug that a test found is linked to this plan.")
   const rows = o.bugs.map(r => {
     const b = r.bug
     const cases = r.cases.map(c => link(d.url(c.caseId), c.title)).join(", ")

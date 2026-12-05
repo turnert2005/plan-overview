@@ -289,7 +289,8 @@ async function readPlan(requested: number | null): Promise<Loaded | null> {
   const caseIds = [...new Set(points.map(p => p.caseId))]
   const cases = await workItems(caseIds, ids => wit.getWorkItems(ids, undefined, undefined, undefined, WITH_RELATIONS, OMIT_MISSING))
   const caseLinks = caseLinksOf(cases)
-  const candidates = await workItems(bugIdsOf(caseLinks, results), ids => wit.getWorkItems(ids, undefined, undefined, undefined, undefined, OMIT_MISSING))
+  // With their links, since a Bug counts only when a test result is linked to it.
+  const candidates = await workItems(bugIdsOf(caseLinks, results), ids => wit.getWorkItems(ids, undefined, undefined, undefined, WITH_RELATIONS, OMIT_MISSING))
   const bugs = bugsOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results)
 
   const bugIds = bugs.map(b => b.id)
