@@ -136,6 +136,35 @@ export function isResultOf(point: Point, result: Result): boolean {
   return result.pointId !== null ? result.pointId === point.id : result.caseId === point.caseId && result.configuration === point.configuration
 }
 
+// Each point's results, by the point's id, in the order of the results, matched as isResultOf
+// matches them. One pass over the results, so a rule that needs a point's results never walks every
+// result for every point.
+export function resultsByPoint(points: readonly Point[], results: readonly Result[]): Map<number, Result[]> {
+  const byId = new Map<number, Result[]>()
+  const byCase = new Map<string, Result[][]>()
+  for (const p of points) {
+    if (byId.has(p.id)) continue
+    const own: Result[] = []
+    byId.set(p.id, own)
+    const key = `${p.caseId} ${p.configuration}`
+    const lists = byCase.get(key)
+    if (lists) lists.push(own)
+    else byCase.set(key, [own])
+  }
+  for (const r of results) {
+    if (r.pointId !== null) byId.get(r.pointId)?.push(r)
+    else for (const own of byCase.get(`${r.caseId} ${r.configuration}`) ?? []) own.push(r)
+  }
+  return byId
+}
+
+// Adds an item to the list of its key, making the list when it is the key's first.
+export function pushTo<K, V>(groups: Map<K, V[]>, key: K, item: V): void {
+  const list = groups.get(key)
+  if (list) list.push(item)
+  else groups.set(key, [item])
+}
+
 // The runs that only record again what the other runs recorded, such as a roll-up made for a
 // sign-off: a run with a result for every point the other runs have a result for, each with an
 // outcome another run already has for that point, on the same build or with no build. It goes by
@@ -148,8 +177,8 @@ export function rollUpRuns(results: readonly Result[]): Set<number> {
   const byKey = new Map<string, Result[]>()
   const byRun = new Map<number, Result[]>()
   for (const r of results) {
-    byKey.set(keyOf(r), [...(byKey.get(keyOf(r)) ?? []), r])
-    byRun.set(r.runId, [...(byRun.get(r.runId) ?? []), r])
+    pushTo(byKey, keyOf(r), r)
+    pushTo(byRun, r.runId, r)
   }
   const aside = new Set<number>()
   for (const runId of [...byRun.keys()].sort((a, b) => b - a)) {
@@ -208,15 +237,17 @@ export function suiteRows(suites: readonly Suite[], points: readonly Point[], re
   const children = new Map<number | null, Suite[]>()
   for (const suite of suites) {
     const parent = suite.parentId !== null && ids.has(suite.parentId) ? suite.parentId : null
-    children.set(parent, [...(children.get(parent) ?? []), suite])
+    pushTo(children, parent, suite)
   }
+  const bySuite = new Map<number, Point[]>()
+  for (const p of points) pushTo(bySuite, p.suiteId, p)
   const runs = caseRuns(results)
   const rows: SuiteRow[] = []
   const seen = new Set<number>()
   const visit = (suite: Suite, depth: number) => {
     if (seen.has(suite.id)) return
     seen.add(suite.id)
-    const own = points.filter(p => p.suiteId === suite.id)
+    const own = bySuite.get(suite.id) ?? []
     rows.push({ id: suite.id, name: suite.name, depth, requirementId: suite.requirementId, counts: countOutcomes(own), cases: caseRows(own, runs) })
     for (const child of children.get(suite.id) ?? []) visit(child, depth + 1)
   }
@@ -240,7 +271,7 @@ export function suiteTotals(rows: readonly SuiteRow[]): Counts[] {
 
 function caseRows(points: readonly Point[], runs: Map<number, Runs>): CaseRow[] {
   const byCase = new Map<number, Point[]>()
-  for (const point of points) byCase.set(point.caseId, [...(byCase.get(point.caseId) ?? []), point])
+  for (const point of points) pushTo(byCase, point.caseId, point)
   return [...byCase].map(([caseId, own]) => ({
     caseId,
     title: own[0].caseTitle,

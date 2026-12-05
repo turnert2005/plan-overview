@@ -12,14 +12,27 @@ const noon = (ymd: string) => new Date(`${ymd}T12:00:00Z`)
 // Intl may put a narrow or no-break space before AM or PM; the page uses a plain space.
 const plain = (text: string) => text.replace(/[  ]/g, " ")
 
+// One formatter for each locale and set of options, since making one costs far more than using it and
+// a large plan shows a time on each of a thousand rows.
+const formatters = new Map<string, Intl.DateTimeFormat>()
+function formatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale} ${JSON.stringify(options)}`
+  let made = formatters.get(key)
+  if (!made) {
+    made = new Intl.DateTimeFormat(locale, options)
+    formatters.set(key, made)
+  }
+  return made
+}
+
 // "11/23" in en-US.
 export function shortDate(ymd: string, locale = "en-US"): string {
-  return new Intl.DateTimeFormat(locale, { month: "numeric", day: "numeric", timeZone: "UTC" }).format(noon(ymd))
+  return formatter(locale, { month: "numeric", day: "numeric", timeZone: "UTC" }).format(noon(ymd))
 }
 
 // "Mon 11/23" in en-US: the day every line of the page uses.
 export function dayWords(ymd: string, locale = "en-US"): string {
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(noon(ymd))
+  const weekday = formatter(locale, { weekday: "short", timeZone: "UTC" }).format(noon(ymd))
   return `${weekday} ${shortDate(ymd, locale)}`
 }
 
@@ -33,7 +46,7 @@ export function spanWords(start: string, end: string, locale = "en-US"): string 
 export function timeWords(iso: string, locale = "en-US", timeZone?: string): string {
   const time = new Date(iso)
   if (Number.isNaN(time.getTime())) return ""
-  const part = (options: Intl.DateTimeFormatOptions) => plain(new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(time))
+  const part = (options: Intl.DateTimeFormatOptions) => plain(formatter(locale, { ...options, timeZone }).format(time))
   return `${part({ weekday: "short" })} ${part({ month: "numeric", day: "numeric" })}, ${part({ hour: "numeric", minute: "2-digit" })}`
 }
 

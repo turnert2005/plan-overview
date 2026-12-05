@@ -1,7 +1,7 @@
 // What changed since yesterday, and the plan by build and by configuration. Pure: no SDK, no DOM,
 // no clock; the caller says when yesterday began.
 
-import { countOutcomes, isResultOf, type Bug, type Counts, type Outcome, type Point, type Result } from "./model"
+import { countOutcomes, pushTo, resultsByPoint, type Bug, type Counts, type Outcome, type Point, type Result } from "./model"
 
 export interface OutcomeChange {
   pointId: number
@@ -45,8 +45,9 @@ const latest = (results: readonly Result[]) => results.reduce<Result | undefined
 // before, latest first. A point run again with the same outcome has not changed.
 export function outcomeChanges(results: readonly Result[], points: readonly Point[], since: string): OutcomeChange[] {
   const changes: OutcomeChange[] = []
+  const byPoint = resultsByPoint(points, results)
   for (const p of points) {
-    const own = results.filter(r => isResultOf(p, r))
+    const own = byPoint.get(p.id) ?? []
     const now = latest(own.filter(r => r.completed >= since))
     if (!now) continue
     const from = latest(own.filter(r => r.completed < since))?.outcome ?? "notRun"
@@ -69,7 +70,7 @@ export function buildRows(results: readonly Result[]): BuildRow[] {
   const groups = new Map<string, Result[]>()
   for (const r of results) {
     const key = r.build ? `${r.build.id}` : ""
-    groups.set(key, [...(groups.get(key) ?? []), r])
+    pushTo(groups, key, r)
   }
   const rows = [...groups.values()].map(own => ({ build: own[0].build, counts: countOutcomes(own), last: latest(own)!.completed }))
   return rows.sort((a, b) => Number(a.build === null) - Number(b.build === null) || (a.last > b.last ? -1 : a.last < b.last ? 1 : 0))
@@ -78,6 +79,6 @@ export function buildRows(results: readonly Result[]): BuildRow[] {
 // The points of each configuration, in the order the plan first names it.
 export function configurationRows(points: readonly Point[]): ConfigurationRow[] {
   const groups = new Map<string, Point[]>()
-  for (const p of points) groups.set(p.configuration, [...(groups.get(p.configuration) ?? []), p])
+  for (const p of points) pushTo(groups, p.configuration, p)
   return [...groups].map(([configuration, own]) => ({ configuration, counts: countOutcomes(own) }))
 }

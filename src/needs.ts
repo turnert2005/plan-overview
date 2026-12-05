@@ -2,7 +2,7 @@
 // cases, each with who owns the next step. Pure: no SDK, no DOM, no clock.
 
 import { holdsGoLive, isClosed } from "./gonogo"
-import { isResultOf, type Bug, type Outcome, type Person, type Point, type Result } from "./model"
+import { resultsByPoint, type Bug, type Outcome, type Person, type Point, type Result } from "./model"
 
 export interface BugRow {
   bug: Bug
@@ -77,22 +77,24 @@ export function retestQueue(points: readonly Point[], bugs: readonly Bug[], read
 // Each blocked point and what it waits on: its case's open Bugs, each owned by the Bug's assignee, or
 // with none, the comment of its latest result, owned by its tester.
 export function blockedList(points: readonly Point[], bugs: readonly Bug[], results: readonly Result[]): BlockedRow[] {
-  return points.filter(p => p.outcome === "blocked").map(p => {
+  const blocked = points.filter(p => p.outcome === "blocked")
+  const byPoint = resultsByPoint(blocked, results)
+  return blocked.map(p => {
     const open = bugs.filter(b => b.caseIds.includes(p.caseId) && !isClosed(b))
     let waitsOn: WaitsOn[]
     if (open.length) {
       waitsOn = open.map(bug => ({ kind: "bug", bug, owner: bug.assignedTo }))
     } else {
-      const text = latestResult(p, results)?.comment.trim() ?? ""
+      const text = latestOf(byPoint.get(p.id) ?? [])?.comment.trim() ?? ""
       waitsOn = [text ? { kind: "note", text, owner: p.tester } : { kind: "unknown", owner: p.tester }]
     }
     return { pointId: p.id, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, waitsOn }
   })
 }
 
-// The point's latest result.
-export function latestResult(point: Point, results: readonly Result[]): Result | undefined {
+// The latest of a point's results, the first of those completed at the same time.
+function latestOf(results: readonly Result[]): Result | undefined {
   let latest: Result | undefined
-  for (const r of results) if (isResultOf(point, r) && (!latest || r.completed > latest.completed)) latest = r
+  for (const r of results) if (!latest || r.completed > latest.completed) latest = r
   return latest
 }
