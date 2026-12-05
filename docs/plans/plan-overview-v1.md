@@ -29,7 +29,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 8 | Hub target | Verified 2026-12-03 in Microsoft's extensibility points reference: the Test Plans hub group is `ms.vss-test-web.test-hub-group`. |
 | 9 | Scope for extension data | Default: none, because Microsoft's manifest reference says an extension with no scopes still has access to "user profile and extension data". |
 | 10 | Scope for builds | Default: none, because test read already gives each result's build id and build number. |
-| 11 | Which Bugs a case fails | Default: a Bug that the case links by Tests or Tested By, or that one of the case's results is associated with. |
+| 11 | Which Bugs a case fails | Default, from 1.0.1: a Bug that one of the plan's results is associated with, while a Bug the case links by Tests, Tested By or Related is listed under test. |
 | 12 | When a Bug is Closed | Default: its state is in the Completed or Removed category of its work item type, so the rule fits any process. |
 | 13 | Who can change criteria and settings | Default, after decision 20: anyone who can open the hub and edit the plan's work item, saved once per plan. |
 | 14 | What "since yesterday" means | Default: the 24 hours before the page loaded. |
@@ -87,7 +87,8 @@ The "What is needed" band lists three things, each with its owner.
 ## Rules
 
 - A Bug is a work item of a type in the Bug category of its project, so the rule fits any process.
-- A Bug belongs to the plan when a case of the plan links it by Tests or Tested By, or when one of the plan's results is associated with it.
+- A Bug is one the plan found when one of the plan's results is associated with it, and only such a Bug can hold the go-live.
+- A Bug that a case links by Tests, Tested By or Related, with no result of the plan associated with it, is listed under test and does not hold the go-live.
 - A Bug is Closed when its state is in the Completed or Removed category of its type, so a Resolved Bug still holds until it is Closed.
 - A Bug's severity is the number at the start of its Severity value, so `2 - High` is 2.
 - A Bug holds the go-live when its severity is at or above the criterion's level and it is not Closed.
@@ -267,3 +268,9 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-04 | Scott said yes to moving the sandbox owner back to Basic, and Organization settings then listed the owner as Basic. |
 | 2026-12-04 | As a Basic user on version 1.0.0, the page drew every section and saved the exit criteria and a sign-off. |
 | 2026-12-04 | Each of those saves added its entry to the Discussion of the plan's work item, so a Basic user needs no Test Plans access to sign off. |
+| 2026-12-05 | A team's sprint plan showed fixes delivered as Bugs, which its cases test, holding the go-live as defects. |
+| 2026-12-05 | A regression plan showed that a defect found in production, which its cases retest, has no result of any plan associated with it. |
+| 2026-12-05 | So in 1.0.1 a Bug holds the go-live only when a result of this plan is associated with it, and the Bugs the cases test or relate to are listed apart as under test. |
+| 2026-12-05 | Under that rule a Bug that a failed case only links does not hold the go-live, which the "no point fails" criterion covers. |
+| 2026-12-05 | A roll-up run counts its results again in the Builds table and in each case's runs, but not in the outcomes or the go/no-go, which come from each point's latest outcome. |
+| 2026-12-05 | `npm run plan-check` reads a plan by REST and prints what the page counts, as ids and counts only, so a plan elsewhere can be checked without the page installed. |
