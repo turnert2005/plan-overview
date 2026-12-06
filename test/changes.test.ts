@@ -56,8 +56,8 @@ describe("the outcomes that changed since yesterday", () => {
     expect(changes.some(c => c.pointId === 3)).toBe(false)
   })
 
-  it("names the case and configuration of each change", () => {
-    expect(changes[0]).toMatchObject({ caseId: 105, title: "Case 105", configuration: "Edge" })
+  it("names the case, configuration and result of each change", () => {
+    expect(changes[0]).toMatchObject({ caseId: 105, title: "Case 105", configuration: "Edge", runId: 1, resultId: 9 })
   })
 
   it("counts the results completed since yesterday", () => {

@@ -16,6 +16,7 @@ const html = pageHtml(overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE), {
   plans: [{ id: 41, name: "Checkout release" }, { id: 42, name: "Loyalty release" }],
   notes: [],
   workItemUrl: id => `#item-${id}`,
+  projectUrl: "#",
   viewer: "Reviewer B",
   today: SAMPLE_TODAY,
   locale: "en-US",

@@ -388,6 +388,32 @@ describe("the sections", () => {
   })
 })
 
+describe("links into Azure DevOps", () => {
+  const PROJECT = "https://example.test/project/"
+  const linked = draw(samplePlan(), { projectUrl: PROJECT })
+  const opens = (path: string, text: string) => `<a href="${PROJECT}${path.replace(/&/g, "&amp;")}" target="_blank" rel="noopener noreferrer">${text}</a>`
+
+  it("opens the plan, each suite, each build and each changed result in Azure DevOps", () => {
+    expect(linked).toContain(opens("_testPlans/execute?planId=41", "Open in Test Plans"))
+    const outcomes = sectionOf(linked, "outcomes")
+    expect(outcomes).toContain(`<th scope="row" class="po-d0">${opens("_testPlans/execute?planId=41&suiteId=1", "Checkout release")}`)
+    expect(count(outcomes, /<th scope="row" class="po-d\d"><a href="https:\/\/example\.test\/project\/_testPlans\/execute\?planId=41&amp;suiteId=\d+"/g)).toBe(4)
+    expect(count(sectionOf(linked, "builds"), /_build\/results\?buildId=\d+"/g)).toBe(3)
+    expect(count(sectionOf(linked, "since"), /_testManagement\/runs\?_a=resultSummary&amp;runId=\d+&amp;resultId=\d+"/g)).toBe(4)
+  })
+
+  it("links each case's suite in the list of cases", () => {
+    const o = overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE)
+    const html = caseTable(o, ANY_CASE, id => `https://example.test/items/${id}`, PROJECT).html
+    expect(count(html, /<td><a href="https:\/\/example\.test\/project\/_testPlans\/execute\?planId=41&amp;suiteId=\d+"/g)).toBe(11)
+  })
+
+  it("shows them as text when it has no address for the project", () => {
+    for (const path of ["_testPlans", "_build", "_testManagement"]) expect(page).not.toContain(path)
+    expect(page).not.toContain("Open in Test Plans")
+  })
+})
+
 describe("the tab view", () => {
   it("has a Summary tab and one tab for each section, with one selected", () => {
     for (const tab of TABS) {

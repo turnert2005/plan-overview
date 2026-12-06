@@ -352,6 +352,7 @@ function view(data: Loaded): PageView {
     plans: data.plans,
     notes: [...data.notes.settings, ...data.notes.signoffs, ...data.notes.reads],
     workItemUrl: itemUrl(data),
+    projectUrl: projectUrl(data),
     viewer: SDK.getUser().displayName ?? "",
     today: data.today,
     locale: navigator.language,
@@ -361,12 +362,14 @@ function view(data: Loaded): PageView {
   }
 }
 
-const itemUrl = (data: Loaded) => (id: number) => `${data.collectionUrl}${encodeURIComponent(data.project)}/_workitems/edit/${id}`
+const projectUrl = (data: Loaded) => `${data.collectionUrl}${encodeURIComponent(data.project)}/`
+
+const itemUrl = (data: Loaded) => (id: number) => `${projectUrl(data)}_workitems/edit/${id}`
 
 // Draws the cases again alone, so the box being typed in keeps its focus and the page its place.
 function drawCases(): void {
   if (!loaded || !current) return
-  const t = caseTable(current, cases, itemUrl(loaded))
+  const t = caseTable(current, cases, itemUrl(loaded), projectUrl(loaded))
   const box = root().querySelector("#po-cases-box")
   const shown = root().querySelector("#po-cases-shown")
   if (box) box.innerHTML = t.html

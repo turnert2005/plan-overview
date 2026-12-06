@@ -12,8 +12,10 @@ export interface OutcomeChange {
   from: Outcome
   // The outcome of its latest result since.
   to: Outcome
-  // When that latest result was completed.
+  // When that latest result was completed, and its run and its id, so the page can link to it.
   at: string
+  runId: number
+  resultId: number
 }
 
 export interface BugChange {
@@ -51,7 +53,7 @@ export function outcomeChanges(results: readonly Result[], points: readonly Poin
     const now = latest(own.filter(r => r.completed >= since))
     if (!now) continue
     const from = latest(own.filter(r => r.completed < since))?.outcome ?? "notRun"
-    if (from !== now.outcome) changes.push({ pointId: p.id, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, from, to: now.outcome, at: now.completed })
+    if (from !== now.outcome) changes.push({ pointId: p.id, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, from, to: now.outcome, at: now.completed, runId: now.runId, resultId: now.id })
   }
   return changes.sort((a, b) => (a.at === b.at ? a.pointId - b.pointId : a.at > b.at ? -1 : 1))
 }

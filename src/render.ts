@@ -43,6 +43,9 @@ export interface PageView {
   notes: string[]
   // The web address of a work item, by its id.
   workItemUrl: (id: number) => string
+  // The project's web address, ending in a slash, from which the page links to the plan and to its
+  // suites, builds and results in Azure DevOps. Without it they show as text.
+  projectUrl?: string
   // The viewer's display name, or empty when the page cannot tell.
   viewer: string
   // Today, as yyyy-mm-dd.
@@ -97,6 +100,17 @@ const summaryHtml = (d: Draw) => gonogoSection(d) + needsSection(d) + aboutSecti
 // ---- Small pieces ----
 
 const link = (url: string, text: string) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`
+
+// Where the plan, a suite, a build and a result open in Azure DevOps, under the project's address.
+const PATHS = {
+  plan: (planId: number) => `_testPlans/execute?planId=${planId}`,
+  suite: (planId: number, suiteId: number) => `_testPlans/execute?planId=${planId}&suiteId=${suiteId}`,
+  build: (buildId: number) => `_build/results?buildId=${buildId}`,
+  result: (runId: number, resultId: number) => `_testManagement/runs?_a=resultSummary&runId=${runId}&resultId=${resultId}`,
+}
+
+// A link into the project, or the words alone when the page has no address for it.
+const projectLink = (project: string | undefined, path: string, text: string) => (project ? link(`${project}${path}`, text) : esc(text))
 
 const who = (person: Person | null) =>
   person ? `<span class="po-who"><span class="po-hidden">Owner: </span>${esc(person.name)}</span>` : `<span class="po-who po-nobody">No owner</span>`
@@ -168,6 +182,7 @@ function headerHtml({ o, v }: Draw): string {
   const layout = (value: string, label: string) => `<button type="button" data-layout="${value}" aria-pressed="${v.layout === value}">${label}</button>`
   return `<header class="po-header"><h1 class="po-title">Plan Overview</h1>` +
     `<select data-plan aria-label="Test plan">${options}</select>` +
+    (v.projectUrl ? link(`${v.projectUrl}${PATHS.plan(plan.id)}`, "Open in Test Plans") : "") +
     `<div class="po-toggle" role="group" aria-label="Layout">${layout("page", "One page")}${layout("tabs", "Tabs")}</div>` +
     `<span class="po-spacer"></span>` +
     `<button type="button" data-action="refresh">Refresh</button>` +
@@ -325,7 +340,7 @@ function outcomesBody(d: Draw): string {
   const totals = suiteTotals(o.suites)
   const suiteRowsHtml = o.suites.map((s, i) => {
     const requirement = s.requirementId !== null ? ` <span class="po-req">${link(d.url(s.requirementId), `Requirement ${s.requirementId}`)}</span>` : ""
-    return `<tr><th scope="row" class="${depthClass(s.depth)}">${esc(s.name)}${requirement}</th>${countCells(totals[i])}<td class="po-barcell">${miniBar(totals[i])}</td></tr>`
+    return `<tr><th scope="row" class="${depthClass(s.depth)}">${projectLink(d.v.projectUrl, PATHS.suite(o.facts.plan.id, s.id), s.name)}${requirement}</th>${countCells(totals[i])}<td class="po-barcell">${miniBar(totals[i])}</td></tr>`
   })
   const suites = table(`<th scope="col">Suite</th>${COUNT_HEADS}<th scope="col"><span class="po-hidden">Outcomes as a bar</span></th>`, suiteRowsHtml)
   const cases = o.suites.some(s => s.cases.length) ? casesHtml(d) : ""
@@ -339,8 +354,8 @@ const worstOf = (c: Counts): Outcome => WORST_FIRST.find(o => c[o] > 0) ?? "notR
 
 // Every case of every suite, with its worst outcome, its counts and its runs, found and sorted as the
 // viewer asks. The hub draws it again alone as the viewer types, so the box keeps its focus.
-export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => string): { words: string; html: string } {
-  const all = o.suites.flatMap(s => s.cases.map(c => ({ c, suite: s.name, worst: worstOf(c.counts) })))
+export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => string, project?: string): { words: string; html: string } {
+  const all = o.suites.flatMap(s => s.cases.map(c => ({ c, suite: s.name, suiteId: s.id, worst: worstOf(c.counts) })))
   const words = filter.text.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const shown = all.filter(({ c, suite }) => {
     if (filter.outcome !== "any" && c.counts[filter.outcome] === 0) return false
@@ -353,9 +368,9 @@ export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => 
     `<th scope="col"${filter.sort === sort ? ` aria-sort="${sort === "worst" ? "descending" : "ascending"}"` : ""}>${title}</th>`
   const head = sortedBy("worst", "Outcome") + sortedBy("title", "Case") + sortedBy("suite", "Suite") + COUNT_HEADS + heads("Runs")
   const rows = shown.length
-    ? shown.map(({ c, suite, worst }) =>
+    ? shown.map(({ c, suite, suiteId, worst }) =>
       `<tr class="po-row-${worst}"><td>${outcomeTag(worst)}</td><th scope="row">${link(url(c.caseId), c.title)} <span class="po-id">${c.caseId}</span></th>` +
-      `<td>${esc(suite)}</td>${countCells(c.counts)}<td class="po-nowrap">${runsWords(c.runs)}</td></tr>`).join("")
+      `<td>${projectLink(project, PATHS.suite(o.facts.plan.id, suiteId), suite)}</td>${countCells(c.counts)}<td class="po-nowrap">${runsWords(c.runs)}</td></tr>`).join("")
     : `<tr><td colspan="9" class="po-empty">No case matches.</td></tr>`
   return {
     words: `Showing ${shown.length} of ${plural(all.length, "case")}.`,
@@ -365,7 +380,7 @@ export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => 
 
 function casesHtml(d: Draw): string {
   const filter = d.v.cases ?? ANY_CASE
-  const t = caseTable(d.o, filter, d.url)
+  const t = caseTable(d.o, filter, d.url, d.v.projectUrl)
   const option = (value: string, text: string, chosen: string) => `<option value="${value}"${value === chosen ? " selected" : ""}>${text}</option>`
   const outcomes = option("any", "Any outcome", filter.outcome) + WORST_FIRST.map(o => option(o, OUTCOME_WORDS[o], filter.outcome)).join("")
   const sorts = option("worst", "Failed first", filter.sort) + option("suite", "Suite order", filter.sort) + option("title", "Title", filter.sort)
@@ -476,7 +491,7 @@ function sinceBody(d: Draw): string {
   const outcomes = o.outcomeChanges.length
     ? table(heads("Case", "Configuration", "Was", "Now", "When"), o.outcomeChanges.map(c =>
       `<tr><td>${link(d.url(c.caseId), c.title)}</td><td>${configuration(c.configuration)}</td><td>${outcomeTag(c.from)}</td><td>${outcomeTag(c.to)}</td>` +
-      `<td>${esc(timeWords(c.at, locale, v.timeZone))}</td></tr>`))
+      `<td>${projectLink(v.projectUrl, PATHS.result(c.runId, c.resultId), timeWords(c.at, locale, v.timeZone))}</td></tr>`))
     : empty("No point's outcome changed.")
   const bugs = o.bugChanges === null
     ? empty("Azure DevOps could not say what state each Bug was in yesterday, so Bug changes are not shown.")
@@ -493,7 +508,7 @@ function buildsBody(d: Draw): string {
   const builds = o.builds.length
     ? `<p class="po-intro">The results of each build, the build with the latest result first. A run that only records again what other runs recorded, such as a roll-up for a sign-off, is left out.</p>` +
       table(`<th scope="col">Build</th>${COUNT_HEADS}<th scope="col">Latest result</th>`, o.builds.map(b =>
-        `<tr><td>${b.build ? esc(b.build.number) : `<span class="po-muted">No build</span>`}</td>${countCells(b.counts)}<td>${esc(timeWords(b.last, locale, v.timeZone))}</td></tr>`))
+        `<tr><td>${b.build ? projectLink(v.projectUrl, PATHS.build(b.build.id), b.build.number) : `<span class="po-muted">No build</span>`}</td>${countCells(b.counts)}<td>${esc(timeWords(b.last, locale, v.timeZone))}</td></tr>`))
     : empty("No result is recorded yet.")
   const configs = o.configurations
   const configurations = configs.length === 0
