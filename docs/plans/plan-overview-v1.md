@@ -235,8 +235,8 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 35 | Publish 1.3.0, on Scott's word. | Done 2026-12-06: version 1.3.0 is public and validated, with no dev copy first, since no sandbox outcome waits for review. |
 | 36 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-06: sent version 1.3.0 and commit `96fa733`, the commit it was built from. |
 | 37 | Count each point's latest result in each build, hide Builds and configurations when a plan has one of each, and count a Bug under a work item linked to the plan as found, as decisions 30 to 32 rule. | Done 2026-12-06 in code, as version 1.4.0. |
-| 38 | Publish 1.4.0, on Scott's word. | Open. |
-| 39 | Send the Claude sessions that asked for the change the version and the commit. | Open. |
+| 38 | Publish 1.4.0, on Scott's word. | Done 2026-12-06: version 1.4.0 is public and validated, with no dev copy first, since the sandbox has no Bug under a linked work item. |
+| 39 | Send the Claude sessions that asked for the change the version and the commit. | Done 2026-12-06: sent version 1.4.0 and commit `2472268`, the commit it was built from. |
 
 ## After 1.0.0
 
@@ -389,3 +389,4 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | A viewer on Builds and configurations who opens a plan with one build and one configuration lands on the Summary, and the arrow keys skip the hidden tab. |
 | 2026-12-06 | The sandbox's plan has two configurations, so its page still shows Builds and configurations and that listing screenshot stays true. |
 | 2026-12-06 | The Parent rule has no live check yet, since a check needs a Bug filed under a work item linked to a plan. |
+| 2026-12-06 | The public 1.4.0 was built from commit `2472268`, and the Marketplace validated it at 07:02:13 UTC on 2026-12-06 with the extension's flags Public and Validated. |
