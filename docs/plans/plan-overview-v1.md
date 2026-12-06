@@ -214,9 +214,9 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 21 | Act on the two enterprise-readiness reviews of 1.0.1, items 1 to 32, test-first. | Done 2026-12-05 in code, with the live check in task 23. |
 | 22 | Publish a private copy of 1.1.0 shared with the sandbox, on Scott's word. | Done 2026-12-05: the dev copy `plan-overview-dev` as 1.1.0, as 1.1.1 with the fixes and as 1.1.2 with the new name, shared only with the sandbox. |
 | 23 | A live check of 1.1.0 as the sandbox owner: the frame in a narrowed window, Escape, the find box, Try again, Refresh, the tab keys and the links. | Done 2026-12-05, with three defects fixed and checked again on 1.1.1, and the narrowed window, the find box and Try again left to the tests. |
-| 24 | Retake the listing's screenshots from the sandbox, since the Summary now leads with the verdict band. | Waits on task 22. |
-| 25 | Publish the public 1.1.0, on Scott's word. | Waits on tasks 23 and 24. |
-| 26 | Send the Claude session that asked for the page the version and the commit. | Waits on task 25. |
+| 24 | Retake the listing's screenshots from the sandbox, since the Summary now leads with the verdict band. | Done 2026-12-05: the Summary and the Bugs retaken from the dev copy 1.1.2 at 1,180 px, with the sign-off and criteria screenshots kept, since neither shows the name. |
+| 25 | Publish the public 1.1.0, on Scott's word. | Done 2026-12-05: version 1.1.0 is public and validated as Test Plan Overview, and the dev copy is uninstalled from the sandbox. |
+| 26 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-05: sent version 1.1.0 and commit `befe9af`, the commit it was built from. |
 
 ## After 1.0.0
 
@@ -329,3 +329,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | The narrowed window, the find box and Try again were not checked live, so the preview audits and the tests stand in for them. |
 | 2026-12-05 | All three fixes passed live on the dev copy 1.1.1. |
 | 2026-12-05 | Scott renamed the extension and its hub Test Plan Overview in decision 27, and the dev copy 1.1.2 shows the new name in the nav and the heading. |
+| 2026-12-05 | The Summary and the Bugs screenshots were retaken at 1,180 px, so the Marketplace shows them at their own size. |
+| 2026-12-05 | The sandbox owner's display name read Sandbox Owner for the screenshots and was then put back. |
+| 2026-12-05 | The public 1.1.0 was built from commit `befe9af`, and the Marketplace validated it at 04:06:08 UTC on 2026-12-06 with the extension's flags Public and Validated. |
+| 2026-12-05 | The sandbox took 1.1.0 as an update with the same three scopes as 1.0.1, and its hub draws the sample plan under the new name. |
+| 2026-12-05 | The dev copy is uninstalled from the sandbox, so its nav shows one Test Plan Overview. |
