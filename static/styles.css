@@ -981,10 +981,18 @@ button[aria-disabled="true"] {
   margin-top: 8px;
 }
 
+/* A narrow page, such as one beside the expanded Azure DevOps navigation, stacks the go/no-go and What
+   is needed, and closes up the table cells so the list of cases fits at 768 px without scrolling. */
 @media (max-width: 860px) {
   .po-band,
   .po-needs {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .po-table th,
+  .po-table td {
+    padding-right: 6px;
+    padding-left: 6px;
   }
 }
 
