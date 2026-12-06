@@ -486,10 +486,12 @@ function trendBody(d: Draw): string {
 }
 
 // A Bug's cases one to a line, and past three behind a count that opens, so a long list does not
-// stretch the row.
+// stretch the row. When the plan has more than one configuration, a case names those it found the Bug on.
 function bugCases(d: Draw, r: BugRow): string {
   if (r.cases.length === 0) return `<span class="po-muted">No case</span>`
-  const list = `<ul class="po-cases">${r.cases.map(c => `<li>${link(d.url(c.caseId), c.title)}</li>`).join("")}</ul>`
+  const many = d.o.configurations.length > 1
+  const on = (configs: readonly string[]) => (many && configs.length ? ` on ${listWords(configs.map(configuration))}` : "")
+  const list = `<ul class="po-cases">${r.cases.map(c => `<li>${link(d.url(c.caseId), c.title)}${on(c.configurations)}</li>`).join("")}</ul>`
   return r.cases.length > 3 ? `<details class="po-more"><summary>${plural(r.cases.length, "case")}</summary>${list}</details>` : list
 }
 

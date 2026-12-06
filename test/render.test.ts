@@ -360,12 +360,33 @@ describe("the sections", () => {
 
   it("lists a Bug's cases one to a line, and more than three behind a count that opens", () => {
     const [found] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
-    expect(found).toMatch(/<ul class="po-cases"><li><a [^>]+>[^<]+<\/a><\/li><li><a /)
+    expect(found).toMatch(/<ul class="po-cases"><li><a [^>]+>[^<]+<\/a> on Chrome<\/li><li><a /)
     const many = { ...samplePlan(), bugs: samplePlan().bugs.map(b => (b.id === 201 ? { ...b, caseIds: [101, 102, 103, 104, 105, 106] } : b)) }
     const [manyFound] = sectionOf(draw(many), "bugs").split("<h3>Under test</h3>")
     const row = manyFound.slice(manyFound.indexOf("items/201"), manyFound.indexOf("</tr>", manyFound.indexOf("items/201")))
     expect(row).toMatch(/<details class="po-more"><summary>\d+ cases<\/summary><ul class="po-cases">/)
     expect(count(row, /<li>/g)).toBeGreaterThan(3)
+  })
+
+  it("names the configurations a Bug was found on when the plan has more than one, and none for a case it is only linked to", () => {
+    const [found, underTest] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
+    expect(found).toContain('<li><a href="https://example.test/items/103" target="_blank" rel="noopener noreferrer">Pay by card</a> on Chrome</li>')
+    expect(found).toContain('<li><a href="https://example.test/items/109" target="_blank" rel="noopener noreferrer">Pay by saved card</a> on Chrome</li>')
+    expect(underTest).not.toContain(" on ")
+    const facts = samplePlan()
+    const both = { ...facts, results: facts.results.map(r => (r.pointId === 6 ? { ...r, bugIds: [201] } : r)) }
+    const [bothFound] = sectionOf(draw(both), "bugs").split("<h3>Under test</h3>")
+    expect(bothFound).toContain(">Pay by card</a> on Chrome and Edge</li>")
+    const linked = { ...facts, bugs: facts.bugs.map(b => (b.id === 201 ? { ...b, caseIds: [...b.caseIds, 101] } : b)) }
+    expect(sectionOf(draw(linked), "bugs")).toContain(">Sign in with email</a></li>")
+  })
+
+  it("names no configuration in the Bugs view when the plan has one", () => {
+    const facts = samplePlan()
+    const one = { ...facts, points: facts.points.map(p => ({ ...p, configuration: "Chrome" })), results: facts.results.map(r => ({ ...r, configuration: "Chrome" })) }
+    const bugs = sectionOf(draw(one), "bugs")
+    expect(bugs).toContain(">Pay by card</a></li>")
+    expect(bugs).not.toContain("</a> on ")
   })
 
   it("says when a Bug has no target date", () => {
@@ -384,7 +405,7 @@ describe("the sections", () => {
     }
     const html = draw(renamed)
     const shown = `<span title="${raw}">Default</span>`
-    for (const id of ["retest", "blocked", "builds"]) expect(sectionOf(html, id)).toContain(shown)
+    for (const id of ["retest", "blocked", "builds", "bugs"]) expect(sectionOf(html, id)).toContain(shown)
     expect(sectionOf(html, "needs")).toContain(shown)
     expect(html).not.toMatch(new RegExp(`>${raw}<`))
   })

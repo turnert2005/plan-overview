@@ -17,7 +17,7 @@ Then a **What is needed** band lists the Bugs that hold the go-live, the blocked
 - **Outcomes**, such as "9 of 10 applicable points pass (90%)", for the plan and for each suite.
 - **Cases**, each with its worst outcome, to find by title, id or suite, filter by outcome and sort, failed first.
 - **Trend**, the plan's outcomes day by day from Analytics, with a forecast of the points that pass by the plan's end date.
-- **Bugs** that the plan's tests found or that sit under a work item linked to the plan, ranked by cases blocked, and apart from them the Bugs its cases only test, each with severity, state, target date and cases.
+- **Bugs** that the plan's tests found or that sit under a work item linked to the plan, ranked by cases blocked, and apart from them the Bugs its cases only test, each with severity, state, target date and cases, and when a plan has more than one configuration, the configurations where a test found the Bug.
 - **Retest queue**, the cases whose Bugs are ready for a retest, on the configurations where a test found those Bugs.
 - **Blocked**, what each blocked case waits on and who owns it.
 - **Linked work items**, the work items linked to the plan, of any type, with how many of each.

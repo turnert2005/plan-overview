@@ -47,7 +47,7 @@ describe("the Bugs, ranked by the cases they hold", () => {
   })
 
   it("lists the cases each Bug fails, with their titles", () => {
-    expect(rows[0].cases).toEqual([{ caseId: 101, title: "Case 101" }, { caseId: 102, title: "Case 102" }])
+    expect(rows[0].cases).toEqual([{ caseId: 101, title: "Case 101", configurations: [] }, { caseId: 102, title: "Case 102", configurations: [] }])
     expect(rows[4].cases.map(c => c.caseId)).toEqual([101, 102, 103])
   })
 
@@ -57,7 +57,23 @@ describe("the Bugs, ranked by the cases they hold", () => {
   })
 
   it("names a case the plan's points do not hold by its id", () => {
-    expect(rankBugs([bug(16, 2, "Active", "InProgress", [999])], POINTS, 2)[0].cases).toEqual([{ caseId: 999, title: "Case 999" }])
+    expect(rankBugs([bug(16, 2, "Active", "InProgress", [999])], POINTS, 2)[0].cases).toEqual([{ caseId: 999, title: "Case 999", configurations: [] }])
+  })
+
+  it("names the configurations of the points whose results found the Bug, once each, in the plan's order", () => {
+    const points = [point(41, 107, "failed", "Config A"), point(42, 107, "passed", "Config B"), point(43, 107, "failed", "Config C"), point(44, 108, "failed", "Config B")]
+    const results = [
+      result(141, 43, 107, "failed", "2026-12-01T10:00:00Z", "", [17]),
+      result(142, 43, 107, "failed", "2026-12-02T10:00:00Z", "", [17]),
+      result(143, 41, 107, "failed", "2026-12-02T10:00:00Z", "", [17, 18]),
+      result(144, 42, 107, "passed", "2026-12-02T10:00:00Z"),
+    ]
+    const rows = rankBugs([bug(17, 2, "Active", "InProgress", [107, 108]), bug(18, 3, "Active", "InProgress", [107])], points, 2, results)
+    expect(rows.find(r => r.bug.id === 17)!.cases).toEqual([
+      { caseId: 107, title: "Case 107", configurations: ["Config A", "Config C"] },
+      { caseId: 108, title: "Case 108", configurations: [] },
+    ])
+    expect(rows.find(r => r.bug.id === 18)!.cases[0].configurations).toEqual(["Config A"])
   })
 })
 

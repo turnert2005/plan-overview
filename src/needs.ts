@@ -8,8 +8,9 @@ export interface BugRow {
   bug: Bug
   // Whether it holds the go-live at the plan's level.
   holds: boolean
-  // The cases of the plan it fails.
-  cases: { caseId: number; title: string }[]
+  // The cases of the plan it fails, each with the configurations of the points whose results found it,
+  // none when it is only linked to the case.
+  cases: { caseId: number; title: string; configurations: string[] }[]
   // How many of those cases have a failed or blocked point, or 0 when the Bug is Closed.
   held: number
 }
@@ -46,14 +47,17 @@ function titles(points: readonly Point[]): Map<number, string> {
 }
 
 // The Bugs by the number of cases they hold failed or blocked, then open before Closed, then by
-// severity with no severity last, then by id.
-export function rankBugs(bugs: readonly Bug[], points: readonly Point[], maxSeverity: number | null): BugRow[] {
+// severity with no severity last, then by id. Give it the results that found the Bugs, so each case
+// names its configurations.
+export function rankBugs(bugs: readonly Bug[], points: readonly Point[], maxSeverity: number | null, results: readonly Result[] = []): BugRow[] {
   const title = titles(points)
   const heldCases = new Set(points.filter(isHeld).map(p => p.caseId))
+  const pinned = bugPoints(points, results)
+  const configurations = (bug: Bug, caseId: number) => [...new Set((pinned.get(bug.id)?.get(caseId) ?? []).map(p => p.configuration))]
   const rows = bugs.map(bug => ({
     bug,
     holds: holdsGoLive(bug, maxSeverity),
-    cases: bug.caseIds.map(caseId => ({ caseId, title: title.get(caseId) ?? `Case ${caseId}` })),
+    cases: bug.caseIds.map(caseId => ({ caseId, title: title.get(caseId) ?? `Case ${caseId}`, configurations: configurations(bug, caseId) })),
     held: isClosed(bug) ? 0 : bug.caseIds.filter(id => heldCases.has(id)).length,
   }))
   const severity = (b: Bug) => b.severity ?? Number.MAX_SAFE_INTEGER

@@ -59,7 +59,7 @@ export interface Overview {
 
 export function overview(facts: PlanFacts, settings: PlanSettings, since: string): Overview {
   const counts = countOutcomes(facts.points)
-  const bugs = rankBugs(facts.bugs, facts.points, holdingSeverity(settings))
+  const bugs = rankBugs(facts.bugs, facts.points, holdingSeverity(settings), facts.results)
   // The Bugs come from every result; the runs, builds and changes leave out roll-up runs.
   const ran = withoutRollUps(facts.results)
   const runs = runsSince(ran, since)
