@@ -17,12 +17,12 @@ Then a **What is needed** band lists the Bugs that hold the go-live, the blocked
 - **Outcomes**, such as "9 of 10 applicable points pass (90%)", for the plan and for each suite.
 - **Cases**, each with its worst outcome, to find by title, id or suite, filter by outcome and sort, failed first.
 - **Trend**, the plan's outcomes day by day from Analytics, with a forecast of the points that pass by the plan's end date.
-- **Bugs** that the plan's tests found, ranked by cases blocked, and apart from them the Bugs its cases only test, each with severity, state, target date and cases.
+- **Bugs** that the plan's tests found or that sit under a work item linked to the plan, ranked by cases blocked, and apart from them the Bugs its cases only test, each with severity, state, target date and cases.
 - **Retest queue**, the cases whose Bugs are ready for a retest.
 - **Blocked**, what each blocked case waits on and who owns it.
 - **Linked work items**, the work items linked to the plan, of any type, with how many of each.
 - **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours.
-- **Builds and configurations**, each point's latest outcome in each build and on each configuration, where a roll-up run that records results again for a sign-off does not count them twice.
+- **Builds and configurations**, when a plan has more than one build or configuration, each point's latest outcome in each build and on each configuration, where a roll-up run that records results again for a sign-off does not count them twice.
 - **Sign-off**, who signed off, when, on what counts and with how many outcomes waiting for review, with a sheet to print.
 - **About this plan**, the plan's description with its headings, lists, tables and links, collapsed.
 
@@ -55,7 +55,7 @@ So a plan that has not been tested never reads Go, and neither does a plan with 
 A point left out by decision, marked Not applicable in Azure DevOps, counts toward no criterion and no pass rate.
 A Resolved Bug still holds the go-live until it is Closed.
 A Bug counts as Closed when its state is in the Completed or Removed category, so the rule fits any process.
-A Bug holds the go-live only when a test result of this plan is associated with it.
+A Bug holds the go-live only when a test result of this plan is associated with it, or when its parent is a work item linked to the plan.
 A Bug that the cases test or relate to, such as a fix delivered as a Bug or a defect found in production, is listed under test and does not hold it.
 The Bug state that puts a case in the retest queue is a setting, Resolved by default.
 

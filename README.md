@@ -40,7 +40,8 @@ A team's exit criteria are stored once per plan in the extension's own data stor
 Each change to them, and each sign-off, is first recorded in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.
 With nothing saved, the plan has two criteria: no Bug the plan found of severity 1 or 2 that is not Closed, and no point not run.
 A Resolved Bug still holds the go-live until it is Closed.
-The plan found a Bug when one of its test results is associated with it, and a Bug that its cases only test or relate to is listed under test, apart.
+The plan found a Bug when one of its test results is associated with it, or when its parent is a work item linked to the plan.
+A Bug that its cases only test or relate to is listed under test, apart.
 
 ## Local build
 
