@@ -73,6 +73,7 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 1.3.0 | 2026-12-06 | Says above Sign off how many outcomes wait for review, and saves that count with each new sign-off, in its Discussion entry and in the sign-offs table. |
 | 1.2.0 | 2026-12-05 | Says under the pass bar and on the sign-off sheet how many outcomes wait for review, by outcome, when a result's comment marks its outcome as pending review. |
 | 1.1.1 | 2026-12-05 | Keeps what the viewer typed to find a plan across a new drawing, never repeats a criterion's rule as its result, keeps room for a Bug's title on a narrow page, and tests Try again. |
 | 1.1.0 | 2026-12-05 | Leads the Summary with a verdict band and what is needed, links each unmet criterion to its cause, shows the description as safe HTML, finds and sorts the cases, links to Azure DevOps, names every time zone, keeps the page while it reads again, reads a large plan to the end, and passes keyboard, screen reader and narrow width checks. |
