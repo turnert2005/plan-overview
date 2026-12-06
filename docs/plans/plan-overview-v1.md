@@ -345,7 +345,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | A Bug's title now keeps 12em and its cases 10em, so at 800 px the title widens from 145 to 174 px with nothing scrolling, and at 640 px from 66 to 168 px with the table scrolling in its box. |
 | 2026-12-05 | The live check of the dev copy 1.1.3 passed the first read, Refresh and the Bugs tables, with no error in the host page's console. |
 | 2026-12-05 | With the hub near 775 and 630 px wide, a Bug's title kept about 170 and 165 px on two lines, and at 630 px the tables scrolled in their own boxes. |
-| 2026-12-05 | The sandbox holds one plan, so a plan switch and the find box, which shows from 8 plans, were not checked live, and the tests stand in for them. |
+| 2026-12-05 | The sandbox holds one plan, so a plan switch and the find box, which shows from 12 plans, were not checked live, and the tests stand in for them. |
 | 2026-12-05 | Try again was not forced live, so the tests of `src/loading.ts` stand in for it. |
 | 2026-12-05 | The public 1.1.1 was built from commit `9e01352`, and the Marketplace validated it at 04:54:14 UTC on 2026-12-06 with the extension's flags Public and Validated. |
 | 2026-12-05 | The sandbox took 1.1.1 as an update with the same three scopes, its hub draws the sample plan, and the dev copy is uninstalled, so its nav shows one Test Plan Overview. |
