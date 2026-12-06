@@ -6,7 +6,7 @@
 import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable, TREND_WIDTH } from "./chart"
 import { holdsGoLive, isClosed, type CriterionResult } from "./gonogo"
 import { safeHtml } from "./html"
-import { suiteTotals, type Counts, type Outcome, type Person, type PlanInfo } from "./model"
+import { suiteTotals, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo } from "./model"
 import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import type { Signoff } from "./signoff"
@@ -37,8 +37,8 @@ export interface PageView {
   layout: Layout
   // The tab shown in the tab view.
   tab: TabId
-  // The plans the picker offers.
-  plans: { id: number; name: string }[]
+  // The plans the picker offers, the active ones first.
+  plans: PlanChoice[]
   // Each thing the page wants the viewer to know, such as settings it could not read, one sentence each.
   notes: string[]
   // The web address of a work item, by its id.
@@ -180,14 +180,44 @@ const verdictWords = (verdict: "go" | "noGo") => (verdict === "go" ? "Go" : "No 
 
 // ---- Header ----
 
+// From this many plans, the header offers a box to find one by name.
+export const PLAN_FIND_FROM = 12
+
+// A text folded for a search: lower case, with no accents.
+const folded = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+
+// The plans whose name holds every word of the query, or whose id the query is.
+export function plansMatching(plans: readonly PlanChoice[], query: string): PlanChoice[] {
+  const words = folded(query).split(/\s+/).filter(Boolean)
+  if (!words.length) return [...plans]
+  return plans.filter(p => String(p.id) === query.trim() || words.every(w => folded(p.name).includes(w)))
+}
+
+// How many plans the query finds, as one sentence.
+export const planMatchWords = (n: number) => (n === 0 ? "No plan matches." : n === 1 ? "1 plan matches." : `${n} plans match.`)
+
+// The picker's options: the plans the query finds, the active ones first and under their own heading
+// when some plans are inactive. The plan shown always stays, so the picker never changes it alone.
+export function planOptionsHtml(plans: readonly PlanChoice[], shown: { id: number; name: string }, query = ""): string {
+  const all = plans.some(p => p.id === shown.id) ? plans : [{ ...shown, active: true }, ...plans]
+  const found = new Set(plansMatching(all, query).map(p => p.id))
+  const kept = all.filter(p => p.id === shown.id || found.has(p.id))
+  const option = (p: PlanChoice) => `<option value="${p.id}"${p.id === shown.id ? " selected" : ""}>${esc(p.name)}</option>`
+  if (!all.some(p => !p.active) || !all.some(p => p.active)) return kept.map(option).join("")
+  const group = (label: string, list: PlanChoice[]) => (list.length ? `<optgroup label="${label}">${list.map(option).join("")}</optgroup>` : "")
+  return group("Active plans", kept.filter(p => p.active)) + group("Inactive plans", kept.filter(p => !p.active))
+}
+
 function headerHtml(d: Draw): string {
   const { o, v } = d
   const plan = o.facts.plan
-  const plans = v.plans.some(p => p.id === plan.id) ? v.plans : [{ id: plan.id, name: plan.name }, ...v.plans]
-  const options = plans.map(p => `<option value="${p.id}"${p.id === plan.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")
+  const find = v.plans.length >= PLAN_FIND_FROM
+    ? `<input type="search" class="po-find" data-plan-find aria-label="Find a test plan" aria-controls="po-plan" placeholder="Find a plan" autocomplete="off">` +
+      `<span class="po-hidden" id="po-plan-count" role="status"></span>`
+    : ""
   const layout = (value: string, label: string) => `<button type="button" data-layout="${value}" aria-pressed="${v.layout === value}">${label}</button>`
   return `<header class="po-header"><h1 class="po-title">Plan Overview</h1>` +
-    `<select data-plan aria-label="Test plan">${options}</select>` +
+    `${find}<select id="po-plan" data-plan aria-label="Test plan">${planOptionsHtml(v.plans, plan)}</select>` +
     (v.projectUrl ? link(`${v.projectUrl}${PATHS.plan(plan.id)}`, "Open in Test Plans") : "") +
     `<div class="po-toggle" role="group" aria-label="Layout">${layout("page", "One page")}${layout("tabs", "Tabs")}</div>` +
     `<span class="po-spacer"></span>` +

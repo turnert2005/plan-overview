@@ -160,6 +160,13 @@ textarea {
   flex: 1;
 }
 
+.po-find {
+  box-sizing: border-box;
+  width: 200px;
+  max-width: 100%;
+  min-height: 32px;
+}
+
 .po-read {
   color: var(--po-muted);
 }

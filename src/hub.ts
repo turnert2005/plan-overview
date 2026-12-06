@@ -21,9 +21,12 @@ import { draftOf, editorHtml, readDraft, settingsOf, type CriteriaDraft } from "
 import { isConflict, isMissing, messageOf } from "./errors"
 import { fitChart } from "./fit"
 import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "./gonogo"
-import type { Result } from "./model"
+import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
-import { ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, pageHtml, TABS, trendFigure, type CaseFilter, type Layout, type PageView, type TabId } from "./render"
+import {
+  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, trendFigure, type CaseFilter, type Layout,
+  type PageView, type TabId,
+} from "./render"
 import { addSignoff, makeSignoff, readSignoffs } from "./signoff"
 import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
 import { escapeHtml } from "./words"
@@ -56,7 +59,7 @@ const LINKED_FIELDS = ["System.WorkItemType", "System.Title", "System.State", "S
 interface Loaded {
   project: string
   collectionUrl: string
-  plans: { id: number; name: string }[]
+  plans: PlanChoice[]
   facts: PlanFacts
   settings: PlanSettings
   settingsEtag: number | undefined
@@ -625,9 +628,29 @@ function onClick(event: MouseEvent): void {
 
 function onInput(event: Event): void {
   const box = event.target as HTMLElement
-  if (!(box instanceof HTMLInputElement) || box.dataset.cases !== "text") return
+  if (!(box instanceof HTMLInputElement)) return
+  if (box.hasAttribute("data-plan-find")) return findPlan(box.value)
+  if (box.dataset.cases !== "text") return
   cases = { ...cases, text: box.value }
   drawCases()
+}
+
+// Narrows the picker to the plans the find box names, and says how many it found.
+function findPlan(query: string): void {
+  const select = root().querySelector<HTMLSelectElement>("[data-plan]")
+  const count = root().querySelector("#po-plan-count")
+  if (!loaded || !select) return
+  select.innerHTML = planOptionsHtml(loaded.plans, loaded.facts.plan, query)
+  if (count) count.textContent = query.trim() ? planMatchWords(plansMatching(loaded.plans, query).length) : ""
+}
+
+// Opens the plan chosen, from the picker or the find box.
+function choosePlan(planId: number): void {
+  if (!Number.isInteger(planId) || planId <= 0) return
+  signoffDraft = undefined
+  cases = ANY_CASE
+  void keepPlanInUrl(planId)
+  void load(planId, "[data-plan]")
 }
 
 // Keeps which parts the viewer opened, by their data-keep key. A details element's toggle event does
@@ -652,12 +675,7 @@ function onChange(event: Event): void {
     return drawCases()
   }
   if (!select.hasAttribute("data-plan")) return
-  const planId = Number(select.value)
-  if (!Number.isInteger(planId) || planId <= 0) return
-  signoffDraft = undefined
-  cases = ANY_CASE
-  void keepPlanInUrl(planId)
-  void load(planId, "[data-plan]")
+  choosePlan(Number(select.value))
 }
 
 function onSubmit(event: Event): void {
@@ -667,9 +685,17 @@ function onSubmit(event: Event): void {
   else if (form.dataset.form === "signoff") void signOff(form)
 }
 
-// Escape closes the exit criteria form, as Cancel does, and takes the viewer back to its button. Arrow
-// keys, Home and End move between the tabs, as a tab list does.
+// Escape closes the exit criteria form, as Cancel does, and takes the viewer back to its button. Enter
+// in the find box opens the one plan it found, or else takes the viewer to the picker. Arrow keys, Home
+// and End move between the tabs, as a tab list does.
 function onKeyDown(event: KeyboardEvent): void {
+  const target = event.target as HTMLElement
+  if (event.key === "Enter" && target instanceof HTMLInputElement && target.hasAttribute("data-plan-find") && loaded) {
+    event.preventDefault()
+    const found = plansMatching(loaded.plans, target.value)
+    if (target.value.trim() && found.length === 1 && found[0].id !== loaded.facts.plan.id) return choosePlan(found[0].id)
+    return root().querySelector<HTMLElement>("[data-plan]")?.focus()
+  }
   if (event.key === "Escape" && !event.defaultPrevented && !saving && root().querySelector('form[data-form="criteria"]')) {
     event.preventDefault()
     return draw('[data-action="edit"]')

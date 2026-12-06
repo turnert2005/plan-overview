@@ -76,6 +76,13 @@ export interface PlanInfo {
 }
 
 // A work item linked to the plan, such as a task.
+// A plan the picker offers, and whether it is active rather than inactive.
+export interface PlanChoice {
+  id: number
+  name: string
+  active: boolean
+}
+
 export interface LinkedItem {
   id: number
   type: string

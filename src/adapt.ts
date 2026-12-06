@@ -3,7 +3,7 @@
 // objects, and each one leaves out what it cannot read rather than guess.
 
 import { severityOf } from "./gonogo"
-import { outcomeOf, type Bug, type LinkedItem, type Person, type PlanInfo, type Point, type Result, type StateCategory, type Suite } from "./model"
+import { outcomeOf, type Bug, type LinkedItem, type Person, type PlanChoice, type PlanInfo, type Point, type Result, type StateCategory, type Suite } from "./model"
 
 type When = Date | string | null | undefined
 
@@ -88,11 +88,15 @@ export interface PlanListItem {
 const byName = (a: { id: number; name: string }, b: { id: number; name: string }) =>
   a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) || a.id - b.id
 
-// The picker's plans in name order, and the plan to open when the URL names none: the active plan
-// changed last, or the newest plan when none is active.
-export function planChoices(list: readonly PlanListItem[]): { plans: { id: number; name: string }[]; defaultId: number | null } {
-  const plans = list.map(p => ({ id: p.id, name: p.name ?? "" })).sort(byName)
-  const active = list.filter(p => !p.state || /^active$/i.test(p.state))
+const isActive = (p: PlanListItem) => !p.state || /^active$/i.test(p.state)
+
+// The picker's plans, the active ones first, each in name order, and the plan to open when the URL
+// names none: the active plan changed last, or the newest plan when none is active.
+export function planChoices(list: readonly PlanListItem[]): { plans: PlanChoice[]; defaultId: number | null } {
+  const plans = list
+    .map(p => ({ id: p.id, name: p.name ?? "", active: isActive(p) }))
+    .sort((a, b) => Number(b.active) - Number(a.active) || byName(a, b))
+  const active = list.filter(isActive)
   const pool = active.length ? active : list
   const rank = (p: PlanListItem) => timeOf(p.updatedDate) ?? -Infinity
   const best = pool.reduce<PlanListItem | null>((top, p) => (!top || rank(p) > rank(top) || (rank(p) === rank(top) && p.id > top.id) ? p : top), null)

@@ -1,10 +1,11 @@
 // A local preview of the page with the invented sample plan, in light and dark, for a check on screen
 // and for the Marketplace screenshots. It loads no SDK and calls nothing. The query picks the view:
 // ?layout=tabs&tab=bugs shows the tab view on its Bugs tab, ?open=cases opens the list of cases, and
-// ?print shows the sign-off sheet.
+// ?print shows the sign-off sheet, and ?many offers enough plans that the header has a box to find one.
 
 import { fitChart } from "./fit"
 import { DEFAULT_SETTINGS } from "./gonogo"
+import type { PlanChoice } from "./model"
 import { overview } from "./overview"
 import { isTabId, pageHtml, trendFigure } from "./render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "./sample"
@@ -12,10 +13,14 @@ import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "./sample"
 const query = new URLSearchParams(location.search)
 const tab = query.get("tab")
 const o = overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE)
+const plans: PlanChoice[] = [{ id: 41, name: "Checkout release", active: true }, { id: 42, name: "Loyalty release", active: true }]
+if (query.has("many")) {
+  for (let n = 1; n <= 12; n++) plans.push({ id: 100 + n, name: `Store release ${n}`, active: n > 9 })
+}
 const html = pageHtml(o, {
   layout: query.get("layout") === "tabs" ? "tabs" : "page",
   tab: isTabId(tab) ? tab : "summary",
-  plans: [{ id: 41, name: "Checkout release" }, { id: 42, name: "Loyalty release" }],
+  plans,
   notes: [],
   workItemUrl: id => `#item-${id}`,
   projectUrl: "#",

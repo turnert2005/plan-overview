@@ -7,13 +7,13 @@ import { describe, expect, it } from "vitest"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 import type { Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
-import { ANY_CASE, caseTable, pageHtml, SECTIONS, TABS, type CaseFilter, type PageView, type TabId } from "../src/render"
+import { ANY_CASE, caseTable, pageHtml, PLAN_FIND_FROM, planMatchWords, planOptionsHtml, plansMatching, SECTIONS, TABS, type CaseFilter, type PageView, type TabId } from "../src/render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "../src/sample"
 
 const VIEW: PageView = {
   layout: "page",
   tab: "summary",
-  plans: [{ id: 41, name: "Checkout release" }, { id: 42, name: "Loyalty release" }],
+  plans: [{ id: 41, name: "Checkout release", active: true }, { id: 42, name: "Loyalty release", active: true }],
   notes: [],
   workItemUrl: id => `https://example.test/items/${id}`,
   viewer: "Reviewer B",
@@ -53,8 +53,49 @@ describe("the one-page view", () => {
 
 describe("the header", () => {
   it("picks the plan, keeping the plan shown even when the list leaves it out", () => {
-    expect(page).toContain('<select data-plan aria-label="Test plan"><option value="41" selected>Checkout release</option><option value="42">Loyalty release</option></select>')
-    expect(draw(samplePlan(), { plans: [{ id: 42, name: "Loyalty release" }] })).toContain('<option value="41" selected>Checkout release</option><option value="42">Loyalty release</option>')
+    expect(page).toContain('<select id="po-plan" data-plan aria-label="Test plan"><option value="41" selected>Checkout release</option><option value="42">Loyalty release</option></select>')
+    expect(draw(samplePlan(), { plans: [{ id: 42, name: "Loyalty release", active: true }] })).toContain('<option value="41" selected>Checkout release</option><option value="42">Loyalty release</option>')
+  })
+
+  it("puts the active plans under their own heading when some plans are inactive", () => {
+    const plans = [{ id: 41, name: "Checkout release", active: true }, { id: 12, name: "Old release", active: false }]
+    expect(planOptionsHtml(plans, plans[0])).toBe(
+      '<optgroup label="Active plans"><option value="41" selected>Checkout release</option></optgroup>' +
+      '<optgroup label="Inactive plans"><option value="12">Old release</option></optgroup>',
+    )
+    expect(planOptionsHtml([plans[1]], plans[1])).toBe('<option value="12" selected>Old release</option>')
+  })
+
+  it("offers a box to find a plan once a project has many plans, and none before", () => {
+    const many = Array.from({ length: PLAN_FIND_FROM }, (_, i) => ({ id: 100 + i, name: `Release ${i}`, active: true }))
+    expect(page).not.toContain("data-plan-find")
+    const drawn = draw(samplePlan(), { plans: many })
+    expect(drawn).toContain('<input type="search" class="po-find" data-plan-find aria-label="Find a test plan" aria-controls="po-plan"')
+    expect(drawn).toContain('<span class="po-hidden" id="po-plan-count" role="status"></span>')
+    expect(draw(samplePlan(), { plans: many.slice(1) })).not.toContain("data-plan-find")
+  })
+
+  it("finds a plan by every word of its name, in any case and without accents, or by its id", () => {
+    const plans = [
+      { id: 41, name: "Checkout release 4", active: true },
+      { id: 42, name: "Loyalty release", active: true },
+      { id: 43, name: "Café checkout", active: false },
+    ]
+    const ids = (query: string) => plansMatching(plans, query).map(p => p.id)
+    expect(ids("")).toEqual([41, 42, 43])
+    expect(ids("CHECKOUT")).toEqual([41, 43])
+    expect(ids("cafe")).toEqual([43])
+    expect(ids("release checkout")).toEqual([41])
+    expect(ids(" 42 ")).toEqual([42])
+    expect(ids("nothing")).toEqual([])
+    expect([0, 1, 2].map(planMatchWords)).toEqual(["No plan matches.", "1 plan matches.", "2 plans match."])
+  })
+
+  it("keeps the plan shown in the picker whatever the find box holds", () => {
+    const plans = [{ id: 41, name: "Checkout release", active: true }, { id: 42, name: "Loyalty release", active: true }]
+    expect(planOptionsHtml(plans, plans[0], "loyalty")).toBe('<option value="41" selected>Checkout release</option><option value="42">Loyalty release</option>')
+    expect(planOptionsHtml(plans, plans[0], "nothing")).toBe('<option value="41" selected>Checkout release</option>')
+    expect(planOptionsHtml(plans, plans[1], "check")).toBe('<option value="41">Checkout release</option><option value="42" selected>Loyalty release</option>')
   })
 
   it("toggles the view, pressing the one shown", () => {
@@ -501,7 +542,7 @@ describe("every view", () => {
     }
     const settings: PlanSettings = { ...DEFAULT_SETTINGS, readyForRetest: evil }
     for (const view of views) {
-      const html = draw(facts, { ...view, plans: [{ id: 41, name: evil }], notes: [evil], viewer: evil, signoff: { role: evil, note: evil, problems: [evil] } }, settings)
+      const html = draw(facts, { ...view, plans: [{ id: 41, name: evil, active: true }], notes: [evil], viewer: evil, signoff: { role: evil, note: evil, problems: [evil] } }, settings)
       expect(html).not.toContain("<img")
       expect(html).toContain(escaped)
     }

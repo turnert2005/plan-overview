@@ -63,12 +63,23 @@ describe("the plan and the picker", () => {
     })).toEqual({ id: 41, name: "Checkout release", description: "<p>Pay by card.</p>", startDate: "2026-11-23", endDate: "2026-12-11", iteration: "Store\\Release 4", owner: { name: "Tester A" } })
   })
 
-  it("offers every plan by name, and opens the active plan changed last", () => {
+  it("offers every plan, the active ones first, each by name, and opens the active plan changed last", () => {
     expect(planChoices([
       { id: 3, name: "Release 10", state: "Active", updatedDate: "2026-12-01T10:00:00Z" },
       { id: 4, name: "release 9", state: "Inactive", updatedDate: "2026-12-03T10:00:00Z" },
       { id: 5, name: "Release 2", state: "Active", updatedDate: "2026-12-02T10:00:00Z" },
-    ])).toEqual({ plans: [{ id: 5, name: "Release 2" }, { id: 4, name: "release 9" }, { id: 3, name: "Release 10" }], defaultId: 5 })
+      { id: 6, name: "Release 1", state: "Inactive", updatedDate: "2026-11-03T10:00:00Z" },
+      { id: 8, name: "Hotfix" },
+    ])).toEqual({
+      plans: [
+        { id: 8, name: "Hotfix", active: true },
+        { id: 5, name: "Release 2", active: true },
+        { id: 3, name: "Release 10", active: true },
+        { id: 6, name: "Release 1", active: false },
+        { id: 4, name: "release 9", active: false },
+      ],
+      defaultId: 5,
+    })
   })
 
   it("opens the newest plan when none is active or dated, and none when there are no plans", () => {
