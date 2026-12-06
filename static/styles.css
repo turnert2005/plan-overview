@@ -260,6 +260,18 @@ button[aria-disabled="true"] {
   color: #fff;
 }
 
+.po-badge-icon {
+  width: 12px;
+  height: 12px;
+  margin-right: 3px;
+  vertical-align: -1px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* A button that reads as a link, for a count that shows the cases behind it. */
 .po-linkish {
   min-height: 0;

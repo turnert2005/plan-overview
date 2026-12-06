@@ -108,6 +108,70 @@ const BOTTOM = 28
 // Drawn from the back: passed last, so it sits on top.
 const LINES: readonly Outcome[] = ["notRun", "blocked", "failed", "passed"]
 
+// A label's height, and the width of one of its letters, near enough to keep labels apart.
+const LABEL_H = 14
+const LETTER_W = 7
+
+export interface Spot {
+  at: number
+  size: number
+  pinned?: boolean
+}
+
+// Where each spot ends up along one axis once none overlaps another by less than `gap`: a pinned spot
+// stays put, and the others move apart between lo and hi, keeping the order they were wanted in.
+// Spots wanted at the same place keep the order they were given in. Each way of setting the free spots
+// around the pinned ones is tried, and the one that fits and moves the spots least is kept, so a label
+// with no room on its own side of a pinned spot goes to the other side.
+export function spread(wanted: readonly Spot[], lo: number, hi: number, gap = 2): number[] {
+  const byPlace = (a: number, b: number) => wanted[a].at - wanted[b].at || a - b
+  const all = wanted.map((_, i) => i)
+  const free = all.filter(i => !wanted[i].pinned).sort(byPlace)
+  const fixed = all.filter(i => wanted[i].pinned).sort(byPlace)
+  const orders: number[][] = [all.slice().sort(byPlace)]
+  const merge = (f: number, p: number, made: number[]): void => {
+    if (f === free.length && p === fixed.length) orders.push(made)
+    if (f < free.length) merge(f + 1, p, [...made, free[f]])
+    if (p < fixed.length) merge(f, p + 1, [...made, fixed[p]])
+  }
+  merge(0, 0, [])
+  let best: { at: number[]; cost: number } | null = null
+  for (const order of orders) {
+    const at = settle(wanted, order, lo, hi, gap)
+    let crowded = 0
+    for (let k = 1; k < order.length; k++) {
+      const [a, b] = [order[k - 1], order[k]]
+      if ((wanted[a].size + wanted[b].size) / 2 + gap - (at[b] - at[a]) > 0.01 && !(wanted[a].pinned && wanted[b].pinned)) crowded++
+    }
+    const cost = crowded * 1e6 + at.reduce((n, v, i) => n + Math.abs(v - wanted[i].at), 0)
+    if (!best || cost < best.cost) best = { at, cost }
+  }
+  return best!.at
+}
+
+// The spots moved apart in one order, a pair at a time, until none overlaps or no more can be done.
+function settle(wanted: readonly Spot[], order: readonly number[], lo: number, hi: number, gap: number): number[] {
+  const at = wanted.map(w => w.at)
+  for (let round = 0; round < 200; round++) {
+    let moved = false
+    for (let k = 1; k < order.length; k++) {
+      const [a, b] = [order[k - 1], order[k]]
+      const short = (wanted[a].size + wanted[b].size) / 2 + gap - (at[b] - at[a])
+      if (short <= 0.01 || (wanted[a].pinned && wanted[b].pinned)) continue
+      moved = true
+      if (wanted[a].pinned) at[b] += short
+      else if (wanted[b].pinned) at[a] -= short
+      else {
+        at[a] -= short / 2
+        at[b] += short / 2
+      }
+    }
+    for (const i of order) if (!wanted[i].pinned) at[i] = Math.min(hi - wanted[i].size / 2, Math.max(lo + wanted[i].size / 2, at[i]))
+    if (!moved) break
+  }
+  return at
+}
+
 const lineWords = (c: Counts) => `${c.passed} passed, ${c.failed} failed, ${c.blocked} blocked, ${c.notRun} not run`
 
 export const trendLegend = (forecast: boolean): string =>
@@ -164,6 +228,26 @@ export function trendChart(days: readonly TrendDay[], forecast: Forecast | null,
   const passedLabelY = ly - 10 < TOP + 4 ? ly + 18 : ly - 10
   const passedLabel = `<text class="po-label" x="${num(lx - 8)}" y="${num(passedLabelY)}" text-anchor="end">${last.counts.passed} passed</text>`
 
+  // The other lines are named at their ends too, in a column right of the last day, so no line is told
+  // from another by color alone. The names keep apart from each other and clear of the passed point,
+  // the forecast line over the column, and the forecast's label when it is that close.
+  const named = LINES.filter(o => o !== "passed").map(o => ({ o, words: `${last.counts[o]} ${OUTCOME_WORDS[o].toLowerCase()}` }))
+  const wide = Math.max(...named.map(n => n.words.length)) * LETTER_W
+  const clear: Spot[] = []
+  const keepOff = (from: number, to: number) => clear.push({ at: (from + to) / 2, size: to - from, pinned: true })
+  if (forecast) {
+    const fx = x(forecast.date)
+    const fy = y(forecast.passed)
+    const along = (dx: number) => (fx > lx ? ly + (fy - ly) * Math.min(1, dx / (fx - lx)) : ly)
+    const ys = [ly, along(8), along(8 + wide)]
+    keepOff(Math.min(...ys) - 4, Math.max(...ys) + 6)
+    if (fx - lx < wide) keepOff(fy - 9, fy + 5)
+  } else {
+    keepOff(ly - 6, ly + 6)
+  }
+  const placed = spread([...clear, ...named.map(n => ({ at: y(last.counts[n.o]), size: LABEL_H }))], TOP, bottom + 8)
+  const endLabels = named.map((n, i) => `<text class="po-label" x="${num(lx + 8)}" y="${num(placed[clear.length + i] + 4)}">${n.words}</text>`).join("")
+
   const projected = forecast
     ? `<path class="po-forecast" d="M${num(lx)},${num(ly)}L${num(x(forecast.date))},${num(y(forecast.passed))}"/>` +
       `<circle class="po-forecast-dot" cx="${num(x(forecast.date))}" cy="${num(y(forecast.passed))}" r="4"/>` +
@@ -185,7 +269,7 @@ export function trendChart(days: readonly TrendDay[], forecast: Forecast | null,
     (forecast ? ` ${forecast.passed} of ${forecast.applicable} are forecast to pass by ${dayWords(forecast.date, locale)}.` : "")
 
   return `<svg class="po-trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(summary)}">` +
-    grid + axis + endLine + lines + projected + dots + passedLabel + hits + "</svg>"
+    grid + axis + endLine + lines + projected + dots + passedLabel + endLabels + hits + "</svg>"
 }
 
 // The trend's numbers as a table, in date order, folded away under the chart.

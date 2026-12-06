@@ -594,8 +594,12 @@ function signoffBody(d: Draw): string {
 // ---- The tab view ----
 
 // A count on a tab, which names what it counts on hover and to a screen reader, or nothing for none.
+// A warning sign in a badge that needs attention, so its red is not the only sign. A screen reader
+// hears the badge's words instead.
+const WARNING = `<svg class="po-badge-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2L14.5 13.5H1.5z"/><path d="M8 6.5v3M8 11.6v.1"/></svg>`
+
 const badgeHtml = (n: number, words: string, alert = false) =>
-  n ? ` <span class="po-badge${alert ? " po-badge-alert" : ""}" title="${words}" aria-hidden="true">${n}</span><span class="po-hidden">, ${words}</span>` : ""
+  n ? ` <span class="po-badge${alert ? " po-badge-alert" : ""}" title="${words}" aria-hidden="true">${alert ? WARNING : ""}${n}</span><span class="po-hidden">, ${words}</span>` : ""
 
 function tabsHtml(d: Draw): string {
   const { o, v } = d

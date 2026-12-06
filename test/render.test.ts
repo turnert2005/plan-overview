@@ -493,10 +493,11 @@ describe("the tab view", () => {
     expect([...bugs.matchAll(/<h2 id="po-h-([a-z]+)"/g)].map(m => m[1])).toEqual(["bugs"])
   })
 
-  it("counts the open Bugs found, the retest queue and the blocked points on their tabs, each badge naming what it counts", () => {
+  it("counts the open Bugs found, the retest queue and the blocked points on their tabs, each badge naming what it counts, with a warning sign when a Bug holds the go-live", () => {
     const html = draw(samplePlan(), { layout: "tabs" })
     const bugs = "4 open Bugs found by this plan. 2 hold the go-live."
-    expect(html).toContain(`>Bugs <span class="po-badge po-badge-alert" title="${bugs}" aria-hidden="true">4</span><span class="po-hidden">, ${bugs}</span></button>`)
+    expect(html).toContain(`>Bugs <span class="po-badge po-badge-alert" title="${bugs}" aria-hidden="true"><svg class="po-badge-icon" `)
+    expect(html).toContain(`</svg>4</span><span class="po-hidden">, ${bugs}</span></button>`)
     expect(html).toContain('>Retest queue <span class="po-badge" title="3 points wait for a retest." aria-hidden="true">3</span><span class="po-hidden">, 3 points wait for a retest.</span></button>')
     expect(html).toContain('>Blocked <span class="po-badge" title="3 points are blocked." aria-hidden="true">3</span>')
     const calm = draw(samplePlan(), { layout: "tabs" }, { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Resolved" })

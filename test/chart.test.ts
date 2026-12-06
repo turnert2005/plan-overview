@@ -3,10 +3,11 @@
 
 import { describe, expect, it } from "vitest"
 
-import { niceTicks, outcomeBar, trendChart, trendTable } from "../src/chart"
+import { niceTicks, outcomeBar, spread, trendChart, trendTable } from "../src/chart"
 import { DEFAULT_SETTINGS } from "../src/gonogo"
 import { overview } from "../src/overview"
 import { SAMPLE_SINCE, samplePlan } from "../src/sample"
+import type { TrendDay } from "../src/trend"
 
 const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].length
 
@@ -67,6 +68,34 @@ describe("the ticks of the trend's axis", () => {
   })
 })
 
+describe("labels spread apart", () => {
+  it("moves labels that overlap apart, in the order they were wanted", () => {
+    const at = spread([{ at: 10, size: 14 }, { at: 12, size: 14 }, { at: 14, size: 14 }], 0, 100)
+    expect(at[1] - at[0]).toBeGreaterThanOrEqual(15.99)
+    expect(at[2] - at[1]).toBeGreaterThanOrEqual(15.99)
+  })
+
+  it("keeps a pinned spot where it is, and puts a label wanted at the same place after it", () => {
+    const at = spread([{ at: 50, size: 12, pinned: true }, { at: 50, size: 14 }], 0, 100)
+    expect(at[0]).toBe(50)
+    expect(at[1]).toBeGreaterThanOrEqual(64.99)
+  })
+
+  it("puts labels on the other side of a pinned spot when its own side has no room", () => {
+    const at = spread([{ at: 95, size: 12, pinned: true }, { at: 95, size: 14 }, { at: 95, size: 14 }], 0, 100)
+    expect(at[0]).toBe(95)
+    expect(at[2]).toBeLessThanOrEqual(95 - 13 - 2 + 0.01)
+    expect(at[2] - at[1]).toBeGreaterThanOrEqual(15.99)
+  })
+
+  it("keeps labels between the bounds, moving the others up to make room", () => {
+    const at = spread([{ at: 99, size: 14 }, { at: 99, size: 14 }, { at: 99, size: 14 }], 0, 100)
+    expect(Math.max(...at)).toBeLessThanOrEqual(93)
+    expect(at[2] - at[1]).toBeGreaterThanOrEqual(15.99)
+    expect(at[1] - at[0]).toBeGreaterThanOrEqual(15.99)
+  })
+})
+
 describe("the trend chart", () => {
   const o = overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE)
   const days = o.facts.trend!
@@ -83,8 +112,40 @@ describe("the trend chart", () => {
     expect(svg).toContain(">End Fri 12/11</text>")
   })
 
-  it("labels the passed line at its end", () => {
+  it("names every line at its end, so no line is told by color alone", () => {
+    const last = days[days.length - 1].counts
     expect(svg).toContain(">6 passed</text>")
+    for (const words of [`${last.failed} failed`, `${last.blocked} blocked`, `${last.notRun} not run`]) expect(svg).toContain(`>${words}</text>`)
+  })
+
+  it("keeps the names apart, and clear of the forecast line, when the lines end close together", () => {
+    const day = (date: string, passed: number, failed: number, blocked: number, notRun: number): TrendDay =>
+      ({ date, counts: { passed, failed, blocked, notRun, notApplicable: 0, total: passed + failed + blocked + notRun } })
+    const cases = [
+      { days: [day("2026-11-23", 0, 0, 0, 12), day("2026-12-03", 5, 0, 0, 7)], end: "2026-12-04", forecast: { date: "2026-12-04", passed: 9, applicable: 12, perDay: 4 } },
+      { days: [day("2026-11-23", 0, 0, 0, 12), day("2026-12-03", 5, 1, 0, 6)], end: "2026-12-11", forecast: { date: "2026-12-11", passed: 12, applicable: 12, perDay: 1 } },
+      { days: [day("2026-11-23", 0, 0, 0, 0), day("2026-12-03", 0, 0, 0, 0)], end: null, forecast: null },
+      { days: [day("2026-11-23", 0, 0, 0, 4), day("2026-12-03", 1, 1, 1, 1)], end: null, forecast: null },
+    ]
+    for (const c of cases) {
+      const drawn = trendChart(c.days, c.forecast, c.end)
+      const labels = [...drawn.matchAll(/<text class="po-label" x="([\d.]+)" y="([\d.]+)">([^<]+)<\/text>/g)]
+        .map(m => ({ x: Number(m[1]), y: Number(m[2]), w: m[3].length * 7, words: m[3] }))
+      expect(labels.filter(l => !l.words.endsWith("forecast"))).toHaveLength(3)
+      for (const a of labels) for (const b of labels) {
+        if (a === b || a.x + a.w <= b.x || b.x + b.w <= a.x) continue
+        expect(Math.abs(a.y - b.y), `${a.words} and ${b.words}`).toBeGreaterThanOrEqual(14)
+      }
+      const line = /<path class="po-forecast" d="M([\d.]+),([\d.]+)L([\d.]+),([\d.]+)"/.exec(drawn)
+      if (!line) continue
+      const [x1, y1, x2, y2] = line.slice(1).map(Number)
+      for (const l of labels.filter(l => !l.words.endsWith("forecast"))) {
+        for (let x = Math.max(l.x, x1); x <= Math.min(l.x + l.w, x2); x++) {
+          const at = y1 + ((y2 - y1) * (x - x1)) / (x2 - x1)
+          expect(at < l.y - 11 || at > l.y + 3, `${l.words} crosses the forecast`).toBe(true)
+        }
+      }
+    }
   })
 
   it("names each day's counts on hover", () => {
