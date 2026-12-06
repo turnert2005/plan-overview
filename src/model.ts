@@ -75,6 +75,8 @@ export interface PlanInfo {
   endDate: string | null
   iteration: string
   owner: Person | null
+  // Whether the plan is Active rather than Inactive, the state a team sets when it closes the plan.
+  active: boolean
 }
 
 // A work item linked to the plan, such as a task.

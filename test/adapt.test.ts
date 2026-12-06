@@ -56,11 +56,13 @@ describe("people and text", () => {
 })
 
 describe("the plan and the picker", () => {
-  it("reads a plan's description as it is, its dates, iteration and owner", () => {
+  it("reads a plan's description as it is, its dates, iteration, owner and state", () => {
     expect(planInfoOf({
       id: 41, name: "Checkout release", description: "<p>Pay by card.</p>",
-      startDate: "2026-11-23T00:00:00Z", endDate: new Date("2026-12-11T00:00:00Z"), iteration: "Store\\Release 4", owner: { displayName: "Tester A" },
-    })).toEqual({ id: 41, name: "Checkout release", description: "<p>Pay by card.</p>", startDate: "2026-11-23", endDate: "2026-12-11", iteration: "Store\\Release 4", owner: { name: "Tester A" } })
+      startDate: "2026-11-23T00:00:00Z", endDate: new Date("2026-12-11T00:00:00Z"), iteration: "Store\\Release 4", owner: { displayName: "Tester A" }, state: "Active",
+    })).toEqual({ id: 41, name: "Checkout release", description: "<p>Pay by card.</p>", startDate: "2026-11-23", endDate: "2026-12-11", active: true, iteration: "Store\\Release 4", owner: { name: "Tester A" } })
+    expect(planInfoOf({ id: 42, name: "Old release", state: "Inactive" }).active).toBe(false)
+    expect(planInfoOf({ id: 43, name: "New release" }).active).toBe(true)
   })
 
   it("offers every plan, the active ones first, each by name, and opens the active plan changed last", () => {

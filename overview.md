@@ -10,6 +10,7 @@ Test Plan Overview adds a **Test Plan Overview** page to the Test Plans group th
 
 The page opens on one view of the whole plan.
 Its top holds a verdict band: the go/no-go, the plan's dates, the pass line and the outcome bar.
+When the team sets the plan Inactive, the band says Closed and the end date in place of the go/no-go, and keeps the criteria as they stood.
 When a result's comment says "pending my review", the band also says how many outcomes are provisional until someone reviews them, by outcome, while the pass line still counts them as Azure DevOps does.
 It lists those cases when there are ten or fewer, and past ten a button shows them in the list of cases under a filter of their own.
 Under it each exit criterion shows its result, the unmet ones first, each linked to its cause.

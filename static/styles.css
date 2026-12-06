@@ -309,6 +309,10 @@ button[aria-disabled="true"] {
   border-left-color: var(--po-passed);
 }
 
+.po-band.po-closed {
+  border-left-color: var(--po-notrun);
+}
+
 .po-decision,
 .po-facts {
   min-width: 0;
@@ -342,6 +346,10 @@ button[aria-disabled="true"] {
 
 .po-icon-no circle {
   fill: var(--po-failed);
+}
+
+.po-icon-closed circle {
+  fill: var(--po-notrun);
 }
 
 .po-icon path {

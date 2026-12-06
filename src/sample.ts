@@ -19,6 +19,7 @@ const PLAN: PlanInfo = {
   endDate: "2026-12-11",
   iteration: "Store\\Release 4",
   owner: { name: "Tester A" },
+  active: true,
 }
 
 const SUITES: Suite[] = [

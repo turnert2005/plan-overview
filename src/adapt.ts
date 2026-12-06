@@ -64,7 +64,11 @@ export interface PlanLike {
   endDate?: When
   iteration?: string
   owner?: unknown
+  state?: string
 }
+
+// A plan is active unless its state says otherwise.
+const isActive = (p: { state?: string }) => !p.state || /^active$/i.test(p.state)
 
 export function planInfoOf(plan: PlanLike): PlanInfo {
   return {
@@ -75,6 +79,7 @@ export function planInfoOf(plan: PlanLike): PlanInfo {
     endDate: dayOf(plan.endDate),
     iteration: plan.iteration ?? "",
     owner: personOf(plan.owner),
+    active: isActive(plan),
   }
 }
 
@@ -87,8 +92,6 @@ export interface PlanListItem {
 
 const byName = (a: { id: number; name: string }, b: { id: number; name: string }) =>
   a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }) || a.id - b.id
-
-const isActive = (p: PlanListItem) => !p.state || /^active$/i.test(p.state)
 
 // The picker's plans, the active ones first, each in name order, and the plan to open when the URL
 // names none: the active plan changed last, or the newest plan when none is active.

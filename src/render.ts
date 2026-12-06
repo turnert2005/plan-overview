@@ -153,10 +153,12 @@ const empty = (text: string) => `<p class="po-empty">${text}</p>`
 
 const outcomeTag = (outcome: Outcome) => `<span class="po-tag"><span class="po-swatch ${OUTCOME_CLASS[outcome]}"></span>${OUTCOME_WORDS[outcome]}</span>`
 
-const ICON_PATHS = { yes: "M4.6 8.4l2.2 2.2 4.6-4.9", no: "M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" }
+const ICON_PATHS = { yes: "M4.6 8.4l2.2 2.2 4.6-4.9", no: "M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8", closed: "M4.8 8h6.4" }
 
-const icon = (yes: boolean) =>
-  `<svg class="po-icon ${yes ? "po-icon-yes" : "po-icon-no"}" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="8"/><path d="${yes ? ICON_PATHS.yes : ICON_PATHS.no}"/></svg>`
+const mark = (kind: keyof typeof ICON_PATHS) =>
+  `<svg class="po-icon po-icon-${kind}" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="8"/><path d="${ICON_PATHS[kind]}"/></svg>`
+
+const icon = (yes: boolean) => mark(yes ? "yes" : "no")
 
 // A section under its heading, which may be hidden from sight and kept for a screen reader.
 const section = (id: string, title: string, body: string, hideTitle = false) =>
@@ -174,14 +176,14 @@ const severityWords = (severity: number | null) => (severity === null ? "No seve
 const daysPast = (plan: PlanInfo, today: string) => (plan.endDate ? Math.max(0, -daysBetween(today, plan.endDate)) : 0)
 
 // "Mon 11/23 to Fri 12/11, 8 days left." On the screen a chip beside the verdict counts the days past
-// the end, so with a chip the line gives only the dates.
+// the end, so with a chip the line gives only the dates, as it does for a closed plan.
 function datesWords(plan: PlanInfo, today: string, locale: string, chip = false): string {
   const { startDate: start, endDate: end } = plan
   if (!start && !end) return "The plan has no start or end date."
   if (!end) return `From ${dayWords(start!, locale)}, with no end date.`
   const left = daysBetween(today, end)
   const dates = start ? spanWords(start, end, locale) : `Ends ${dayWords(end, locale)}`
-  if (left < 0 && chip) return `${dates}.`
+  if (!plan.active || (left < 0 && chip)) return `${dates}.`
   const standing = left > 0 ? `${plural(left, "day")} left` : left === 0 ? "ending today" : `${plural(-left, "day")} past its end date`
   return `${dates}, ${standing}.`
 }
@@ -195,6 +197,13 @@ function metaWords(plan: PlanInfo, today: string, locale: string, chip = false):
 }
 
 const verdictWords = (verdict: "go" | "noGo") => (verdict === "go" ? "Go" : "No go")
+
+// The words in place of the verdict when the team has closed the plan, "Closed Wed 12/2", with the end
+// date once it has come, or null while the plan is active.
+function closedWords(plan: PlanInfo, today: string, locale: string): string | null {
+  if (plan.active) return null
+  return plan.endDate && plan.endDate <= today ? `Closed ${dayWords(plan.endDate, locale)}` : "Closed"
+}
 
 // ---- Header ----
 
@@ -304,17 +313,20 @@ function waitingHtml(d: Draw): string {
 }
 
 // A band with the verdict, the plan's dates and a chip when its end has passed, beside the pass line,
-// the bar and how many outcomes wait for review, and under it the criteria, the unmet ones first. In
-// the tab view the tab names the section, so its heading is kept only for a screen reader.
+// the bar and how many outcomes wait for review, and under it the criteria, the unmet ones first. A
+// plan its team has closed shows that in place of the verdict and has no chip, its criteria as they
+// stood. In the tab view the tab names the section, so its heading is kept only for a screen reader.
 function gonogoSection(d: Draw): string {
   const { o, v, locale } = d
   const plan = o.facts.plan
   const go = o.gonogo.verdict === "go"
-  const past = daysPast(plan, v.today)
+  const closed = closedWords(plan, v.today, locale)
+  const past = closed ? 0 : daysPast(plan, v.today)
   const chip = past ? `<span class="po-chip">${plural(past, "day")} past end</span>` : ""
   const criteria = [...o.gonogo.criteria.filter(c => !c.met), ...o.gonogo.criteria.filter(c => c.met)]
-  const band = `<div class="po-band ${go ? "po-go" : "po-nogo"}">` +
-    `<div class="po-decision"><p class="po-verdict">${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>${chip}</p>` +
+  const verdict = closed ? `${mark("closed")}<span>${closed}</span>` : `${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>`
+  const band = `<div class="po-band ${closed ? "po-closed" : go ? "po-go" : "po-nogo"}">` +
+    `<div class="po-decision"><p class="po-verdict">${verdict}${chip}</p>` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, true))}</p></div>` +
     `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}${waitingHtml(d)}</div></div>`
   const untested = o.gonogo.untested
@@ -711,7 +723,7 @@ function printHtml(d: Draw): string {
   const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
     `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale))}</p><p>Printed ${dayWords(v.today, locale)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
-    `<h2>Verdict: ${verdictWords(o.gonogo.verdict)}.</h2><ul>${criteria}</ul>` +
+    `<h2>${closedWords(plan, v.today, locale) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.</h2><ul>${criteria}</ul>` +
     `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +
     `<h2>Sign-offs recorded</h2>${signoffs}` +

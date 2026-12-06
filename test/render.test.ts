@@ -259,6 +259,26 @@ describe("the go/no-go", () => {
     expect(block).not.toContain("po-chip")
   })
 
+  it("shows a plan its team closed as closed on its end date in place of the verdict, with its criteria as they stood", () => {
+    const closed = sectionOf(draw(withPlan({ active: false, endDate: "2026-12-02" })), "gonogo")
+    expect(closed).toContain('<div class="po-band po-closed">')
+    expect(closed).toContain('<svg class="po-icon po-icon-closed"')
+    expect(closed).toContain("<span>Closed Wed 12/2</span></p>")
+    expect(closed).not.toContain("No go")
+    expect(closed).not.toContain("po-chip")
+    expect(closed).toContain("Mon 11/23 to Wed 12/2. Iteration")
+    expect(closed).toContain("Every Bug of severity 1 to 2 is Closed.")
+    expect(closed).toContain('<p class="po-pass">')
+  })
+
+  it("says only Closed when the team closed the plan before its end date or it has none", () => {
+    const early = sectionOf(draw(withPlan({ active: false })), "gonogo")
+    expect(early).toContain("<span>Closed</span></p>")
+    expect(early).toContain("Mon 11/23 to Fri 12/11. Iteration")
+    expect(early).not.toContain("days left")
+    expect(sectionOf(draw(withPlan({ active: false, endDate: null })), "gonogo")).toContain("<span>Closed</span></p>")
+  })
+
   it("shows the counts as a bar and in words, each outcome of the legend showing its cases", () => {
     expect(block).toContain('<svg class="po-bar"')
     expect(block).toContain("6 of 13 applicable points pass (46%).")
@@ -703,6 +723,11 @@ describe("the sign-off sheet", () => {
     }
     const past = draw(withPlan({ endDate: "2026-12-01" }))
     expect(past.slice(past.indexOf('<div class="po-print">'))).toContain("Mon 11/23 to Tue 12/1, 2 days past its end date.")
+    const closed = draw(withPlan({ active: false, endDate: "2026-12-02" }))
+    const closedSheet = closed.slice(closed.indexOf('<div class="po-print">'))
+    expect(closedSheet).toContain("<p>Mon 11/23 to Wed 12/2. Iteration")
+    expect(closedSheet).toContain("<h2>Closed Wed 12/2.</h2>")
+    expect(closedSheet).not.toContain("Verdict:")
     expect(draw(samplePlan(), { layout: "tabs", tab: "bugs" })).toContain('<div class="po-print">')
   })
 

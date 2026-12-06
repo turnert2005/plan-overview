@@ -36,7 +36,7 @@ function bigPlan(): PlanFacts {
   for (const r of results) last.set(r.pointId!, r)
   for (const r of last.values()) results.push({ ...r, id: id++, runId: 61, build: null, completed: "2026-11-30T09:00:00.000Z" })
   return {
-    plan: { id: 7, name: "Large release", description: "", startDate: "2026-11-01", endDate: "2026-12-11", iteration: "", owner: null },
+    plan: { id: 7, name: "Large release", description: "", startDate: "2026-11-01", endDate: "2026-12-11", iteration: "", owner: null, active: true },
     suites, points, results, bugs: [], underTest: [], bugStatesBefore: new Map(), trend: null, tasks: [], signoffs: [],
   }
 }
