@@ -277,7 +277,9 @@ async function readAnalytics(base: string, project: string, plan: { id: number; 
 }
 
 async function readPlan(requested: number | null, onRun: (done: number, total: number) => void): Promise<Loaded | null> {
-  const readAt = new Date().toISOString()
+  // One time for the read, so the "As of" line, today and the start of Since yesterday agree.
+  const now = new Date()
+  const readAt = now.toISOString()
   const [project, collection] = await Promise.all([projectName(), collectionUrl()])
   const testPlans = tracked(getClient(TestPlanRestClient))
   const wit = tracked(getClient(WorkItemTrackingRestClient))
@@ -307,8 +309,8 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   if (planId !== requested) void keepPlanInUrl(planId)
 
   const info = planInfoOf(plan)
-  const today = localDay(new Date())
-  const since = new Date(Date.now() - DAY_MS)
+  const today = localDay(now)
+  const since = new Date(now.getTime() - DAY_MS)
   const rootSuiteId = plan.rootSuite?.id
 
   const [suites, points, results, bugTypes, planItem, trend, savedSettings, savedSignoffs] = await Promise.all([
