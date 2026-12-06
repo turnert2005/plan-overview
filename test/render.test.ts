@@ -322,7 +322,7 @@ describe("the sections", () => {
 
   it("ranks the Bugs the plan found, with their severity, state, target date and cases", () => {
     const [found] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
-    expect([...found.matchAll(/<tr><td><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([201, 203, 202, 205, 204])
+    expect([...found.matchAll(/<tr><td class="po-bugtitle"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([201, 203, 202, 205, 204])
     expect(found).toContain("Tue 12/8")
     expect(found).toContain("Pay by saved card")
     expect(count(found, /<span>Holds<\/span>/g)).toBe(2)
@@ -361,7 +361,7 @@ describe("the sections", () => {
 
   it("lists apart the Bugs the cases only test, which do not hold the go-live", () => {
     const [, underTest] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
-    expect([...underTest.matchAll(/<tr><td><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([206, 207])
+    expect([...underTest.matchAll(/<tr><td class="po-bugtitle"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([206, 207])
     expect(underTest).toContain("They do not hold the go-live.")
     expect(underTest).not.toContain("Go-live")
     expect(underTest).toContain("Linked cases failed or blocked")

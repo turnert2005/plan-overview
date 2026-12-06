@@ -671,6 +671,21 @@ button[aria-disabled="true"] {
   margin-top: 2px;
 }
 
+/* A Bug's title and its cases keep room for a few words a line. When the page is too narrow for that,
+   the table scrolls in its own box. The count's long header wraps, so its column is no wider than the
+   numbers need. */
+.po-bugs-table .po-bugtitle {
+  min-width: 12em;
+}
+
+.po-bugs-table .po-bugcases {
+  min-width: 10em;
+}
+
+.po-bugs-table thead th.po-num {
+  white-space: normal;
+}
+
 .po-more > summary {
   color: var(--po-link);
   cursor: pointer;

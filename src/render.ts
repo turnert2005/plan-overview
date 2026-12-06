@@ -474,11 +474,11 @@ function bugCases(d: Draw, r: BugRow): string {
 // One Bug's row. The Go-live column is left out of the Bugs under test, since none of them holds.
 function bugRow(d: Draw, r: BugRow, goLive: boolean): string {
   const b = r.bug
-  return `<tr><td>${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span></td>` +
+  return `<tr><td class="po-bugtitle">${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span></td>` +
     `<td class="po-nowrap">${severityWords(b.severity)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
     `<td class="po-nowrap">${b.targetDate ? dayWords(b.targetDate, d.locale) : `<span class="po-muted">No target date</span>`}</td>` +
     (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
-    `${numCell(r.held)}<td>${bugCases(d, r)}</td></tr>`
+    `${numCell(r.held)}<td class="po-bugcases">${bugCases(d, r)}</td></tr>`
 }
 
 // The Bugs under test were not found by a result of this plan, so their cases are the cases linked to
@@ -486,7 +486,7 @@ function bugRow(d: Draw, r: BugRow, goLive: boolean): string {
 function bugTable(d: Draw, rows: readonly BugRow[], found: boolean): string {
   const head = heads("Bug", "Severity", "State", "Assigned to", "Target date", ...(found ? ["Go-live"] : [])) +
     `<th scope="col" class="po-num">${found ? "Cases failed or blocked" : "Linked cases failed or blocked"}</th>` + heads(found ? "Cases" : "Linked cases")
-  return table(head, rows.map(r => bugRow(d, r, found)))
+  return table(head, rows.map(r => bugRow(d, r, found)), "po-bugs-table")
 }
 
 function bugsBody(d: Draw): string {
