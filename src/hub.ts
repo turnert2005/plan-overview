@@ -36,6 +36,8 @@ const VIEW_KEY = "view"
 
 const DAY_MS = 86_400_000
 const SAVE_TIMEOUT_MS = 15_000
+// A read of the whole plan that takes longer stops, so the page never waits without end.
+const READ_TIMEOUT_MS = 120_000
 // At most this many reads at once, so a plan with many runs does not flood Azure DevOps.
 const READS_AT_ONCE = 6
 // A guard against a page token that never ends.
@@ -64,6 +66,8 @@ interface Loaded {
   notes: { reads: string[]; settings: string[]; signoffs: string[] }
   since: string
   today: string
+  // When the read began, so the page can say how fresh its numbers are.
+  readAt: string
 }
 
 const root = (): HTMLElement => document.getElementById("root") as HTMLElement
@@ -77,11 +81,31 @@ let signoffDraft: PageView["signoff"]
 let cases: CaseFilter = ANY_CASE
 const opened = new Set<string>()
 let loads = 0
+let reading = false
+// Why the last read failed while the page kept what it read before, until a read succeeds.
+let readProblem: string | undefined
 let saving = false
 
 function showMessage(text: string, alert = false): void {
+  root().classList.remove("po-busy")
   root().innerHTML = `<p class="po-status" role="${alert ? "alert" : "status"}">${escapeHtml(text)}</p>`
 }
+
+// Keeps the page on screen while it reads the plan again: Refresh shows it is busy, and the line that
+// says when the plan was read says what is happening instead.
+function showBusy(text: string): void {
+  const page = root()
+  page.classList.add("po-busy")
+  const button = page.querySelector<HTMLButtonElement>('[data-action="refresh"]')
+  if (button) {
+    button.setAttribute("aria-disabled", "true")
+    button.textContent = "Refreshing"
+  }
+  const at = page.querySelector("#po-read-at")
+  if (at) at.textContent = text
+}
+
+const asSentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
 
 // ---- Azure DevOps services ----
 
@@ -248,6 +272,7 @@ async function readAnalytics(base: string, project: string, plan: { id: number; 
 }
 
 async function readPlan(requested: number | null): Promise<Loaded | null> {
+  const readAt = new Date().toISOString()
   const [project, collection] = await Promise.all([projectName(), collectionUrl()])
   const testPlans = getClient(TestPlanRestClient)
   const wit = getClient(WorkItemTrackingRestClient)
@@ -325,22 +350,33 @@ async function readPlan(requested: number | null): Promise<Loaded | null> {
     notes,
     since: since.toISOString(),
     today,
+    readAt,
   }
 }
 
-// Reads a plan and draws it. A read started later wins over one still running.
+// Reads a plan and draws it. A read started later wins over one still running. A page already drawn
+// stays on screen while it reads, and when it reads the same plan again it keeps its place. When that
+// read fails, the page keeps what it read before and says why.
 async function load(requested: number | null, focus?: string): Promise<void> {
   const mine = ++loads
-  showMessage(loaded ? "Reading the plan again." : "Reading the plan.")
+  const again = loaded !== null && requested === loaded.facts.plan.id
+  if (loaded) showBusy(again ? "Reading the plan again." : "Reading the plan you chose.")
+  else showMessage("Reading the plan.")
+  reading = true
   try {
-    const data = await readPlan(requested)
+    const data = await withTimeout(readPlan(requested), READ_TIMEOUT_MS)
     if (mine !== loads || !data) return
     loaded = data
-    draw(focus)
+    readProblem = undefined
+    draw(focus, again)
   } catch (error) {
     if (mine !== loads) return
     console.error("Plan Overview could not read the plan.", error)
-    showMessage(`Plan Overview could not read the plan: ${messageOf(error)}`, true)
+    if (!loaded) return showMessage(`Plan Overview could not read the plan: ${messageOf(error)}`, true)
+    readProblem = `Plan Overview could not read ${again ? "the plan again" : "the plan you chose"}: ${asSentence(messageOf(error))} The page still shows what it read before.`
+    draw(focus, again)
+  } finally {
+    if (mine === loads) reading = false
   }
 }
 
@@ -360,6 +396,8 @@ function view(data: Loaded): PageView {
     signoff: signoffDraft,
     cases,
     open: [...opened],
+    readAt: data.readAt,
+    alert: readProblem,
   }
 }
 
@@ -377,14 +415,18 @@ function drawCases(): void {
   if (shown) shown.textContent = t.words
 }
 
-function draw(focus?: string): void {
+// Draws the page anew. To keep its place, it stays scrolled where it was.
+function draw(focus?: string, keepPlace = false): void {
   if (!loaded) return
+  const y = window.scrollY
   current = overview(loaded.facts, loaded.settings, loaded.since)
+  root().classList.remove("po-busy")
   root().innerHTML = pageHtml(current, view(loaded))
   chartWatch?.disconnect()
   const shown = current
   chartWatch = fitChart(root().querySelector(".po-chart"), width => trendFigure(shown, navigator.language, width))
-  if (focus) root().querySelector<HTMLElement>(focus)?.focus()
+  if (focus) root().querySelector<HTMLElement>(focus)?.focus({ preventScroll: keepPlace })
+  if (keepPlace) window.scrollTo(0, y)
 }
 
 function drawEditor(draft: CriteriaDraft, problems: string[] = [], focus = "select, input"): void {
@@ -556,6 +598,7 @@ function onClick(event: MouseEvent): void {
   } else if (action === "filter" && isCaseOutcome(button.dataset.outcome)) {
     showCases(button.dataset.outcome)
   } else if (action === "refresh") {
+    if (reading) return
     void load(loaded.facts.plan.id, '[data-action="refresh"]')
   } else if (action === "edit") {
     drawEditor(draftOf(loaded.settings))

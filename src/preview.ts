@@ -24,6 +24,7 @@ const html = pageHtml(o, {
   locale: "en-US",
   timeZone: "UTC",
   open: query.getAll("open"),
+  readAt: `${SAMPLE_TODAY}T18:05:00.000Z`,
 })
 
 for (const id of ["light", "dark"]) {

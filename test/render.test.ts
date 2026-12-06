@@ -73,6 +73,19 @@ describe("the header", () => {
     expect(html.indexOf("po-notes")).toBeLessThan(html.indexOf('id="po-s-gonogo"'))
     expect(page).not.toContain("po-notes")
   })
+
+  it("says when the plan was read, beside Refresh, in a line that can say it is reading again", () => {
+    const html = draw(samplePlan(), { readAt: "2026-12-03T18:05:00.000Z" })
+    expect(html).toContain('<span class="po-read" id="po-read-at" role="status">As of Thu 12/3, 6:05 PM UTC</span><button type="button" data-action="refresh">Refresh</button>')
+    expect(page).toContain('<span class="po-read" id="po-read-at" role="status"></span>')
+  })
+
+  it("shows a failed read again first, above the notes, as an alert", () => {
+    const html = draw(samplePlan(), { alert: "Plan Overview could not read the plan again: <timeout>.", notes: ["A note."] })
+    expect(html).toContain('<p class="po-errors" role="alert">Plan Overview could not read the plan again: &lt;timeout&gt;.</p>')
+    expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf("po-notes"))
+    expect(page).not.toContain('role="alert"')
+  })
 })
 
 describe("the go/no-go", () => {
@@ -459,6 +472,12 @@ describe("the sign-off sheet", () => {
     const past = draw(withPlan({ endDate: "2026-12-01" }))
     expect(past.slice(past.indexOf('<div class="po-print">'))).toContain("Mon 11/23 to Tue 12/1, 2 days past its end date.")
     expect(draw(samplePlan(), { layout: "tabs", tab: "bugs" })).toContain('<div class="po-print">')
+  })
+
+  it("says when the numbers were read", () => {
+    const html = draw(samplePlan(), { readAt: "2026-12-03T18:05:00.000Z" })
+    expect(html.slice(html.indexOf('<div class="po-print">'))).toContain("<p>Printed Thu 12/3. The numbers are as of Thu 12/3, 6:05 PM UTC.</p>")
+    expect(page.slice(page.indexOf('<div class="po-print">'))).toContain("<p>Printed Thu 12/3.</p>")
   })
 })
 

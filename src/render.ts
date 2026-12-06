@@ -58,6 +58,10 @@ export interface PageView {
   cases?: CaseFilter
   // The keys of the parts the viewer opened, such as "cases", so a new drawing keeps them open.
   open?: readonly string[]
+  // When the page read the plan, so a reader can tell how fresh the numbers are.
+  readAt?: string
+  // A problem the viewer must see first, such as a read again that failed, in one or two sentences.
+  alert?: string
 }
 
 // How the cases are sorted: worst outcome first, in the suites' order, or by title.
@@ -89,9 +93,10 @@ interface Draw {
 
 export function pageHtml(o: Overview, view: PageView): string {
   const d: Draw = { o, v: view, locale: view.locale ?? "en-US", url: view.workItemUrl, cases: o.suites.some(s => s.cases.length > 0) }
+  const alert = view.alert ? `<p class="po-errors" role="alert">${esc(view.alert)}</p>` : ""
   const notes = view.notes.length ? `<ul class="po-notes" role="status">${view.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""
   const body = view.layout === "tabs" ? tabsHtml(d) : summaryHtml(d) + SECTIONS.map(s => sectionHtml(d, s.id)).join("")
-  return `<div class="po-screen">${headerHtml(d)}${notes}${body}</div>${printHtml(d)}`
+  return `<div class="po-screen">${headerHtml(d)}${alert}${notes}${body}</div>${printHtml(d)}`
 }
 
 // The go/no-go, what is needed and the plan's description: the top of the page, and the Summary tab.
@@ -175,7 +180,8 @@ const verdictWords = (verdict: "go" | "noGo") => (verdict === "go" ? "Go" : "No 
 
 // ---- Header ----
 
-function headerHtml({ o, v }: Draw): string {
+function headerHtml(d: Draw): string {
+  const { o, v } = d
   const plan = o.facts.plan
   const plans = v.plans.some(p => p.id === plan.id) ? v.plans : [{ id: plan.id, name: plan.name }, ...v.plans]
   const options = plans.map(p => `<option value="${p.id}"${p.id === plan.id ? " selected" : ""}>${esc(p.name)}</option>`).join("")
@@ -185,6 +191,7 @@ function headerHtml({ o, v }: Draw): string {
     (v.projectUrl ? link(`${v.projectUrl}${PATHS.plan(plan.id)}`, "Open in Test Plans") : "") +
     `<div class="po-toggle" role="group" aria-label="Layout">${layout("page", "One page")}${layout("tabs", "Tabs")}</div>` +
     `<span class="po-spacer"></span>` +
+    `<span class="po-read" id="po-read-at" role="status">${v.readAt ? `As of ${esc(timeWords(v.readAt, d.locale, v.timeZone))}` : ""}</span>` +
     `<button type="button" data-action="refresh">Refresh</button>` +
     `<button type="button" data-action="edit">Exit criteria</button></header>`
 }
@@ -591,7 +598,7 @@ function printHtml(d: Draw): string {
     : "<p>No one has signed off on this plan yet.</p>"
   const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
-    `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale))}</p><p>Printed ${dayWords(v.today, locale)}.</p>` +
+    `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale))}</p><p>Printed ${dayWords(v.today, locale)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
     `<h2>Verdict: ${verdictWords(o.gonogo.verdict)}.</h2><ul>${criteria}</ul>` +
     `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +

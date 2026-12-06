@@ -160,6 +160,19 @@ textarea {
   flex: 1;
 }
 
+.po-read {
+  color: var(--po-muted);
+}
+
+.po-busy {
+  cursor: progress;
+}
+
+button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 .po-toggle {
   display: inline-flex;
 }
