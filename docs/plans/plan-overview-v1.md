@@ -390,3 +390,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | The sandbox's plan has two configurations, so its page still shows Builds and configurations and that listing screenshot stays true. |
 | 2026-12-06 | The Parent rule has no live check yet, since a check needs a Bug filed under a work item linked to a plan. |
 | 2026-12-06 | The public 1.4.0 was built from commit `2472268`, and the Marketplace validated it at 07:02:13 UTC on 2026-12-06 with the extension's flags Public and Validated. |
+| 2026-12-06 | The session that asked for the page checked 1.4.0 live in its own organization on one plan, where the Bugs that hold the go-live matched its own query of the plan's blockers and each named the story it sits under. |
+| 2026-12-06 | On that plan the points, the count waiting for review and the verdict stayed as before and matched its own reads, while the print sheet was not checked. |
+| 2026-12-06 | That plan's run count is a round number, so the session paged past it and found no more runs, and the read cuts nothing off. |
