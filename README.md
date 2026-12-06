@@ -74,6 +74,7 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 1.4.0 | 2026-12-06 | Counts as found a Bug whose parent is a work item linked to the plan and names that work item, counts each point's latest result in each build, and hides Builds and configurations when a plan has one build and one configuration. |
 | 1.3.0 | 2026-12-06 | Says above Sign off how many outcomes wait for review, and saves that count with each new sign-off, in its Discussion entry and in the sign-offs table. |
 | 1.2.0 | 2026-12-05 | Says under the pass bar and on the sign-off sheet how many outcomes wait for review, by outcome, when a result's comment marks its outcome as pending review. |
 | 1.1.1 | 2026-12-05 | Keeps what the viewer typed to find a plan across a new drawing, never repeats a criterion's rule as its result, keeps room for a Bug's title on a narrow page, and tests Try again. |
