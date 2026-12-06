@@ -1,6 +1,6 @@
 {
   "name": "plan-overview",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "See one Azure DevOps test plan as it really is: the go/no-go, what is needed, and who owns it, on a Plan Overview hub in the Test Plans group.",
   "author": "Scott Turner",
   "license": "MIT",

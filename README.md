@@ -5,7 +5,8 @@ It shows one test plan at a time: whether it can go live, and what it still need
 
 ## Status
 
-1.0.0, public on the Visual Studio Marketplace since 2026-12-04, after a live check in a sandbox organization.
+Public on the Visual Studio Marketplace since 2026-12-04, after a live check in a sandbox organization.
+The version history at the end names each release.
 Install it from the Marketplace listing "Plan Overview" by Scott Turner.
 See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 
@@ -22,9 +23,13 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Record | `src/audit.ts` | Writes the entries the page adds to the Discussion of the plan's work item. |
 | Overview | `src/overview.ts` | Gathers every section from the plan's facts. |
 | Drawing | `src/render.ts` | Draws the one-page view, the tab view and the print sheet. |
-| Charts | `src/chart.ts` | Draws the outcome bar and the trend. |
+| Charts | `src/chart.ts` | Draws the outcome bar and the trend, with each line named at its end. |
+| Chart width | `src/fit.ts` | Draws the trend again at its box's width whenever that width changes. |
+| Description | `src/html.ts` | Makes a plan's description safe to show as HTML. |
+| Words | `src/words.ts` | Words for days, times with their time zone, counts and outcomes, and escaping. |
 | Criteria editor | `src/editor.ts` | Draws the exit criteria form and checks it before a save. |
 | Adapter | `src/adapt.ts` | Turns Azure DevOps answers into the plan's facts. |
+| Reads | `src/reads.ts` | Reads every list page by page, a few reads at once, while Azure DevOps keeps answering. |
 | Errors | `src/errors.ts` | Tells a document not saved yet from a lost save race and reads a message fit to show. |
 | Page | `src/hub.ts` | Reads the plan, draws it and saves settings and sign-offs. |
 | Preview | `src/preview.ts` | Draws the page with an invented plan, for a check on screen. |
@@ -64,6 +69,7 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 1.1.0 | 2026-12-05 | Leads the Summary with a verdict band and what is needed, links each unmet criterion to its cause, shows the description as safe HTML, finds and sorts the cases, links to Azure DevOps, names every time zone, keeps the page while it reads again, reads a large plan to the end, and passes keyboard, screen reader and narrow width checks. |
 | 1.0.1 | 2026-12-05 | Holds the go-live only on Bugs that the plan's tests found, lists apart the Bugs its cases test or relate to, and does not count a sign-off roll-up run again in the Builds table, each case's runs or since yesterday. |
 | 1.0.0 | 2026-12-04 | First public release: the go/no-go, what is needed and every section of one test plan, with exit criteria and sign-off. |
 | 0.1.3 | 2026-12-04 | Records each sign-off and criteria change on the plan's work item, adds "no point not run" to the default criteria, and installs only in Azure DevOps Services. |

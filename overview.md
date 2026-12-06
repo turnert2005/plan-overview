@@ -9,25 +9,34 @@ Plan Overview adds a **Plan Overview** page to the Test Plans group that answers
 ## What it shows
 
 The page opens on one view of the whole plan.
-Its top holds the go/no-go and a **What is needed** band: the Bugs that hold the go-live, the blocked cases and the retest queue, each with its owner.
+Its top holds a verdict band: the go/no-go, the plan's dates, the pass line and the outcome bar.
+Under it each exit criterion shows its result, the unmet ones first, each linked to its cause.
+Then a **What is needed** band lists the Bugs that hold the go-live, the blocked cases and the retest queue, each with its owner.
 
 - **Outcomes**, such as "9 of 10 applicable points pass (90%)", for the plan and for each suite.
+- **Cases**, each with its worst outcome, to find by title, id or suite, filter by outcome and sort, failed first.
 - **Trend**, the plan's outcomes day by day from Analytics, with a forecast of the points that pass by the plan's end date.
 - **Bugs** that the plan's tests found, ranked by cases blocked, and apart from them the Bugs its cases only test, each with severity, state, target date and cases.
 - **Retest queue**, the cases whose Bugs are ready for a retest.
 - **Blocked**, what each blocked case waits on and who owns it.
-- **Linked work items**, the work items linked to the plan, of any type.
+- **Linked work items**, the work items linked to the plan, of any type, with how many of each.
 - **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours.
 - **Builds and configurations**, the outcomes on each, where a roll-up run that records results again for a sign-off does not count them twice.
 - **Sign-off**, who signed off, when and on what counts, with a sheet to print.
+- **About this plan**, the plan's description with its headings, lists, tables and links, collapsed.
 
 ![The Bugs section, with the three Bugs that hold the go-live first](images/screenshot-bugs-dark.png)
 
 ![The builds, the configurations and a No go sign-off](images/screenshot-signoff-dark.png)
 
-Select **Tabs** for a Summary tab and one tab per section.
+Each suite, build and changed result links to its page in Azure DevOps.
+Every time names its time zone, and the line beside **Refresh** says when the plan was read.
+Refresh keeps the page on screen, where it was, while it reads the plan again.
+
+Select **Tabs** for a Summary tab with the verdict and what is needed, and one tab per section.
 The page remembers each viewer's choice of view.
 The link keeps the plan, so a shared link opens the same plan.
+The plan picker lists active plans first, and in a project with many plans a box finds one by name or id.
 
 ## Set the exit criteria
 
@@ -41,7 +50,8 @@ Everyone who opens the plan sees the same criteria.
 - At most N points are not run.
 
 With nothing saved, the plan has two criteria: no Bug it found of severity 1 or 2 that is not Closed, and no point not run.
-So a plan that has not been tested never reads Go.
+So a plan that has not been tested never reads Go, and neither does a plan with no point that applies.
+A point left out by decision, marked Not applicable in Azure DevOps, counts toward no criterion and no pass rate.
 A Resolved Bug still holds the go-live until it is Closed.
 A Bug counts as Closed when its state is in the Completed or Removed category, so the rule fits any process.
 A Bug holds the go-live only when a test result of this plan is associated with it.
@@ -54,9 +64,17 @@ The Bug state that puts a case in the retest queue is a setting, Resolved by def
 
 The page follows your Azure DevOps theme.
 
+## Keyboard and screen readers
+
+- Every control works from the keyboard and shows where the focus is.
+- The tabs move with the arrow keys, Home and End.
+- Each chart comes with words or a table, and no outcome is told by color alone.
+- The page fits a narrow window, and a wide table scrolls in its own box.
+
 ## What it reads and stores
 
 - It reads the plan live, with your own access, each time the page opens.
+- It reads a plan with many runs to the end, a few reads at a time, and stops only when Azure DevOps has not answered for 60 seconds.
 - It stores each plan's exit criteria and sign-offs in the extension's own data storage in your organization.
 - It first records each sign-off and each change to the exit criteria in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.
 - Signing off and changing the exit criteria need permission to edit the plan's work item.
