@@ -79,6 +79,8 @@ let tab: TabId = "summary"
 let signoffDraft: PageView["signoff"]
 // How the viewer finds and sorts the cases, and the parts they opened, kept across drawings.
 let cases: CaseFilter = ANY_CASE
+// What the viewer typed in the box that finds a plan, kept across drawings and plans.
+let planFind = ""
 const opened = new Set<string>()
 let loads = 0
 let reading = false
@@ -405,6 +407,7 @@ function view(data: Loaded): PageView {
     layout,
     tab,
     plans: data.plans,
+    planFind,
     notes: [...data.notes.settings, ...data.notes.signoffs, ...data.notes.reads],
     workItemUrl: itemUrl(data),
     projectUrl: projectUrl(data),
@@ -648,7 +651,10 @@ function onClick(event: MouseEvent): void {
 function onInput(event: Event): void {
   const box = event.target as HTMLElement
   if (!(box instanceof HTMLInputElement)) return
-  if (box.hasAttribute("data-plan-find")) return findPlan(box.value)
+  if (box.hasAttribute("data-plan-find")) {
+    planFind = box.value
+    return findPlan(planFind)
+  }
   if (box.dataset.cases !== "text") return
   cases = { ...cases, text: box.value }
   drawCases()

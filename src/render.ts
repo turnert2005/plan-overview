@@ -39,6 +39,8 @@ export interface PageView {
   tab: TabId
   // The plans the picker offers, the active ones first.
   plans: PlanChoice[]
+  // What the viewer typed in the box that finds a plan, so a new drawing keeps it and the picker it narrows.
+  planFind?: string
   // Each thing the page wants the viewer to know, such as settings it could not read, one sentence each.
   notes: string[]
   // The web address of a work item, by its id.
@@ -211,13 +213,15 @@ export function planOptionsHtml(plans: readonly PlanChoice[], shown: { id: numbe
 function headerHtml(d: Draw): string {
   const { o, v } = d
   const plan = o.facts.plan
-  const find = v.plans.length >= PLAN_FIND_FROM
-    ? `<input type="search" class="po-find" data-plan-find aria-label="Find a test plan" aria-controls="po-plan" placeholder="Find a plan" autocomplete="off">` +
-      `<span class="po-hidden" id="po-plan-count" role="status"></span>`
+  const finding = v.plans.length >= PLAN_FIND_FROM
+  const query = finding ? v.planFind ?? "" : ""
+  const find = finding
+    ? `<input type="search" class="po-find" data-plan-find aria-label="Find a test plan" aria-controls="po-plan" placeholder="Find a plan" autocomplete="off"${query ? ` value="${esc(query)}"` : ""}>` +
+      `<span class="po-hidden" id="po-plan-count" role="status">${query.trim() ? planMatchWords(plansMatching(v.plans, query).length) : ""}</span>`
     : ""
   const layout = (value: string, label: string) => `<button type="button" data-layout="${value}" aria-pressed="${v.layout === value}">${label}</button>`
   return `<header class="po-header"><h1 class="po-title">Test Plan Overview</h1>` +
-    `${find}<select id="po-plan" data-plan aria-label="Test plan">${planOptionsHtml(v.plans, plan)}</select>` +
+    `${find}<select id="po-plan" data-plan aria-label="Test plan">${planOptionsHtml(v.plans, plan, query)}</select>` +
     (v.projectUrl ? link(`${v.projectUrl}${PATHS.plan(plan.id)}`, "Open in Test Plans") : "") +
     `<div class="po-toggle" role="group" aria-label="Layout">${layout("page", "One page")}${layout("tabs", "Tabs")}</div>` +
     `<span class="po-spacer"></span>` +

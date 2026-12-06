@@ -91,6 +91,19 @@ describe("the header", () => {
     expect([0, 1, 2].map(planMatchWords)).toEqual(["No plan matches.", "1 plan matches.", "2 plans match."])
   })
 
+  it("keeps what the viewer typed in the find box, and the picker narrowed to it, across a new drawing", () => {
+    const many = Array.from({ length: PLAN_FIND_FROM }, (_, i) => ({ id: 100 + i, name: `Release ${i}`, active: true }))
+    const drawn = draw(samplePlan(), { plans: many, planFind: "release 1" })
+    expect(drawn).toContain('placeholder="Find a plan" autocomplete="off" value="release 1">')
+    expect(drawn).toContain(
+      '<select id="po-plan" data-plan aria-label="Test plan"><option value="41" selected>Checkout release</option>' +
+      '<option value="101">Release 1</option><option value="110">Release 10</option><option value="111">Release 11</option></select>',
+    )
+    expect(drawn).toContain('<span class="po-hidden" id="po-plan-count" role="status">3 plans match.</span>')
+    expect(draw(samplePlan(), { plans: many, planFind: '"<b>' })).toContain('value="&quot;&lt;b&gt;">')
+    expect(draw(samplePlan(), { plans: many, planFind: "  " })).toContain('<span class="po-hidden" id="po-plan-count" role="status"></span>')
+  })
+
   it("keeps the plan shown in the picker whatever the find box holds", () => {
     const plans = [{ id: 41, name: "Checkout release", active: true }, { id: 42, name: "Loyalty release", active: true }]
     expect(planOptionsHtml(plans, plans[0], "loyalty")).toBe('<option value="41" selected>Checkout release</option><option value="42">Loyalty release</option>')
