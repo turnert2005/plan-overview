@@ -46,6 +46,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 25 | A case left out by decision | Scott, 2026-12-05, relayed the same way: the team marks its points Not applicable in Azure DevOps, which counts toward no criterion and no pass rate. |
 | 26 | The private copy's id | Scott, 2026-12-05: a private copy is the extension `plan-overview-dev`, named Plan Overview Dev, since a private publish under the public id would update every organization that installed it. Decision 27 renames it Test Plan Overview Dev. |
 | 27 | The name | Scott, 2026-12-05: the extension and its hub are named Test Plan Overview, since Plan Overview reads as generic for a page about one test plan. The id stays `plan-overview`, so the new name reaches every organization that installed it as an update. |
+| 28 | Outcomes that wait for review | Scott, 2026-12-05, relayed by the Claude session that asked for the page: the pass line and its rate stay as Azure DevOps counts them, and under the pass bar one line says how many outcomes wait for review, by outcome, with no line when none does. The mark lives only in the comment of each point's latest result, and the words stay generic. |
 
 ## Layout
 
@@ -221,6 +222,9 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 28 | A live check of 1.1.1 on the dev copy shared with the sandbox, on Scott's word. | Done 2026-12-05 on the dev copy 1.1.3: the first read, Refresh and the Bugs tables passed, while a plan switch, the find box and Try again were not checked live. |
 | 29 | Publish the public 1.1.1, on Scott's word. | Done 2026-12-05: version 1.1.1 is public and validated, and the dev copy is uninstalled from the sandbox. |
 | 30 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-05: sent version 1.1.1 and commit `9e01352`, the commit it was built from. |
+| 31 | Count the outcomes that wait for review, as decision 28 rules, test-first. | Done 2026-12-05 in code, as version 1.2.0. |
+| 32 | Publish 1.2.0, on Scott's word. | Open. |
+| 33 | Send the Claude session that asked for the page the version and the commit. | Open. |
 
 ## After 1.0.0
 
@@ -235,6 +239,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 - A pipeline check that refuses to deploy on No go.
 - A forecast against the exit threshold, shown as a range, with the age of the Analytics data.
 - "Since your last visit" in place of "since yesterday".
+- A mark on each outcome that waits for review in the Outcomes tab, which decision 28 leaves to this work and 1.2.0 leaves out.
 
 ## Open questions that only a live test answers
 
@@ -351,3 +356,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | The sandbox took 1.1.1 as an update with the same three scopes, its hub draws the sample plan, and the dev copy is uninstalled, so its nav shows one Test Plan Overview. |
 | 2026-12-05 | The session that asked for the page checked 1.1.1 live in its own organization, where a plan switch, the find box through a new drawing and Refresh, a criterion met at none and the Bugs table at 640 px all passed. |
 | 2026-12-05 | Try again still has no live check, since no read has failed. |
+| 2026-12-05 | A comment marks its outcome as waiting for review by the rule the session that asked for the page gave, read in its order: three rules that mark it, then two that clear it, then "pending my review" in any case. |
+| 2026-12-05 | The count reads each point's latest result without roll-up runs, so a roll-up with an empty comment does not hide the mark, and the blocked list now reads the same latest result. |
+| 2026-12-05 | The version is 1.2.0 rather than 1.1.2, since the count is a new feature. |
+| 2026-12-05 | The sandbox's plan has no comment that marks an outcome, so a live check there shows only that no line appears. |
