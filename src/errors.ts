@@ -49,3 +49,25 @@ export const isMissing = (error: unknown) => kindOf(error) === "missing"
 
 // True when another save got there first: read the newer document and try again.
 export const isConflict = (error: unknown) => kindOf(error) === "conflict"
+
+// The error types Azure DevOps gives when the account may not read what it asked for.
+const DENIED_TYPES = new Set(["UnauthorizedRequestException", "AccessCheckException"])
+
+// True when the account does not have permission to read what it asked for.
+export function isDenied(error: unknown): boolean {
+  const fields = fieldsOf(error)
+  if (fields.status === 401 || fields.status === 403) return true
+  if (DENIED_TYPES.has(textOf(fields.serverError?.typeKey))) return true
+  return /\bTF400813\b|not authorized|do(?:es)? not have permission|access (?:is )?denied/i.test(messageOf(error))
+}
+
+const asSentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
+
+// Why a read of the plan failed, in words fit to show: what to ask for when the account may not read
+// it, or else what Azure DevOps said.
+export function readFailureWords(error: unknown, what: "the plan" | "the plan again" | "the plan you chose"): string {
+  if (isDenied(error)) {
+    return `Plan Overview could not read ${what}, because your account does not have permission to read all of it. Ask a project administrator for access to Test Plans in this project.`
+  }
+  return `Plan Overview could not read ${what}: ${asSentence(messageOf(error))}`
+}

@@ -18,7 +18,7 @@ import {
 } from "./adapt"
 import { criteriaEntry, historyPatch, signoffEntry } from "./audit"
 import { draftOf, editorHtml, readDraft, settingsOf, type CriteriaDraft } from "./editor"
-import { isConflict, isMissing, messageOf } from "./errors"
+import { isConflict, isMissing, messageOf, readFailureWords } from "./errors"
 import { fitChart } from "./fit"
 import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "./gonogo"
 import type { PlanChoice, Result } from "./model"
@@ -85,13 +85,18 @@ let cases: CaseFilter = ANY_CASE
 const opened = new Set<string>()
 let loads = 0
 let reading = false
+// The plan to read again when the first read failed.
+let retryPlan: number | null = null
 // Why the last read failed while the page kept what it read before, until a read succeeds.
 let readProblem: string | undefined
 let saving = false
 
-function showMessage(text: string, alert = false): void {
+// Shows one sentence in place of the page, and a way to try again when a read failed.
+function showMessage(text: string, alert = false, retry = false): void {
   root().classList.remove("po-busy")
-  root().innerHTML = `<p class="po-status" role="${alert ? "alert" : "status"}">${escapeHtml(text)}</p>`
+  root().innerHTML = `<p class="po-status" role="${alert ? "alert" : "status"}">${escapeHtml(text)}</p>` +
+    (retry ? '<button type="button" data-action="retry">Try again</button>' : "")
+  if (retry) root().querySelector<HTMLElement>('[data-action="retry"]')?.focus()
 }
 
 // Keeps the page on screen while it reads the plan again: Refresh shows it is busy, and the line that
@@ -107,8 +112,6 @@ function showBusy(text: string): void {
   const at = page.querySelector("#po-read-at")
   if (at) at.textContent = text
 }
-
-const asSentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
 
 // ---- Azure DevOps services ----
 
@@ -289,7 +292,9 @@ async function readPlan(requested: number | null): Promise<Loaded | null> {
     } catch (error) {
       console.warn("Plan Overview could not open the plan in the link.", error)
     }
-    if (!plan?.id) notes.reads.push(`Plan ${requested} from the link could not be opened in this project, so the plan changed last opens instead.`)
+    if (!plan?.id) {
+      notes.reads.push(`Plan ${requested} from the link could not be opened in this project, so the plan changed last opens instead. It may have been deleted, or your account may not have permission to read it.`)
+    }
   }
   if (!plan?.id) {
     if (defaultId === null) {
@@ -375,8 +380,11 @@ async function load(requested: number | null, focus?: string): Promise<void> {
   } catch (error) {
     if (mine !== loads) return
     console.error("Plan Overview could not read the plan.", error)
-    if (!loaded) return showMessage(`Plan Overview could not read the plan: ${messageOf(error)}`, true)
-    readProblem = `Plan Overview could not read ${again ? "the plan again" : "the plan you chose"}: ${asSentence(messageOf(error))} The page still shows what it read before.`
+    if (!loaded) {
+      retryPlan = requested
+      return showMessage(readFailureWords(error, "the plan"), true, true)
+    }
+    readProblem = `${readFailureWords(error, again ? "the plan again" : "the plan you chose")} The page still shows what it read before.`
     draw(focus, again)
   } finally {
     if (mine === loads) reading = false
@@ -592,6 +600,10 @@ function showCases(outcome: CaseFilter["outcome"]): void {
 
 function onClick(event: MouseEvent): void {
   const button = (event.target as HTMLElement).closest("button")
+  if (button?.dataset.action === "retry") {
+    if (!reading) void load(retryPlan)
+    return
+  }
   if (!button || !loaded) return
   const form = button.closest("form") as HTMLFormElement | null
   const action = button.dataset.action

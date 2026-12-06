@@ -4,7 +4,7 @@
 // controls through their data attributes.
 
 import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable, TREND_WIDTH } from "./chart"
-import { holdsGoLive, isClosed, type CriterionResult } from "./gonogo"
+import { holdsGoLive, isClosed, UNTESTED_RULE, type CriterionResult } from "./gonogo"
 import { safeHtml } from "./html"
 import { suiteTotals, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo } from "./model"
 import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
@@ -276,7 +276,11 @@ function gonogoSection(d: Draw): string {
     `<div class="po-decision"><p class="po-verdict">${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>${chip}</p>` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, true))}</p></div>` +
     `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}</div></div>`
-  const list = criteria.length ? `<ul class="po-criteria">${criteria.map(c => criterionHtml(c, d)).join("")}</ul>` : ""
+  const untested = o.gonogo.untested
+    ? `<li class="po-unmet">${icon(false)}<div class="po-criterion"><div class="po-actual"><span class="po-hidden">Not met: </span>${esc(o.gonogo.untested)}</div>` +
+      `<div class="po-rule">${UNTESTED_RULE}</div></div></li>`
+    : ""
+  const list = criteria.length || untested ? `<ul class="po-criteria">${untested}${criteria.map(c => criterionHtml(c, d)).join("")}</ul>` : ""
   return section("gonogo", "Go/no-go", band + list, v.layout === "tabs")
 }
 
@@ -619,7 +623,8 @@ function tabsHtml(d: Draw): string {
 function printHtml(d: Draw): string {
   const { o, v, locale } = d
   const plan = o.facts.plan
-  const criteria = o.gonogo.criteria.map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")
+  const criteria = (o.gonogo.untested ? `<li>Not met. ${UNTESTED_RULE} ${esc(o.gonogo.untested)}</li>` : "") +
+    o.gonogo.criteria.map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")
   const holding = o.holding.length
     ? `<ul>${o.holding.map(r => `<li>Bug ${r.bug.id}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}. ${r.bug.assignedTo ? `Assigned to ${esc(r.bug.assignedTo.name)}.` : "Not assigned."}</li>`).join("")}</ul>`
     : "<p>No Bug holds the go-live.</p>"

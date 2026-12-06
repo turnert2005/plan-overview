@@ -132,6 +132,14 @@ describe("the go/no-go", () => {
     const result = goNoGo(settings([{ kind: "passRate", atLeast: 90 }]), counts({ notApplicable: 2 }), [])
     expect(result.criteria[0]).toMatchObject({ met: false, actual: "0% of the points pass." })
   })
+
+  it("is No go on a plan with no point that applies, whatever its criteria say", () => {
+    const empty = goNoGo(DEFAULT_SETTINGS, counts({}), [])
+    expect(empty.criteria.every(c => c.met)).toBe(true)
+    expect(empty).toMatchObject({ verdict: "noGo", untested: "The plan has no test points yet." })
+    expect(goNoGo(settings([{ kind: "failed", atMost: 0 }]), counts({ notApplicable: 3 }), [])).toMatchObject({ verdict: "noGo", untested: "Every point of the plan is not applicable." })
+    expect(goNoGo(DEFAULT_SETTINGS, counts({ passed: 1, notApplicable: 3 }), [])).toMatchObject({ verdict: "go", untested: null })
+  })
 })
 
 describe("reading a team's saved settings", () => {

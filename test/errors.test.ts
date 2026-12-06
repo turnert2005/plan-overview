@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { isConflict, isMissing, messageOf } from "../src/errors"
+import { isConflict, isDenied, isMissing, messageOf, readFailureWords } from "../src/errors"
 
 // What the SDK's REST client throws: an Error carrying the status and the server's error.
 function restError(status: number, typeKey: string, message: string): Error {
@@ -72,6 +72,35 @@ describe("other failures", () => {
 
   it("do not count as missing for any other 400", () => {
     expect(isMissing(hostError(400, "InvalidDocumentException", "The document is not valid"))).toBe(false)
+  })
+})
+
+describe("a read the account may not make", () => {
+  it("is denied by its status, its error type or its text", () => {
+    expect(isDenied(hostError(401, "", "Unauthorized"))).toBe(true)
+    expect(isDenied(restError(403, "", "Forbidden"))).toBe(true)
+    expect(isDenied(restError(400, "UnauthorizedRequestException", "Request was refused"))).toBe(true)
+    expect(isDenied(new Error("TF400813: The user is not authorized to access this resource."))).toBe(true)
+    expect(isDenied(new Error("You do not have permission to view test plans."))).toBe(true)
+  })
+
+  it("is not denied for a missing document, a conflict, a server error or a timeout", () => {
+    for (const error of [hostError(404, "DocumentDoesNotExistException", "The document does not exist"), restError(409, "", "Conflict"), restError(500, "", "Internal error"), new Error("Azure DevOps did not answer within 120 seconds."), null]) {
+      expect(isDenied(error)).toBe(false)
+    }
+  })
+})
+
+describe("the words for a failed read of the plan", () => {
+  it("says what to ask for when the account may not read the plan", () => {
+    expect(readFailureWords(restError(403, "", "Forbidden"), "the plan")).toBe(
+      "Plan Overview could not read the plan, because your account does not have permission to read all of it. Ask a project administrator for access to Test Plans in this project.",
+    )
+  })
+
+  it("says what Azure DevOps said otherwise, as a sentence", () => {
+    expect(readFailureWords(new Error("Azure DevOps did not answer within 120 seconds."), "the plan again")).toBe("Plan Overview could not read the plan again: Azure DevOps did not answer within 120 seconds.")
+    expect(readFailureWords(restError(500, "", "Internal error"), "the plan you chose")).toBe("Plan Overview could not read the plan you chose: Internal error.")
   })
 })
 

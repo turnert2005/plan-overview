@@ -239,7 +239,9 @@ export function caseRuns(results: readonly Result[]): Map<number, Runs> {
 }
 
 // The suites in tree order, each child under its parent in the order Azure DevOps gives them, each
-// with the counts of its own points and its cases.
+// with the counts of its own points and its cases. A point whose suite the plan did not list, as when
+// the suite was deleted while the page read the plan, counts under the plan's top suite, so the rows
+// add up to the plan's counts.
 export function suiteRows(suites: readonly Suite[], points: readonly Point[], results: readonly Result[]): SuiteRow[] {
   const ids = new Set(suites.map(s => s.id))
   const children = new Map<number | null, Suite[]>()
@@ -247,8 +249,9 @@ export function suiteRows(suites: readonly Suite[], points: readonly Point[], re
     const parent = suite.parentId !== null && ids.has(suite.parentId) ? suite.parentId : null
     pushTo(children, parent, suite)
   }
+  const top = children.get(null)?.[0]?.id
   const bySuite = new Map<number, Point[]>()
-  for (const p of points) pushTo(bySuite, p.suiteId, p)
+  for (const p of points) pushTo(bySuite, ids.has(p.suiteId) || top === undefined ? p.suiteId : top, p)
   const runs = caseRuns(results)
   const rows: SuiteRow[] = []
   const seen = new Set<number>()

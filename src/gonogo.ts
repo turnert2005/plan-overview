@@ -29,6 +29,17 @@ export interface CriterionResult {
 export interface GoNoGo {
   verdict: "go" | "noGo"
   criteria: CriterionResult[]
+  // Why the plan cannot be Go whatever its criteria say, because no point of it applies; or null.
+  untested: string | null
+}
+
+// The rule every plan must meet before its own criteria can make it Go.
+export const UNTESTED_RULE = "A plan is Go only when it has a point that applies."
+
+// Why a plan with no point that applies cannot be Go, or null when a point applies.
+function untestedWords(counts: Counts): string | null {
+  if (counts.total === 0) return "The plan has no test points yet."
+  return counts.total === counts.notApplicable ? "Every point of the plan is not applicable." : null
 }
 
 // No Bug of severity 1 or 2 that is not Closed and no point not run, so an untested plan is not Go,
@@ -65,9 +76,11 @@ export function holdingSeverity(settings: PlanSettings): number | null {
   return levels.length ? Math.max(...levels) : null
 }
 
+// The verdict: Go when a point applies and every criterion is met.
 export function goNoGo(settings: PlanSettings, counts: Counts, bugs: readonly Bug[]): GoNoGo {
   const criteria = settings.criteria.map(c => evaluate(c, counts, bugs))
-  return { verdict: criteria.every(c => c.met) ? "go" : "noGo", criteria }
+  const untested = untestedWords(counts)
+  return { verdict: !untested && criteria.every(c => c.met) ? "go" : "noGo", criteria, untested }
 }
 
 function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[]): CriterionResult {

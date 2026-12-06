@@ -562,3 +562,51 @@ describe("every view", () => {
     expect(count(page, /<a href=/g)).toBeGreaterThan(20)
   })
 })
+
+describe("a plan that is empty, never run, or lost a suite or a case", () => {
+  const broken = /NaN|undefined|Infinity|\bnull\b|\[object/
+
+  it("draws a plan with nothing in it as No go, and says what each part lacks", () => {
+    const empty: PlanFacts = { ...withPlan({ description: "" }), suites: [], points: [], results: [], bugs: [], underTest: [], tasks: [], signoffs: [], trend: [] }
+    const html = draw(empty, { open: ["cases"] })
+    expect(html).not.toMatch(broken)
+    const gonogo = sectionOf(html, "gonogo")
+    expect(gonogo).toContain("<span>No go</span>")
+    expect(gonogo).toContain('<span class="po-hidden">Not met: </span>The plan has no test points yet.</div><div class="po-rule">A plan is Go only when it has a point that applies.</div>')
+    for (const words of [
+      "The plan has no description yet.", "The plan has no suites yet.", "Analytics has no daily snapshot of this plan yet.", "No test of this plan has found a Bug.",
+      "No case waits for a retest.", "No case is blocked.", "No work item is linked to the test plan.", "No result is recorded yet.", "The plan has no test points yet.",
+      "No one has signed off on this plan yet.",
+    ]) expect(html).toContain(words)
+    expect(draw(empty, { print: true } as Partial<PageView>)).not.toMatch(broken)
+  })
+
+  it("draws a plan whose points have never run", () => {
+    const facts = samplePlan()
+    const html = draw({ ...facts, results: [], points: facts.points.map(p => ({ ...p, outcome: "notRun" as const })), trend: null }, { open: ["cases"] })
+    expect(html).not.toMatch(broken)
+    expect(sectionOf(html, "gonogo")).toContain("<span>No go</span>")
+    expect(sectionOf(html, "gonogo")).toContain("14 points are not run.")
+    expect(sectionOf(html, "builds")).toContain("No result is recorded yet.")
+    expect(sectionOf(html, "since")).toContain("No point's outcome changed.")
+    expect(sectionOf(html, "trend")).toContain("Analytics could not be read, so the trend is not shown.")
+  })
+
+  it("leaves out the results of a deleted suite or case, and counts a point whose suite it could not read under the top suite", () => {
+    const facts = samplePlan()
+    const gone = { ...facts.results[0], id: 990, pointId: 990, caseId: 990, outcome: "failed" as const }
+    const goneCase = { ...facts.results[0], id: 991, pointId: null, caseId: 991, outcome: "blocked" as const }
+    const orphan = { ...facts.points[0], id: 992, suiteId: 99, caseId: 992, caseTitle: "Case of a suite since deleted", outcome: "passed" as const }
+    const before = overview(facts, DEFAULT_SETTINGS, SAMPLE_SINCE)
+    const after = overview({ ...facts, results: [...facts.results, gone, goneCase] }, DEFAULT_SETTINGS, SAMPLE_SINCE)
+    expect(after.counts).toEqual(before.counts)
+    expect(after.blocked).toEqual(before.blocked)
+    const html = draw({ ...facts, points: [...facts.points, orphan], results: [...facts.results, gone, goneCase] }, { open: ["cases"] })
+    expect(html).not.toMatch(broken)
+    expect(html).not.toContain("Case 990")
+    expect(html).toContain("Case of a suite since deleted")
+    const rows = overview({ ...facts, points: [...facts.points, orphan] }, DEFAULT_SETTINGS, SAMPLE_SINCE).suites
+    expect(rows[0].cases.map(c => c.caseId)).toContain(992)
+    expect(rows.reduce((n, s) => n + s.counts.total, 0)).toBe(facts.points.length + 1)
+  })
+})
