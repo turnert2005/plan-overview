@@ -81,7 +81,6 @@ let saving = false
 
 function showMessage(text: string, alert = false): void {
   root().innerHTML = `<p class="po-status" role="${alert ? "alert" : "status"}">${escapeHtml(text)}</p>`
-  SDK.resize()
 }
 
 // ---- Azure DevOps services ----
@@ -386,14 +385,12 @@ function draw(focus?: string): void {
   const shown = current
   chartWatch = fitChart(root().querySelector(".po-chart"), width => trendFigure(shown, navigator.language, width))
   if (focus) root().querySelector<HTMLElement>(focus)?.focus()
-  SDK.resize()
 }
 
 function drawEditor(draft: CriteriaDraft, problems: string[] = [], focus = "select, input"): void {
   if (!loaded) return
   root().innerHTML = editorHtml(draft, { planName: loaded.facts.plan.name, states: loaded.states, problems })
   root().querySelector<HTMLElement>(focus)?.focus()
-  SDK.resize()
 }
 
 // Dark themes get the page's own darker steps of its outcome colors.
