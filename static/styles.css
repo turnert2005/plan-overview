@@ -12,7 +12,7 @@ body {
   padding: 12px 16px 16px;
   box-sizing: border-box;
   font-family: "Segoe UI", system-ui, sans-serif;
-  font-size: 14px;
+  font-size: var(--po-type);
   line-height: 1.4;
   background-color: var(--background-color, #fff);
   color: var(--text-primary-color, rgba(0, 0, 0, 0.9));
@@ -37,6 +37,10 @@ body,
   --po-surface: var(--background-color, #fff);
   --po-link: var(--communication-foreground, #0078d4);
   --po-accent: var(--communication-background, #0078d4);
+  /* Three type sizes: the verdict, headings and the pass line, and every other text. */
+  --po-type-big: 24px;
+  --po-type-head: 16px;
+  --po-type: 13px;
 }
 
 .po-dark {
@@ -148,7 +152,7 @@ textarea {
 
 .po-title {
   margin: 0 8px 0 0;
-  font-size: 20px;
+  font-size: var(--po-type-head);
   font-weight: 600;
 }
 
@@ -202,13 +206,13 @@ textarea {
   margin: 0 0 10px;
   padding: 0 0 6px;
   border-bottom: 1px solid var(--po-line);
-  font-size: 16px;
+  font-size: var(--po-type-head);
   font-weight: 600;
 }
 
 .po-section h3 {
   margin: 16px 0 8px;
-  font-size: 14px;
+  font-size: var(--po-type);
   font-weight: 600;
 }
 
@@ -224,7 +228,7 @@ textarea {
   padding: 0 6px;
   border-radius: 9px;
   background: var(--po-line);
-  font-size: 12px;
+  font-size: var(--po-type);
   font-weight: 600;
   line-height: 18px;
   text-align: center;
@@ -284,7 +288,7 @@ textarea {
   align-items: center;
   gap: 6px 10px;
   margin: 0 0 6px;
-  font-size: 24px;
+  font-size: var(--po-type-big);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -322,7 +326,7 @@ textarea {
   border-radius: 12px;
   background: var(--po-blocked);
   color: #1f1f1f;
-  font-size: 13px;
+  font-size: var(--po-type);
   line-height: 18px;
   white-space: nowrap;
 }
@@ -334,7 +338,7 @@ textarea {
 
 .po-pass {
   margin: 0 0 8px;
-  font-size: 16px;
+  font-size: var(--po-type-head);
   font-weight: 600;
 }
 
@@ -378,7 +382,7 @@ textarea {
 .po-rule {
   margin-top: 2px;
   color: var(--po-muted);
-  font-size: 13px;
+  font-size: var(--po-type);
 }
 
 /* ---- Bars, legends and the trend ---- */
@@ -420,7 +424,7 @@ textarea {
   margin: 8px 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--po-type);
 }
 
 .po-legend li,
@@ -487,12 +491,12 @@ textarea {
 
 .po-axis {
   fill: var(--po-muted);
-  font-size: 12px;
+  font-size: var(--po-type);
 }
 
 .po-label {
   fill: var(--po-text);
-  font-size: 12px;
+  font-size: var(--po-type);
   font-weight: 600;
   stroke: var(--po-surface);
   stroke-width: 4px;
@@ -572,12 +576,12 @@ textarea {
 .po-description h3,
 .po-description h4 {
   margin: 12px 0 6px;
-  font-size: 14px;
+  font-size: var(--po-type);
   font-weight: 600;
 }
 
 .po-description h3 {
-  font-size: 16px;
+  font-size: var(--po-type-head);
 }
 
 .po-description ul,
@@ -610,7 +614,7 @@ textarea {
 
 .po-description code {
   font-family: Consolas, "Cascadia Mono", monospace;
-  font-size: 13px;
+  font-size: var(--po-type);
 }
 
 .po-description blockquote {
@@ -656,7 +660,7 @@ textarea {
 .po-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--po-type);
 }
 
 .po-table th,
@@ -669,7 +673,7 @@ textarea {
 
 .po-table thead th {
   color: var(--po-muted);
-  font-size: 12px;
+  font-size: var(--po-type);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -712,7 +716,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: var(--po-type);
   font-weight: 600;
 }
 
@@ -729,7 +733,7 @@ textarea {
 .po-shown {
   margin: 0 0 4px;
   color: var(--po-muted);
-  font-size: 13px;
+  font-size: var(--po-type);
 }
 
 .po-tablebox {
@@ -761,7 +765,7 @@ textarea {
 
 .po-req {
   margin-left: 6px;
-  font-size: 12px;
+  font-size: var(--po-type);
 }
 
 .po-holds {
@@ -820,7 +824,7 @@ textarea {
 .po-sub {
   margin-top: 2px;
   color: var(--po-muted);
-  font-size: 12px;
+  font-size: var(--po-type);
 }
 
 .po-owners {
@@ -839,7 +843,7 @@ textarea {
   overflow: hidden;
   border-radius: 10px;
   background: var(--po-line);
-  font-size: 12px;
+  font-size: var(--po-type);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -899,7 +903,7 @@ textarea {
 }
 
 .po-field > span {
-  font-size: 13px;
+  font-size: var(--po-type);
   font-weight: 600;
 }
 
