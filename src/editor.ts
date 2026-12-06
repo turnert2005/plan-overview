@@ -18,6 +18,8 @@ export interface EditorView {
   states: string[]
   // Each problem with the last save, one sentence each.
   problems: string[]
+  // The names of the fields those problems are about, so each is marked for a screen reader.
+  invalid?: readonly string[]
 }
 
 // The values a form sends, such as a FormData or a Map.
@@ -57,42 +59,57 @@ export function readDraft(values: FormValues): CriteriaDraft {
 
 const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)$/
 
-// The settings the draft makes, or every problem that stops it, one sentence each.
-export function settingsOf(draft: CriteriaDraft): { settings: PlanSettings | null; problems: string[] } {
+// The settings the draft makes, or every problem that stops it, one sentence each, with the names of
+// the fields they are about in the form's order. A number field gives a blank for what is not a number.
+export function settingsOf(draft: CriteriaDraft): { settings: PlanSettings | null; problems: string[]; invalid: string[] } {
   const problems: string[] = []
+  const invalid: string[] = []
   const criteria: Criterion[] = []
   draft.rows.forEach((row, i) => {
     const name = `Criterion ${i + 1}`
     const value = row.value.trim()
-    if (!isKind(row.kind)) problems.push(`${name} has a kind this page does not know.`)
-    else if (!DECIMAL.test(value)) problems.push(`${name} needs a number.`)
-    else {
+    if (!isKind(row.kind)) {
+      problems.push(`${name} has a kind this page does not know.`)
+      invalid.push(`kind-${i}`)
+    } else if (!DECIMAL.test(value)) {
+      problems.push(`${name} needs a number.`)
+      invalid.push(`value-${i}`)
+    } else {
       const read = readCriterion({ kind: row.kind, [KINDS[row.kind].field]: Number(value) })
-      if (typeof read === "string") problems.push(`${name} ${read}.`)
-      else criteria.push(read)
+      if (typeof read === "string") {
+        problems.push(`${name} ${read}.`)
+        invalid.push(`value-${i}`)
+      } else criteria.push(read)
     }
   })
   if (draft.rows.length === 0) problems.push("Add at least one criterion, or use the default criteria.")
   const ready = draft.readyForRetest.trim()
   if (!ready) problems.push("Name the Bug state that puts a case in the retest queue.")
   else if (ready.length > MAX_STATE) problems.push(`Keep the Bug state to ${MAX_STATE} characters.`)
-  return problems.length ? { settings: null, problems } : { settings: { version: 1, criteria, readyForRetest: ready }, problems }
+  if (!ready || ready.length > MAX_STATE) invalid.push("ready")
+  return problems.length ? { settings: null, problems, invalid } : { settings: { version: 1, criteria, readyForRetest: ready }, problems, invalid }
 }
 
-function rowHtml(row: CriteriaDraft["rows"][number], i: number): string {
+// Marks a field the last save's problems are about, and points it at them.
+const PROBLEMS_ID = "po-editor-problems"
+const marked = (invalid: readonly string[], name: string) => (invalid.includes(name) ? ` aria-invalid="true" aria-describedby="${PROBLEMS_ID}"` : "")
+
+function rowHtml(row: CriteriaDraft["rows"][number], i: number, invalid: readonly string[]): string {
   const known = isKind(row.kind)
   const options = (Object.keys(KINDS) as Criterion["kind"][]).map(k => `<option value="${k}"${k === row.kind ? " selected" : ""}>${KINDS[k].label}</option>`)
   if (!known) options.push(`<option value="${esc(row.kind)}" selected>A kind this page does not know</option>`)
   const spec = known ? KINDS[row.kind as Criterion["kind"]] : null
   const range = spec ? ` min="${spec.min}"${spec.max !== undefined ? ` max="${spec.max}"` : ""} step="${spec.step}"` : ""
   return `<li class="po-row">` +
-    `<label class="po-field"><span>Criterion ${i + 1}</span><select name="kind-${i}" data-kind>${options.join("")}</select></label>` +
-    `<label class="po-field po-n"><span>N</span><input name="value-${i}" type="number" inputmode="decimal" value="${esc(row.value)}"${range}></label>` +
+    `<label class="po-field"><span>Criterion ${i + 1}</span><select name="kind-${i}" data-kind${marked(invalid, `kind-${i}`)}>${options.join("")}</select></label>` +
+    `<label class="po-field po-n"><span>N<span class="po-hidden"> for criterion ${i + 1}</span></span>` +
+    `<input name="value-${i}" type="number" inputmode="decimal" value="${esc(row.value)}"${range}${marked(invalid, `value-${i}`)}></label>` +
     `<button type="button" data-action="remove-criterion" data-index="${i}">Remove<span class="po-hidden"> criterion ${i + 1}</span></button></li>`
 }
 
 export function editorHtml(draft: CriteriaDraft, view: EditorView): string {
-  const problems = view.problems.length ? `<ul class="po-errors" role="alert">${view.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""
+  const problems = view.problems.length ? `<ul class="po-errors" id="${PROBLEMS_ID}" role="alert">${view.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""
+  const invalid = view.invalid ?? []
   const rows = draft.rows.slice(0, MAX_CRITERIA)
   const add = rows.length < MAX_CRITERIA ? `<button type="button" data-action="add-criterion">Add a criterion</button>` : ""
   const states = `<datalist id="po-states">${view.states.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>`
@@ -102,10 +119,10 @@ export function editorHtml(draft: CriteriaDraft, view: EditorView): string {
     `Each save is recorded in the Discussion of the plan's work item, which keeps who made it and when.</p>` +
     problems +
     `<input name="count" type="hidden" value="${rows.length}">` +
-    `<ol class="po-rows">${rows.map(rowHtml).join("")}</ol>${add}` +
+    `<ol class="po-rows">${rows.map((row, i) => rowHtml(row, i, invalid)).join("")}</ol>${add}` +
     `<label class="po-field po-ready"><span>The Bug state that puts a case in the retest queue</span>` +
-    `<input name="ready" type="text" value="${esc(draft.readyForRetest)}" list="po-states" maxlength="${MAX_STATE}"></label>${states}` +
+    `<input name="ready" type="text" value="${esc(draft.readyForRetest)}" list="po-states" maxlength="${MAX_STATE}"${marked(invalid, "ready")}></label>${states}` +
     `<div class="po-actions"><button type="submit" class="po-primary">Save</button>` +
-    `<button type="button" data-action="cancel">Cancel</button>` +
+    `<button type="button" data-action="cancel" aria-keyshortcuts="Escape">Cancel</button>` +
     `<button type="button" data-action="defaults">Use the default criteria</button></div></form>`
 }

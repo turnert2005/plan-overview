@@ -429,10 +429,13 @@ function draw(focus?: string, keepPlace = false): void {
   if (keepPlace) window.scrollTo(0, y)
 }
 
-function drawEditor(draft: CriteriaDraft, problems: string[] = [], focus = "select, input"): void {
+// Draws the exit criteria form, and takes the viewer to the first field a problem is about, or else to
+// the field given.
+function drawEditor(draft: CriteriaDraft, problems: string[] = [], focus = "select, input", invalid: string[] = []): void {
   if (!loaded) return
-  root().innerHTML = editorHtml(draft, { planName: loaded.facts.plan.name, states: loaded.states, problems })
-  root().querySelector<HTMLElement>(focus)?.focus()
+  root().classList.remove("po-busy")
+  root().innerHTML = editorHtml(draft, { planName: loaded.facts.plan.name, states: loaded.states, problems, invalid })
+  root().querySelector<HTMLElement>(invalid.length ? `[name="${invalid[0]}"]` : problems.length && !draft.rows.length ? '[data-action="add-criterion"]' : focus)?.focus()
 }
 
 // Dark themes get the page's own darker steps of its outcome colors.
@@ -453,8 +456,8 @@ function busy(form: HTMLFormElement, text: string): void {
 async function saveCriteria(form: HTMLFormElement): Promise<void> {
   if (!loaded || saving) return
   const draft = readDraft(new FormData(form))
-  const { settings, problems } = settingsOf(draft)
-  if (!settings) return drawEditor(draft, problems)
+  const { settings, problems, invalid } = settingsOf(draft)
+  if (!settings) return drawEditor(draft, problems, undefined, invalid)
   saving = true
   busy(form, "Saving")
   const data = loaded
@@ -664,8 +667,13 @@ function onSubmit(event: Event): void {
   else if (form.dataset.form === "signoff") void signOff(form)
 }
 
-// Arrow keys, Home and End move between the tabs, as a tab list does.
+// Escape closes the exit criteria form, as Cancel does, and takes the viewer back to its button. Arrow
+// keys, Home and End move between the tabs, as a tab list does.
 function onKeyDown(event: KeyboardEvent): void {
+  if (event.key === "Escape" && !event.defaultPrevented && !saving && root().querySelector('form[data-form="criteria"]')) {
+    event.preventDefault()
+    return draw('[data-action="edit"]')
+  }
   if ((event.target as HTMLElement).getAttribute("role") !== "tab") return
   const i = TABS.indexOf(tab)
   const moves: Record<string, number> = { ArrowRight: (i + 1) % TABS.length, ArrowLeft: (i - 1 + TABS.length) % TABS.length, Home: 0, End: TABS.length - 1 }

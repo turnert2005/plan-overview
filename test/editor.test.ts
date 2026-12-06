@@ -51,10 +51,11 @@ describe("the draft of the criteria", () => {
 
 describe("checking the draft", () => {
   it("turns a good draft into settings", () => {
-    expect(settingsOf(draftOf(SETTINGS))).toEqual({ settings: SETTINGS, problems: [] })
+    expect(settingsOf(draftOf(SETTINGS))).toEqual({ settings: SETTINGS, problems: [], invalid: [] })
     expect(settingsOf({ rows: [{ kind: "failed", value: " 3 " }], readyForRetest: " Resolved " })).toEqual({
       settings: { version: 1, criteria: [{ kind: "failed", atMost: 3 }], readyForRetest: "Resolved" },
       problems: [],
+      invalid: [],
     })
   })
 
@@ -72,7 +73,19 @@ describe("checking the draft", () => {
         "Criterion 4 has a kind this page does not know.",
         "Name the Bug state that puts a case in the retest queue.",
       ],
+      invalid: ["value-0", "value-1", "value-2", "kind-3", "ready"],
     })
+  })
+
+  it("needs a number for N, so a blank, a word or a negative is a problem with that field", () => {
+    for (const value of ["", "   ", "abc", "1e3", "-1", "-0.5"]) {
+      const { settings, problems, invalid } = settingsOf({ rows: [{ kind: "failed", value }], readyForRetest: "Resolved" })
+      expect(settings).toBeNull()
+      expect(problems).toHaveLength(1)
+      expect(problems[0]).toMatch(/^Criterion 1 needs /)
+      expect(invalid).toEqual(["value-0"])
+    }
+    expect(settingsOf({ rows: [{ kind: "failed", value: "0" }], readyForRetest: "Resolved" }).settings).not.toBeNull()
   })
 
   it("needs at least one criterion", () => {
@@ -106,7 +119,19 @@ describe("the form", () => {
 
   it("shows the problems above the rows", () => {
     const withProblems = editorHtml(draftOf(SETTINGS), { ...VIEW, problems: ["Criterion 1 needs a number."] })
-    expect(withProblems).toContain('<ul class="po-errors" role="alert"><li>Criterion 1 needs a number.</li></ul>')
+    expect(withProblems).toContain('<ul class="po-errors" id="po-editor-problems" role="alert"><li>Criterion 1 needs a number.</li></ul>')
+  })
+
+  it("marks each field a problem is about and points it at the problems, and no other", () => {
+    const marked = editorHtml(draftOf(SETTINGS), { ...VIEW, problems: ["Criterion 2 needs a number.", "Name the Bug state that puts a case in the retest queue."], invalid: ["value-1", "ready"] })
+    const flagged = [...marked.matchAll(/name="([^"]+)"[^>]*aria-invalid="true" aria-describedby="po-editor-problems"/g)].map(m => m[1])
+    expect(flagged).toEqual(["value-1", "ready"])
+    expect(html).not.toContain("aria-invalid")
+  })
+
+  it("names each N for a screen reader by its criterion, and says Escape cancels", () => {
+    expect(html).toContain('<span>N<span class="po-hidden"> for criterion 2</span></span>')
+    expect(html).toContain('<button type="button" data-action="cancel" aria-keyshortcuts="Escape">Cancel</button>')
   })
 
   it("escapes the plan's name, the states and the problems, and has no em or en dash", () => {
