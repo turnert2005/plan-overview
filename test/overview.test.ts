@@ -38,6 +38,10 @@ describe("the overview of the sample plan", () => {
     ])
   })
 
+  it("counts the outcomes whose latest result waits for review", () => {
+    expect(o.review).toEqual({ waiting: 3, of: 12, passed: 2, failed: 1, blocked: 0 })
+  })
+
   it("forecasts from the trend to the end date", () => {
     expect(o.forecast).toMatchObject({ date: "2026-12-11", passed: 9, applicable: 13 })
   })
@@ -58,6 +62,7 @@ describe("the overview of the sample plan", () => {
     expect(rolled.suites).toEqual(o.suites)
     expect(rolled.outcomeChanges).toEqual(o.outcomeChanges)
     expect(rolled.blocked).toEqual(o.blocked)
+    expect(rolled.review).toEqual(o.review)
     expect(rolled.counts).toEqual(o.counts)
     expect(rolled.bugs).toEqual(o.bugs)
   })

@@ -36,6 +36,9 @@ function sectionOf(html: string, id: string): string {
 
 const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].length
 const withPlan = (plan: Partial<PlanFacts["plan"]>): PlanFacts => ({ ...samplePlan(), plan: { ...samplePlan().plan, ...plan } })
+// The sample plan with no comment on any result, so no outcome waits for review.
+const unreviewed = (): PlanFacts => ({ ...samplePlan(), results: samplePlan().results.map(r => ({ ...r, comment: "" })) })
+const REVIEW_WORDS = "3 of 12 outcomes are waiting for review: 2 passed and 1 failed."
 
 describe("the one-page view", () => {
   it("shows the go/no-go, the band, the plan's description and then every section in the plan's order", () => {
@@ -158,6 +161,14 @@ describe("the go/no-go", () => {
     const order = ["po-verdict", 'class="po-pass"', '<svg class="po-bar"', 'class="po-criteria"'].map(part => block.indexOf(part))
     expect(order.every(i => i > 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
+  })
+
+  it("says under the bar how many outcomes wait for review, and nothing when none does", () => {
+    const line = `<p class="po-review">${REVIEW_WORDS}</p>`
+    expect(block).toContain(line)
+    expect(block.indexOf(line)).toBeGreaterThan(block.indexOf('class="po-legend"'))
+    expect(block.indexOf(line)).toBeLessThan(block.indexOf('class="po-criteria"'))
+    expect(sectionOf(draw(unreviewed()), "gonogo")).not.toContain("po-review")
   })
 
   it("says Go when every criterion is met", () => {
@@ -527,6 +538,13 @@ describe("the sign-off sheet", () => {
     const past = draw(withPlan({ endDate: "2026-12-01" }))
     expect(past.slice(past.indexOf('<div class="po-print">'))).toContain("Mon 11/23 to Tue 12/1, 2 days past its end date.")
     expect(draw(samplePlan(), { layout: "tabs", tab: "bugs" })).toContain('<div class="po-print">')
+  })
+
+  it("says under the counts how many outcomes wait for review, and nothing when none does", () => {
+    const sheet = page.slice(page.indexOf('<div class="po-print">'))
+    expect(sheet).toContain(`(46%).</p><p>${REVIEW_WORDS}</p><h2>Bugs that hold the go-live</h2>`)
+    const none = draw(unreviewed())
+    expect(none.slice(none.indexOf('<div class="po-print">'))).not.toContain("waiting for review")
   })
 
   it("says when the numbers were read", () => {

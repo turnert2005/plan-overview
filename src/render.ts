@@ -9,6 +9,7 @@ import { safeHtml } from "./html"
 import { suiteTotals, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo } from "./model"
 import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
+import { reviewWords } from "./review"
 import type { Signoff } from "./signoff"
 import { daysBetween } from "./trend"
 import { configurationName, countsWords, dayWords, escapeHtml as esc, OUTCOME_WORDS, passWords, percentWords, plural, spanWords, timeWords } from "./words"
@@ -271,9 +272,15 @@ function criterionHtml(c: CriterionResult, d: Draw): string {
     `<div class="po-rule">${esc(c.rule)}</div></div></li>`
 }
 
-// A band with the verdict, the plan's dates and a chip when its end has passed, beside the pass line
-// and the bar, and under it the criteria, the unmet ones first. In the tab view the tab names the
-// section, so its heading is kept only for a screen reader.
+// How many outcomes wait for review, as a paragraph, or nothing when none does.
+function reviewHtml(o: Overview, className = ""): string {
+  const words = reviewWords(o.review)
+  return words ? `<p${className ? ` class="${className}"` : ""}>${esc(words)}</p>` : ""
+}
+
+// A band with the verdict, the plan's dates and a chip when its end has passed, beside the pass line,
+// the bar and how many outcomes wait for review, and under it the criteria, the unmet ones first. In
+// the tab view the tab names the section, so its heading is kept only for a screen reader.
 function gonogoSection(d: Draw): string {
   const { o, v, locale } = d
   const plan = o.facts.plan
@@ -284,7 +291,7 @@ function gonogoSection(d: Draw): string {
   const band = `<div class="po-band ${go ? "po-go" : "po-nogo"}">` +
     `<div class="po-decision"><p class="po-verdict">${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>${chip}</p>` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, true))}</p></div>` +
-    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}</div></div>`
+    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}</div></div>`
   const untested = o.gonogo.untested
     ? `<li class="po-unmet">${icon(false)}<div class="po-criterion"><div class="po-actual"><span class="po-hidden">Not met: </span>${esc(o.gonogo.untested)}</div>` +
       `<div class="po-rule">${UNTESTED_RULE}</div></div></li>`
@@ -650,7 +657,7 @@ function printHtml(d: Draw): string {
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
     `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale))}</p><p>Printed ${dayWords(v.today, locale)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
     `<h2>Verdict: ${verdictWords(o.gonogo.verdict)}.</h2><ul>${criteria}</ul>` +
-    `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>` +
+    `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o)}` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +
     `<h2>Sign-offs recorded</h2>${signoffs}` +
     `<h2>Signatures</h2><table class="po-table po-sign"><thead><tr>${heads("Name", "Role", "Signature", "Date")}</tr></thead><tbody>${lines}</tbody></table></div>`

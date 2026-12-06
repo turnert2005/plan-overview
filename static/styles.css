@@ -378,6 +378,10 @@ button[aria-disabled="true"] {
   margin-bottom: 0;
 }
 
+.po-review {
+  margin: 8px 0 0;
+}
+
 /* Each criterion's result first, its rule under it, the unmet ones first. */
 .po-criteria {
   list-style: none;

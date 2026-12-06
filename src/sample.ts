@@ -79,7 +79,14 @@ const run = (runId: number, completed: string, entries: [pointId: number, outcom
 const RESULTS: Result[] = [
   ...run(1, "2026-11-25T16:00:00.000Z", [[1, "passed"], [3, "passed"], [5, "failed", "", [201]], [10, "passed"], [12, "passed"]]),
   ...run(2, "2026-12-01T16:00:00.000Z", [[2, "passed"], [4, "passed"], [5, "failed", "", [201]], [6, "blocked"], [11, "passed"], [12, "failed", "", [201]], [13, "failed", "", [204]]]),
-  ...run(3, "2026-12-03T14:00:00.000Z", [[3, "failed", "", [202]], [7, "blocked", "", [203]], [13, "passed"], [14, "blocked", "Waiting for a test voucher from the payments team"], [1, "passed"], [10, "passed", "", [205]]]),
+  ...run(3, "2026-12-03T14:00:00.000Z", [
+    [3, "failed", "Failed, the verdict of the automated check. Pending my review.", [202]],
+    [7, "blocked", "", [203]],
+    [13, "passed", "The total matched the cart. This outcome is the verdict of the automated check, pending my review."],
+    [14, "blocked", "Waiting for a test voucher from the payments team"],
+    [1, "passed", "Passed on the new build, pending my review."],
+    [10, "passed", "", [205]],
+  ]),
 ]
 
 const bug = (id: number, title: string, severity: number | null, state: string, stateCategory: Bug["stateCategory"], assignee: string | null, targetDate: string | null, caseIds: number[]): Bug => ({

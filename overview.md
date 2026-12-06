@@ -10,6 +10,7 @@ Test Plan Overview adds a **Test Plan Overview** page to the Test Plans group th
 
 The page opens on one view of the whole plan.
 Its top holds a verdict band: the go/no-go, the plan's dates, the pass line and the outcome bar.
+When a result's comment says "pending my review", the band also says how many outcomes wait for review, by outcome, while the pass line still counts them as Azure DevOps does.
 Under it each exit criterion shows its result, the unmet ones first, each linked to its cause.
 Then a **What is needed** band lists the Bugs that hold the go-live, the blocked cases and the retest queue, each with its owner.
 

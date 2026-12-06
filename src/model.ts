@@ -166,6 +166,13 @@ export function resultsByPoint(points: readonly Point[], results: readonly Resul
   return byId
 }
 
+// The latest of a point's results, the first of those completed at the same time.
+export function latestResult(results: readonly Result[]): Result | undefined {
+  let latest: Result | undefined
+  for (const r of results) if (!latest || r.completed > latest.completed) latest = r
+  return latest
+}
+
 // Adds an item to the list of its key, making the list when it is the key's first.
 export function pushTo<K, V>(groups: Map<K, V[]>, key: K, item: V): void {
   const list = groups.get(key)

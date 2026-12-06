@@ -1,0 +1,119 @@
+// Which outcomes wait for review (src/review.ts): the rule that reads a result's comment, the count of
+// the points whose latest result carries the mark, and the line that says it. Every comment, judge and
+// count here is invented.
+
+import { describe, expect, it } from "vitest"
+
+import type { Outcome, Point, Result } from "../src/model"
+import { isPendingReview, reviewWords, waitingForReview } from "../src/review"
+
+describe("a comment that marks its outcome as waiting for review", () => {
+  it("names a verdict in its first sentence and says it is pending my review", () => {
+    expect(isPendingReview("Passed, the verdict of the nightly check. Pending my review before sign-off.")).toBe(true)
+    expect(isPendingReview("Failed, the verdict of the nightly check. The total was wrong, so it is pending my review.")).toBe(true)
+  })
+
+  it("says anywhere that this outcome is the verdict of a judge, pending my review", () => {
+    expect(isPendingReview("The total matched the cart. This outcome is the verdict of the nightly check, pending my review.")).toBe(true)
+    expect(isPendingReview("Blocked, not called. This outcome is the verdict of the nightly check, pending my review.")).toBe(true)
+  })
+
+  it("starts its second sentence with Pending my review", () => {
+    expect(isPendingReview("The total matched the cart. Pending my review.")).toBe(true)
+    expect(isPendingReview("Blocked, not called. Pending my review of the setup.")).toBe(true)
+  })
+
+  it("is not pending when it starts Blocked, not called", () => {
+    expect(isPendingReview("Blocked, not called, so pending my review of the setup.")).toBe(false)
+  })
+
+  it("is not pending when its second sentence says who decided it", () => {
+    expect(isPendingReview("The total matched the cart. I decided it after the call, no longer pending my review.")).toBe(false)
+    expect(isPendingReview("The total matched the cart. Decided by Reviewer B, who cleared what was pending my review.")).toBe(false)
+  })
+
+  it("is otherwise pending only when it says pending my review, in any case", () => {
+    expect(isPendingReview("The total matched the cart, PENDING MY REVIEW.")).toBe(true)
+    expect(isPendingReview("pending my review")).toBe(true)
+    expect(isPendingReview("The total matched the cart. Pending review by the team.")).toBe(false)
+    expect(isPendingReview("Waiting for a test voucher from the payments team")).toBe(false)
+    expect(isPendingReview("")).toBe(false)
+  })
+
+  it("reads the rules that mark it before the ones that clear it", () => {
+    expect(isPendingReview("Blocked, not called, the verdict of the nightly check, pending my review.")).toBe(true)
+    expect(isPendingReview("Passed, the verdict of the nightly check. Decided by Reviewer B, pending my review.")).toBe(true)
+  })
+
+  it("ends a sentence only at a stop followed by a space", () => {
+    expect(isPendingReview("Blocked, not called! Pending my review.")).toBe(true)
+    expect(isPendingReview("Blocked, not called.Pending my review.")).toBe(false)
+    expect(isPendingReview("Passed on 4.2.3. Decided by Reviewer B. Pending my review.")).toBe(false)
+  })
+})
+
+const point = (id: number, outcome: Outcome): Point => ({
+  id, suiteId: 1, caseId: 100 + id, caseTitle: `Case ${id}`, configuration: "Chrome", tester: null, outcome,
+})
+
+const result = (id: number, pointId: number, outcome: Outcome, completed: string, comment: string): Result => ({
+  id, runId: 1, pointId, caseId: 100 + pointId, outcome, completed, configuration: "Chrome", build: null, comment, bugIds: [],
+})
+
+const PENDING = "This outcome is the verdict of the nightly check, pending my review."
+const EARLY = "2026-12-01T10:00:00.000Z"
+const LATE = "2026-12-02T10:00:00.000Z"
+
+describe("the outcomes waiting for review", () => {
+  it("counts the points whose latest result is marked, split by the point's outcome", () => {
+    const points = [point(1, "passed"), point(2, "passed"), point(3, "failed"), point(4, "blocked"), point(5, "passed")]
+    const results = [
+      result(11, 1, "passed", LATE, PENDING),
+      result(12, 2, "passed", LATE, "Pending my review."),
+      result(13, 3, "failed", LATE, PENDING),
+      result(14, 4, "blocked", LATE, PENDING),
+      result(15, 5, "passed", LATE, "Checked by hand."),
+    ]
+    expect(waitingForReview(points, results)).toEqual({ waiting: 4, of: 5, passed: 2, failed: 1, blocked: 1 })
+  })
+
+  it("reads only each point's latest result", () => {
+    const points = [point(1, "passed"), point(2, "failed")]
+    const results = [
+      result(11, 1, "failed", EARLY, PENDING),
+      result(12, 1, "passed", LATE, "Checked by hand."),
+      result(13, 2, "failed", LATE, PENDING),
+      result(14, 2, "passed", EARLY, "Checked by hand."),
+    ]
+    expect(waitingForReview(points, results)).toEqual({ waiting: 1, of: 2, passed: 0, failed: 1, blocked: 0 })
+  })
+
+  it("never counts a point not run or not applicable, nor counts it among the outcomes", () => {
+    const points = [point(1, "notRun"), point(2, "notApplicable"), point(3, "passed")]
+    const results = [result(11, 1, "notRun", LATE, PENDING), result(12, 2, "notApplicable", LATE, PENDING), result(13, 3, "passed", LATE, PENDING)]
+    expect(waitingForReview(points, results)).toEqual({ waiting: 1, of: 1, passed: 1, failed: 0, blocked: 0 })
+  })
+
+  it("counts none for a point with no result", () => {
+    expect(waitingForReview([point(1, "passed")], [])).toEqual({ waiting: 0, of: 1, passed: 0, failed: 0, blocked: 0 })
+  })
+})
+
+describe("the line that says how many outcomes wait for review", () => {
+  const waiting = (passed: number, failed: number, blocked: number, of: number) => ({ waiting: passed + failed + blocked, of, passed, failed, blocked })
+
+  it("gives the count of the outcomes and splits it by outcome", () => {
+    expect(reviewWords(waiting(2, 1, 0, 12))).toBe("3 of 12 outcomes are waiting for review: 2 passed and 1 failed.")
+    expect(reviewWords(waiting(4, 2, 1, 12))).toBe("7 of 12 outcomes are waiting for review: 4 passed, 2 failed and 1 blocked.")
+    expect(reviewWords(waiting(0, 0, 2, 9))).toBe("2 of 9 outcomes are waiting for review: 2 blocked.")
+  })
+
+  it("agrees with one outcome", () => {
+    expect(reviewWords(waiting(1, 0, 0, 12))).toBe("1 of 12 outcomes is waiting for review: 1 passed.")
+    expect(reviewWords(waiting(0, 1, 0, 1))).toBe("1 of 1 outcome is waiting for review: 1 failed.")
+  })
+
+  it("is empty when no outcome waits", () => {
+    expect(reviewWords(waiting(0, 0, 0, 12))).toBe("")
+  })
+})

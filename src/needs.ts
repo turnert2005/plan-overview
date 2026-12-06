@@ -2,7 +2,7 @@
 // cases, each with who owns the next step. Pure: no SDK, no DOM, no clock.
 
 import { holdsGoLive, isClosed } from "./gonogo"
-import { resultsByPoint, type Bug, type Outcome, type Person, type Point, type Result } from "./model"
+import { latestResult, resultsByPoint, type Bug, type Outcome, type Person, type Point, type Result } from "./model"
 
 export interface BugRow {
   bug: Bug
@@ -85,16 +85,9 @@ export function blockedList(points: readonly Point[], bugs: readonly Bug[], resu
     if (open.length) {
       waitsOn = open.map(bug => ({ kind: "bug", bug, owner: bug.assignedTo }))
     } else {
-      const text = latestOf(byPoint.get(p.id) ?? [])?.comment.trim() ?? ""
+      const text = latestResult(byPoint.get(p.id) ?? [])?.comment.trim() ?? ""
       waitsOn = [text ? { kind: "note", text, owner: p.tester } : { kind: "unknown", owner: p.tester }]
     }
     return { pointId: p.id, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, waitsOn }
   })
-}
-
-// The latest of a point's results, the first of those completed at the same time.
-function latestOf(results: readonly Result[]): Result | undefined {
-  let latest: Result | undefined
-  for (const r of results) if (!latest || r.completed > latest.completed) latest = r
-  return latest
 }
