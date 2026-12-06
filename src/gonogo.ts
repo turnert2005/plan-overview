@@ -2,6 +2,7 @@
 // reading of the settings a team saves per plan. Pure: no SDK, no DOM, no clock.
 
 import { passPercent, type Bug, type Counts } from "./model"
+import { percentWords } from "./words"
 
 export type Criterion =
   | { kind: "openBugs"; maxSeverity: number }
@@ -101,7 +102,7 @@ function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[]): C
         criterion,
         met: percent >= criterion.atLeast,
         rule: `At least ${criterion.atLeast}% of the points pass.`,
-        actual: `${percent}% of the points pass.`,
+        actual: `${percentWords(percent, counts.passed)} of the points pass.`,
       }
     }
     case "failed":

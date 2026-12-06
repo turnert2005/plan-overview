@@ -133,6 +133,11 @@ describe("the go/no-go", () => {
     expect(result.criteria[0]).toMatchObject({ met: false, actual: "0% of the points pass." })
   })
 
+  it("says less than 1% pass when one point of many passes", () => {
+    const result = goNoGo(settings([{ kind: "passRate", atLeast: 1 }]), counts({ passed: 1, failed: 199 }), [])
+    expect(result.criteria[0]).toMatchObject({ met: false, actual: "<1% of the points pass." })
+  })
+
   it("is No go on a plan with no point that applies, whatever its criteria say", () => {
     const empty = goNoGo(DEFAULT_SETTINGS, counts({}), [])
     expect(empty.criteria.every(c => c.met)).toBe(true)

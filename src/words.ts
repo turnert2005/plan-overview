@@ -80,10 +80,16 @@ export function countsWords(counts: Counts): string {
     .join(", ")
 }
 
+// A whole percent rounded down, as "<1%" when some of the points make it up, so a share is never read
+// as none.
+export function percentWords(percent: number, some: number): string {
+  return percent === 0 && some > 0 ? "<1%" : `${percent}%`
+}
+
 // "6 of 13 applicable points pass (46%)."
 export function passWords(counts: Counts, percent: number): string {
   const applicable = counts.total - counts.notApplicable
   if (counts.total === 0) return "The plan has no test points yet."
   if (applicable === 0) return "No point of the plan applies."
-  return `${counts.passed} of ${applicable} applicable ${applicable === 1 ? "point passes" : "points pass"} (${percent}%).`
+  return `${counts.passed} of ${applicable} applicable ${applicable === 1 ? "point passes" : "points pass"} (${percentWords(percent, counts.passed)}).`
 }

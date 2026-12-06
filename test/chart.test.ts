@@ -5,9 +5,11 @@ import { describe, expect, it } from "vitest"
 
 import { niceTicks, outcomeBar, spread, trendChart, trendTable } from "../src/chart"
 import { DEFAULT_SETTINGS } from "../src/gonogo"
+import { passPercent } from "../src/model"
 import { overview } from "../src/overview"
 import { SAMPLE_SINCE, samplePlan } from "../src/sample"
 import type { TrendDay } from "../src/trend"
+import { passWords } from "../src/words"
 
 const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].length
 
@@ -43,9 +45,19 @@ describe("the outcome bar", () => {
 
   it("gives each applicable outcome its share of the applicable points, so the shares match the pass line", () => {
     const bar = outcomeBar(counts)
-    for (const label of ["Passed 6 (46%)", "Failed 3 (23%)", "Blocked 3 (23%)", "Not run 1 (8%)", "Not applicable 1<"]) expect(bar).toContain(label)
-    expect(outcomeBar({ passed: 999, failed: 1, blocked: 0, notRun: 0, notApplicable: 0, total: 1000 })).toContain("Passed 999 (&gt;99%)")
+    for (const label of ["Passed 6 (46%)", "Failed 3 (23%)", "Blocked 3 (23%)", "Not run 1 (7%)", "Not applicable 1<"]) expect(bar).toContain(label)
+    expect(outcomeBar({ passed: 999, failed: 1, blocked: 0, notRun: 0, notApplicable: 0, total: 1000 })).toContain("Passed 999 (99%)")
     expect(outcomeBar({ passed: 999, failed: 1, blocked: 0, notRun: 0, notApplicable: 0, total: 1000 })).toContain("Failed 1 (&lt;1%)")
+  })
+
+  it("gives the same pass share as the pass line, for every count of up to 120 applicable points", () => {
+    for (let applicable = 1; applicable <= 120; applicable++) {
+      for (let passed = 0; passed <= applicable; passed++) {
+        const counts = { passed, failed: applicable - passed, blocked: 0, notRun: 0, notApplicable: 2, total: applicable + 2 }
+        const line = passWords(counts, passPercent(counts)).match(/\((.+)\)\.$/)![1]
+        expect(outcomeBar(counts)).toContain(`Passed ${passed} (${line.replace("<", "&lt;")})`)
+      }
+    }
   })
 
   it("mutes an outcome no point has, and makes each other outcome a button that shows its cases when asked", () => {

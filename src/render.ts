@@ -11,7 +11,7 @@ import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import type { Signoff } from "./signoff"
 import { daysBetween } from "./trend"
-import { configurationName, countsWords, dayWords, escapeHtml as esc, OUTCOME_WORDS, passWords, plural, spanWords, timeWords } from "./words"
+import { configurationName, countsWords, dayWords, escapeHtml as esc, OUTCOME_WORDS, passWords, percentWords, plural, spanWords, timeWords } from "./words"
 
 export const SECTIONS = [
   { id: "outcomes", title: "Outcomes" },
@@ -568,7 +568,7 @@ function buildsBody(d: Draw): string {
 function signoffRows(signoffs: readonly Signoff[], d: Draw): string[] {
   return signoffs.map(s =>
     `<tr><td>${esc(s.name)}</td><td>${esc(s.role)}</td><td>${esc(timeWords(s.at, d.locale, d.v.timeZone))}</td><td>${verdictWords(s.verdict)}</td>` +
-    `<td class="po-num">${s.passPercent}%</td><td>${esc(s.note)}</td></tr>`)
+    `<td class="po-num">${esc(percentWords(s.passPercent, s.counts.passed))}</td><td>${esc(s.note)}</td></tr>`)
 }
 
 const SIGNOFF_HEADS = heads("Name", "Role", "When", "Verdict") + `<th scope="col" class="po-num">Passing</th>` + heads("Note")

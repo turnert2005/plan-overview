@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { configurationName, countsWords, dayWords, escapeHtml, plural, shortDate, spanWords, timeWords } from "../src/words"
+import { configurationName, countsWords, dayWords, escapeHtml, passWords, percentWords, plural, shortDate, spanWords, timeWords } from "../src/words"
 
 describe("escaping", () => {
   it("escapes the five characters that can break out of text or an attribute", () => {
@@ -41,6 +41,14 @@ describe("counts", () => {
   it("names each outcome's count, and not applicable only when some are", () => {
     expect(countsWords({ passed: 6, failed: 3, blocked: 3, notRun: 1, notApplicable: 1, total: 14 })).toBe("6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable")
     expect(countsWords({ passed: 1, failed: 0, blocked: 0, notRun: 0, notApplicable: 0, total: 1 })).toBe("1 passed, 0 failed, 0 blocked, 0 not run")
+  })
+
+  it("says less than 1% when some points make up a share that rounds down to none", () => {
+    expect(percentWords(0, 0)).toBe("0%")
+    expect(percentWords(0, 1)).toBe("<1%")
+    expect(percentWords(99, 999)).toBe("99%")
+    expect(passWords({ passed: 1, failed: 199, blocked: 0, notRun: 0, notApplicable: 0, total: 200 }, 0)).toBe("1 of 200 applicable points pass (<1%).")
+    expect(passWords({ passed: 0, failed: 3, blocked: 0, notRun: 0, notApplicable: 0, total: 3 }, 0)).toBe("0 of 3 applicable points pass (0%).")
   })
 
   it("picks the word for one or many", () => {

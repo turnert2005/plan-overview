@@ -4,7 +4,7 @@
 
 import type { Counts, Outcome } from "./model"
 import { addDays, daysBetween, type Forecast, type TrendDay } from "./trend"
-import { OUTCOME_WORDS, OUTCOMES, countsWords, dayWords, escapeHtml, shortDate } from "./words"
+import { OUTCOME_WORDS, OUTCOMES, countsWords, dayWords, escapeHtml, percentWords, shortDate } from "./words"
 
 // The class that colors each outcome in the stylesheet.
 export const OUTCOME_CLASS: Record<Outcome, string> = {
@@ -25,11 +25,9 @@ export function legendHtml(items: readonly { cls: string; label: string; dashed?
 const BAR_WIDTH = 1000
 const BAR_GAP = 4
 
-// A share of the applicable points, never rounded to 0% or 100% when it is neither.
+// A share of the applicable points, rounded down as the pass line is, so 99.9 never reads as 100.
 function share(n: number, of: number): string {
-  if (n === 0 || of === 0) return "0%"
-  const percent = Math.round((100 * n) / of)
-  return percent === 0 ? "<1%" : percent === 100 && n < of ? ">99%" : `${percent}%`
+  return of === 0 ? "0%" : percentWords(Math.floor((100 * n) / of), n)
 }
 
 // The legend of the plan's outcomes: each one's count and its share of the applicable points, so the
