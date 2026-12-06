@@ -219,8 +219,8 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 26 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-05: sent version 1.1.0 and commit `befe9af`, the commit it was built from. |
 | 27 | Act on the four findings of the review of 1.1.0: a test of Try again, a met criterion that repeats its rule, the Bug title on a narrow page and the find box losing its text, test-first. | Done 2026-12-05 in code, as version 1.1.1. |
 | 28 | A live check of 1.1.1 on the dev copy shared with the sandbox, on Scott's word. | Done 2026-12-05 on the dev copy 1.1.3: the first read, Refresh and the Bugs tables passed, while a plan switch, the find box and Try again were not checked live. |
-| 29 | Publish the public 1.1.1, on Scott's word. | Waits on Scott. |
-| 30 | Send the Claude session that asked for the page the version and the commit. | Waits on task 29. |
+| 29 | Publish the public 1.1.1, on Scott's word. | Done 2026-12-05: version 1.1.1 is public and validated, and the dev copy is uninstalled from the sandbox. |
+| 30 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-05: sent version 1.1.1 and commit `9e01352`, the commit it was built from. |
 
 ## After 1.0.0
 
@@ -347,3 +347,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | With the hub near 775 and 630 px wide, a Bug's title kept about 170 and 165 px on two lines, and at 630 px the tables scrolled in their own boxes. |
 | 2026-12-05 | The sandbox holds one plan, so a plan switch and the find box, which shows from 8 plans, were not checked live, and the tests stand in for them. |
 | 2026-12-05 | Try again was not forced live, so the tests of `src/loading.ts` stand in for it. |
+| 2026-12-05 | The public 1.1.1 was built from commit `9e01352`, and the Marketplace validated it at 04:54:14 UTC on 2026-12-06 with the extension's flags Public and Validated. |
+| 2026-12-05 | The sandbox took 1.1.1 as an update with the same three scopes, its hub draws the sample plan, and the dev copy is uninstalled, so its nav shows one Test Plan Overview. |
