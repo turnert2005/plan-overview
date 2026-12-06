@@ -19,10 +19,11 @@ import {
 import { criteriaEntry, historyPatch, signoffEntry } from "./audit"
 import { draftOf, editorHtml, readDraft, settingsOf, type CriteriaDraft } from "./editor"
 import { isConflict, isMissing, messageOf } from "./errors"
+import { fitChart } from "./fit"
 import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "./gonogo"
 import type { Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
-import { ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, pageHtml, TABS, type CaseFilter, type Layout, type PageView, type TabId } from "./render"
+import { ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, pageHtml, TABS, trendFigure, type CaseFilter, type Layout, type PageView, type TabId } from "./render"
 import { addSignoff, makeSignoff, readSignoffs } from "./signoff"
 import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
 import { escapeHtml } from "./words"
@@ -68,6 +69,7 @@ interface Loaded {
 const root = (): HTMLElement => document.getElementById("root") as HTMLElement
 let loaded: Loaded | null = null
 let current: Overview | null = null
+let chartWatch: ResizeObserver | null = null
 let layout: Layout = "page"
 let tab: TabId = "summary"
 let signoffDraft: PageView["signoff"]
@@ -380,6 +382,9 @@ function draw(focus?: string): void {
   if (!loaded) return
   current = overview(loaded.facts, loaded.settings, loaded.since)
   root().innerHTML = pageHtml(current, view(loaded))
+  chartWatch?.disconnect()
+  const shown = current
+  chartWatch = fitChart(root().querySelector(".po-chart"), width => trendFigure(shown, navigator.language, width))
   if (focus) root().querySelector<HTMLElement>(focus)?.focus()
   SDK.resize()
 }

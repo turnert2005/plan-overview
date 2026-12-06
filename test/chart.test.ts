@@ -107,6 +107,20 @@ describe("the trend chart", () => {
     expect(trendChart(days.slice(0, 1), null, null)).toBe("")
   })
 
+  it("is drawn at the width it is given, a unit to a pixel, and no narrower than 400", () => {
+    const viewBox = (width?: number) => /viewBox="0 0 (\d+) (\d+)"/.exec(trendChart(days, o.forecast, "2026-12-11", "en-US", width))!.slice(1).map(Number)
+    expect(viewBox()).toEqual([960, 240])
+    expect(viewBox(1400)).toEqual([1400, 320])
+    expect(viewBox(640.4)).toEqual([640, 220])
+    expect(viewBox(250)).toEqual([400, 220])
+  })
+
+  it("shows fewer dates on a narrow chart, so none run into another", () => {
+    const dates = (width: number) => count(trendChart(days, o.forecast, "2026-12-11", "en-US", width), /<text class="po-axis" x="[\d.]+" y="\d+" text-anchor="middle">/g)
+    expect(dates(400)).toBeLessThan(dates(960))
+    expect(dates(400)).toBeGreaterThanOrEqual(2)
+  })
+
   it("has a table of the same days, in date order", () => {
     const table = trendTable(days)
     expect(table).toContain("<summary>Show the trend as a table</summary>")

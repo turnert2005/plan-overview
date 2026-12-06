@@ -97,8 +97,10 @@ export function niceTicks(top: number): number[] {
   return ticks.filter((_, i) => i === 0 || ticks[i - 1] < max)
 }
 
-const W = 960
-const H = 240
+// The width the chart is drawn at when the page does not know its room, and the narrowest it draws
+// at before it scales down whole. Drawn at its room, a unit is a pixel, so its words keep their size.
+export const TREND_WIDTH = 960
+const NARROWEST = 400
 const LEFT = 40
 const RIGHT = 110
 const TOP = 24
@@ -117,8 +119,11 @@ export const trendLegend = (forecast: boolean): string =>
 // The plan's outcomes by day as one line each, reaching to the end date with the forecast of passed
 // points dashed. A day's counts show on hover, and the table beside the chart holds every number.
 // Nothing is drawn with fewer than two days.
-export function trendChart(days: readonly TrendDay[], forecast: Forecast | null, endDate: string | null, locale = "en-US"): string {
+export function trendChart(days: readonly TrendDay[], forecast: Forecast | null, endDate: string | null, locale = "en-US", width = TREND_WIDTH): string {
   if (days.length < 2) return ""
+  const W = Math.max(NARROWEST, Math.round(width))
+  // A quarter as high as it is wide, between 220 and 320, so a wide chart is not flat.
+  const H = Math.min(320, Math.max(220, Math.round(W / 4)))
   const first = days[0].date
   const last = days[days.length - 1]
   const end = endDate && endDate > last.date ? endDate : last.date
@@ -135,7 +140,9 @@ export function trendChart(days: readonly TrendDay[], forecast: Forecast | null,
     `<line class="po-grid" x1="${LEFT}" x2="${W - RIGHT}" y1="${num(y(t))}" y2="${num(y(t))}"/>` +
     `<text class="po-axis" x="${LEFT - 8}" y="${num(y(t) + 4)}" text-anchor="end">${t}</text>`).join("")
 
-  const step = [1, 2, 7, 14, 28, 56, 112].find(s => span / s <= 8) ?? 182
+  // A date at most every 100 units, so the dates never run into each other on a narrow chart.
+  const most = Math.max(2, Math.floor(plotW / 100))
+  const step = [1, 2, 7, 14, 28, 56, 112].find(s => span / s <= most) ?? 182
   const xTicks: string[] = []
   for (let d = first; d < end; d = addDays(d, step)) if (x(end) - x(d) >= 48) xTicks.push(d)
   xTicks.push(end)

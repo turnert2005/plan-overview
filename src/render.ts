@@ -3,7 +3,7 @@
 // HTML, and every text from Azure DevOps or from a team is escaped. The hub (src/hub.ts) wires the
 // controls through their data attributes.
 
-import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable } from "./chart"
+import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable, TREND_WIDTH } from "./chart"
 import { holdsGoLive, isClosed, type CriterionResult } from "./gonogo"
 import { safeHtml } from "./html"
 import { suiteTotals, type Counts, type Outcome, type Person, type PlanInfo } from "./model"
@@ -394,6 +394,10 @@ function casesHtml(d: Draw): string {
     `<div class="po-tablebox" id="po-cases-box" tabindex="0" role="region" aria-label="Cases">${t.html}</div></details>`
 }
 
+// The trend chart alone at a given width, so the hub can draw it again to fit its room.
+export const trendFigure = (o: Overview, locale: string, width = TREND_WIDTH): string =>
+  o.facts.trend ? trendChart(o.facts.trend, o.forecast, o.facts.plan.endDate, locale, width) : ""
+
 function trendBody(d: Draw): string {
   const { o, locale } = d
   const days = o.facts.trend
@@ -407,7 +411,7 @@ function trendBody(d: Draw): string {
     : end
       ? "The plan's end date has passed, so there is no forecast."
       : "The plan has no end date, so there is no forecast."
-  return `<p class="po-intro">${words}</p>${trendLegend(f !== null)}<div class="po-chart">${trendChart(days, f, end, locale)}</div>${trendTable(days, locale)}`
+  return `<p class="po-intro">${words}</p>${trendLegend(f !== null)}<div class="po-chart">${trendFigure(o, locale)}</div>${trendTable(days, locale)}`
 }
 
 // A Bug's cases one to a line, and past three behind a count that opens, so a long list does not

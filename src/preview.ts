@@ -3,14 +3,16 @@
 // ?layout=tabs&tab=bugs shows the tab view on its Bugs tab, ?open=cases opens the list of cases, and
 // ?print shows the sign-off sheet.
 
+import { fitChart } from "./fit"
 import { DEFAULT_SETTINGS } from "./gonogo"
 import { overview } from "./overview"
-import { isTabId, pageHtml } from "./render"
+import { isTabId, pageHtml, trendFigure } from "./render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "./sample"
 
 const query = new URLSearchParams(location.search)
 const tab = query.get("tab")
-const html = pageHtml(overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE), {
+const o = overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE)
+const html = pageHtml(o, {
   layout: query.get("layout") === "tabs" ? "tabs" : "page",
   tab: isTabId(tab) ? tab : "summary",
   plans: [{ id: 41, name: "Checkout release" }, { id: 42, name: "Loyalty release" }],
@@ -30,4 +32,5 @@ for (const id of ["light", "dark"]) {
   el.classList.toggle("po-dark", id === "dark")
   el.classList.toggle("po-printing", query.has("print"))
   el.innerHTML = html
+  fitChart(el.querySelector(".po-chart"), width => trendFigure(o, "en-US", width))
 }
