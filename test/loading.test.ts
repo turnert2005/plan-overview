@@ -1,0 +1,210 @@
+// How the page reads a plan (src/loading.ts): Try again after a first read fails, a read started later
+// winning over one still running, and a read that fails after a good one keeping the page. Every plan
+// and error here is invented.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { readFailureWords } from "../src/errors"
+import { planLoads, type PlanScreen, type ReadPlan } from "../src/loading"
+import { messageHtml } from "../src/render"
+
+interface Plan {
+  id: number
+  name: string
+}
+
+// A read the test answers by hand, one at a time, in any order.
+function reads() {
+  const asked: (number | null)[] = []
+  const pending: { resolve: (plan: Plan | null) => void; reject: (error: unknown) => void }[] = []
+  const read: ReadPlan<Plan> = requested => {
+    asked.push(requested)
+    return new Promise((resolve, reject) => pending.push({ resolve, reject }))
+  }
+  return { read, asked, pending }
+}
+
+// A screen that records what the page would show.
+function screen() {
+  let shown: Plan | null = null
+  const seen: string[] = []
+  const s: PlanScreen<Plan> = {
+    shownId: () => shown?.id ?? null,
+    reading: () => seen.push("reading"),
+    busy: again => seen.push(again ? "busy again" : "busy other"),
+    progress: (done, total) => seen.push(`progress ${done} of ${total}`),
+    show: (plan, again, focus) => {
+      shown = plan
+      seen.push(`show ${plan.name}${again ? " again" : ""}${focus ? ` focus ${focus}` : ""}`)
+    },
+    keep: (problem, again) => seen.push(`keep${again ? " again" : ""}: ${problem}`),
+    failed: words => seen.push(`failed: ${words}`),
+  }
+  return { s, seen }
+}
+
+const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+const last = (seen: string[]) => seen[seen.length - 1]
+const DOWN = new Error("The service is not available.")
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined)
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+describe("Try again", () => {
+  it("is offered when the first read fails, with why", async () => {
+    const r = reads()
+    const { s, seen } = screen()
+    const loads = planLoads(r.read, s)
+    const done = loads.load(7)
+    expect(loads.isReading()).toBe(true)
+    r.pending[0].reject(DOWN)
+    await done
+    expect(seen).toEqual(["reading", `failed: ${readFailureWords(DOWN, "the plan")}`])
+    expect(loads.isReading()).toBe(false)
+  })
+
+  it("reads the plan of the failed read again and draws it", async () => {
+    const r = reads()
+    const { s, seen } = screen()
+    const loads = planLoads(r.read, s)
+    const first = loads.load(7)
+    r.pending[0].reject(DOWN)
+    await first
+    const again = loads.retry()
+    r.pending[1].resolve({ id: 7, name: "Checkout release" })
+    await again
+    expect(r.asked).toEqual([7, 7])
+    expect(seen.slice(2)).toEqual(["reading", "show Checkout release"])
+  })
+
+  it("reads the plan changed last again when the failed read had no plan in its link", async () => {
+    const r = reads()
+    const { s } = screen()
+    const loads = planLoads(r.read, s)
+    const first = loads.load(null)
+    r.pending[0].reject(DOWN)
+    await first
+    void loads.retry()
+    expect(r.asked).toEqual([null, null])
+  })
+
+  it("is offered again when the read again fails too", async () => {
+    const r = reads()
+    const { s, seen } = screen()
+    const loads = planLoads(r.read, s)
+    const first = loads.load(7)
+    r.pending[0].reject(DOWN)
+    await first
+    const second = loads.retry()
+    r.pending[1].reject(DOWN)
+    await second
+    const third = loads.retry()
+    r.pending[2].resolve({ id: 7, name: "Checkout release" })
+    await third
+    expect(r.asked).toEqual([7, 7, 7])
+    expect(seen.filter(line => line.startsWith("failed"))).toHaveLength(2)
+    expect(last(seen)).toBe("show Checkout release")
+  })
+
+  it("does nothing while a read runs", async () => {
+    const r = reads()
+    const { s, seen } = screen()
+    const loads = planLoads(r.read, s)
+    const first = loads.load(7)
+    r.pending[0].reject(DOWN)
+    await first
+    const again = loads.retry()
+    await loads.retry()
+    await loads.retry()
+    expect(r.asked).toEqual([7, 7])
+    r.pending[1].resolve({ id: 7, name: "Checkout release" })
+    await again
+    expect(seen.filter(line => line === "reading")).toHaveLength(2)
+  })
+
+  it("draws as a button that names what it does, under the reason, which is escaped", () => {
+    expect(messageHtml("It failed: <b>.", true, true)).toBe(
+      '<p class="po-status" role="alert">It failed: &lt;b&gt;.</p><button type="button" data-action="retry">Try again</button>',
+    )
+    expect(messageHtml("This project has no test plans yet.")).toBe('<p class="po-status" role="status">This project has no test plans yet.</p>')
+  })
+})
+
+describe("a plan read while a page is drawn", () => {
+  async function drawn(r: ReturnType<typeof reads>, s: PlanScreen<Plan>) {
+    const loads = planLoads(r.read, s)
+    const first = loads.load(7)
+    r.pending[0].resolve({ id: 7, name: "Checkout release" })
+    await first
+    return loads
+  }
+
+  it("keeps the page and says why when the read fails, until a read succeeds", async () => {
+    const r = reads()
+    const { s, seen } = screen()
+    const loads = await drawn(r, s)
+    const again = loads.load(7, "refresh")
+    r.pending[1].reject(DOWN)
+    await again
+    expect(seen.slice(2)).toEqual(["busy again", `keep again: ${readFailureWords(DOWN, "the plan again")} The page still shows what it read before.`])
+    const other = loads.load(8)
+    r.pending[2].reject(DOWN)
+    await other
+    expect(last(seen)).toBe(`keep: ${readFailureWords(DOWN, "the plan you chose")} The page still shows what it read before.`)
+  })
+
+  it("draws only the read started last when an earlier one answers later", async () => {
+    const r = reads()
+    const { s, seen } = screen()
+    const loads = await drawn(r, s)
+    const slow = loads.load(8)
+    const fast = loads.load(9, "picker")
+    r.pending[2].resolve({ id: 9, name: "Loyalty release" })
+    await fast
+    expect(loads.isReading()).toBe(false)
+    r.pending[1].resolve({ id: 8, name: "Old release" })
+    await slow
+    await settle()
+    expect(seen.filter(line => line.startsWith("show"))).toEqual(["show Checkout release", "show Loyalty release focus picker"])
+  })
+
+  it("says the same plan was read again, so the page keeps its place", async () => {
+    const r = reads()
+    const { s, seen } = screen()
+    const loads = await drawn(r, s)
+    const again = loads.load(7)
+    r.pending[1].resolve({ id: 7, name: "Checkout release" })
+    await again
+    expect(last(seen)).toBe("show Checkout release again")
+  })
+
+  it("shows how far the read has come only for the read started last", async () => {
+    const progress: ((done: number, total: number) => void)[] = []
+    const { s, seen } = screen()
+    const loads = planLoads<Plan>((_, onRun) => {
+      progress.push(onRun)
+      return new Promise(() => undefined)
+    }, s)
+    void loads.load(7)
+    void loads.load(8)
+    progress[0](1, 4)
+    progress[1](2, 4)
+    expect(seen.filter(line => line.startsWith("progress"))).toEqual(["progress 2 of 4"])
+  })
+
+  it("leaves the screen to the read when it finds nothing to draw", async () => {
+    const r = reads()
+    const { s, seen } = screen()
+    const loads = planLoads(r.read, s)
+    const first = loads.load(null)
+    r.pending[0].resolve(null)
+    await first
+    expect(seen).toEqual(["reading"])
+    expect(loads.isReading()).toBe(false)
+  })
+})

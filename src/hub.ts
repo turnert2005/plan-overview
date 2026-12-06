@@ -18,19 +18,19 @@ import {
 } from "./adapt"
 import { criteriaEntry, historyPatch, signoffEntry } from "./audit"
 import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaDraft } from "./editor"
-import { isConflict, isMissing, messageOf, readFailureWords } from "./errors"
+import { isConflict, isMissing, messageOf } from "./errors"
 import { fitChart } from "./fit"
 import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "./gonogo"
+import { planLoads } from "./loading"
 import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
 import { allPages, answered, READS_AT_ONCE, runProgressWords, runResults, tracked, whileAnswering } from "./reads"
 import {
-  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, trendFigure, type CaseFilter, type Layout,
+  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, trendFigure, type CaseFilter, type Layout,
   type PageView, type TabId,
 } from "./render"
 import { addSignoff, makeSignoff, readSignoffs } from "./signoff"
 import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
-import { escapeHtml } from "./words"
 
 // The collections of the extension's data storage, each with one document per plan, keyed by its id.
 const SETTINGS = "plan-settings"
@@ -82,10 +82,6 @@ let cases: CaseFilter = ANY_CASE
 // What the viewer typed in the box that finds a plan, kept across drawings and plans.
 let planFind = ""
 const opened = new Set<string>()
-let loads = 0
-let reading = false
-// The plan to read again when the first read failed.
-let retryPlan: number | null = null
 // Why the last read failed while the page kept what it read before, until a read succeeds.
 let readProblem: string | undefined
 let saving = false
@@ -93,8 +89,7 @@ let saving = false
 // Shows one sentence in place of the page, and a way to try again when a read failed.
 function showMessage(text: string, alert = false, retry = false): void {
   root().classList.remove("po-busy")
-  root().innerHTML = `<p class="po-status" role="${alert ? "alert" : "status"}">${escapeHtml(text)}</p>` +
-    (retry ? '<button type="button" data-action="retry">Try again</button>' : "")
+  root().innerHTML = messageHtml(text, alert, retry)
   if (retry) root().querySelector<HTMLElement>('[data-action="retry"]')?.focus()
 }
 
@@ -368,37 +363,24 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   }
 }
 
-// Reads a plan and draws it. A read started later wins over one still running. A page already drawn
-// stays on screen while it reads, and when it reads the same plan again it keeps its place. When that
-// read fails, the page keeps what it read before and says why.
-async function load(requested: number | null, focus?: string): Promise<void> {
-  const mine = ++loads
-  const again = loaded !== null && requested === loaded.facts.plan.id
-  if (loaded) showBusy(again ? "Reading the plan again." : "Reading the plan you chose.")
-  else showReading()
-  reading = true
-  const onRun = (done: number, total: number) => {
-    if (mine === loads) showProgress(runProgressWords(done, total))
-  }
-  try {
-    const data = await whileAnswering(readPlan(requested, onRun), QUIET_MS)
-    if (mine !== loads || !data) return
+// Reads a plan and draws it, as src/loading.ts says. A page already drawn stays on screen while it
+// reads, and when it reads the same plan again it keeps its place.
+const plans = planLoads<Loaded>((requested, onRun) => whileAnswering(readPlan(requested, onRun), QUIET_MS), {
+  shownId: () => loaded?.facts.plan.id ?? null,
+  reading: showReading,
+  busy: again => showBusy(again ? "Reading the plan again." : "Reading the plan you chose."),
+  progress: (done, total) => showProgress(runProgressWords(done, total)),
+  show: (data, again, focus) => {
     loaded = data
     readProblem = undefined
     draw(focus, again)
-  } catch (error) {
-    if (mine !== loads) return
-    console.error("Test Plan Overview could not read the plan.", error)
-    if (!loaded) {
-      retryPlan = requested
-      return showMessage(readFailureWords(error, "the plan"), true, true)
-    }
-    readProblem = `${readFailureWords(error, again ? "the plan again" : "the plan you chose")} The page still shows what it read before.`
+  },
+  keep: (problem, again, focus) => {
+    readProblem = problem
     draw(focus, again)
-  } finally {
-    if (mine === loads) reading = false
-  }
-}
+  },
+  failed: words => showMessage(words, true, true),
+})
 
 // ---- Drawing ----
 
@@ -611,7 +593,7 @@ function showCases(outcome: CaseFilter["outcome"]): void {
 function onClick(event: MouseEvent): void {
   const button = (event.target as HTMLElement).closest("button")
   if (button?.dataset.action === "retry") {
-    if (!reading) void load(retryPlan)
+    void plans.retry()
     return
   }
   if (!button || !loaded) return
@@ -626,8 +608,8 @@ function onClick(event: MouseEvent): void {
   } else if (action === "filter" && isCaseOutcome(button.dataset.outcome)) {
     showCases(button.dataset.outcome)
   } else if (action === "refresh") {
-    if (reading) return
-    void load(loaded.facts.plan.id, '[data-action="refresh"]')
+    if (plans.isReading()) return
+    void plans.load(loaded.facts.plan.id, '[data-action="refresh"]')
   } else if (action === "edit") {
     drawEditor(draftOf(loaded.settings))
   } else if (action === "print") {
@@ -675,7 +657,7 @@ function choosePlan(planId: number): void {
   signoffDraft = undefined
   cases = ANY_CASE
   void keepPlanInUrl(planId)
-  void load(planId, "[data-plan]")
+  void plans.load(planId, "[data-plan]")
 }
 
 // Keeps which parts the viewer opened, by their data-keep key. A details element's toggle event does
@@ -748,7 +730,7 @@ async function main(): Promise<void> {
   document.addEventListener("keydown", onKeyDown)
   const [view, query] = await Promise.all([readView(), queryValues()])
   layout = view
-  const first = load(planIdOf(query))
+  const first = plans.load(planIdOf(query))
   await Promise.race([first, new Promise(resolve => setTimeout(resolve, SHOW_PAGE_AFTER_MS))])
   await SDK.notifyLoadSucceeded()
   await first

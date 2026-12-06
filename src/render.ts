@@ -93,6 +93,11 @@ interface Draw {
   cases: boolean
 }
 
+// One sentence in place of the page, as an alert when something failed, and Try again when a read failed.
+export const messageHtml = (text: string, alert = false, retry = false): string =>
+  `<p class="po-status" role="${alert ? "alert" : "status"}">${esc(text)}</p>` +
+  (retry ? '<button type="button" data-action="retry">Try again</button>' : "")
+
 export function pageHtml(o: Overview, view: PageView): string {
   const d: Draw = { o, v: view, locale: view.locale ?? "en-US", url: view.workItemUrl, cases: o.suites.some(s => s.cases.length > 0) }
   const alert = view.alert ? `<p class="po-errors" role="alert">${esc(view.alert)}</p>` : ""
