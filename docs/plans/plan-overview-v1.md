@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-05
+lastUpdated: 2026-12-06
 owner: Scott Turner
 ---
 
@@ -48,6 +48,9 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 27 | The name | Scott, 2026-12-05: the extension and its hub are named Test Plan Overview, since Plan Overview reads as generic for a page about one test plan. The id stays `plan-overview`, so the new name reaches every organization that installed it as an update. |
 | 28 | Outcomes that wait for review | Scott, 2026-12-05, relayed by the Claude session that asked for the page: the pass line and its rate stay as Azure DevOps counts them, and under the pass bar one line says how many outcomes wait for review, by outcome, with no line when none does. The mark lives only in the comment of each point's latest result, and the words stay generic. |
 | 29 | Outcomes waiting for review at sign-off | Scott, 2026-12-06: the sign-off form shows the line above Sign off, each new sign-off saves the count, and its Discussion entry and the sign-offs table say it. Sign-offs saved before stay readable and show no count. |
+| 30 | Results by build | Scott, 2026-12-06, relayed by another Claude session: each build's row counts each point's latest result in that build, so a point run twice in one build counts once. |
+| 31 | The Builds tab | Scott, 2026-12-06, relayed by another Claude session: Builds and configurations is hidden when a plan has one build and one configuration. |
+| 32 | Bugs under the plan's linked work items | Scott, 2026-12-06, relayed by the Claude session that asked for the page: a Bug whose parent is a work item linked to the plan counts as found, so the exit criteria decide whether it holds. The page names the work item it sits under, and a Bug that also links a case or result counts once. A No go on a plan already released, a waiver per Bug and which sign-off is the one of record stay undecided, and none is built. |
 
 ## Layout
 
@@ -78,7 +81,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | 6 | Blocked | Each blocked case, what it waits on and who owns that. |
 | 7 | Linked work items | The work items linked to the plan, of any type, with how many of each type. |
 | 8 | Since yesterday | The outcomes and Bug states that changed since the day before. |
-| 9 | Builds and configurations | The build of each result, and outcomes by configuration when the plan has more than one. |
+| 9 | Builds and configurations | Each point's latest outcome in each build and on each configuration, when the plan has more than one build or configuration. |
 | 10 | Sign-off | Who signed off, when and on what counts, with a print view. |
 
 | # | Section | Source |
@@ -86,7 +89,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | 1 | Go/no-go | The test plan, its points and its Bugs, with the criteria from extension data storage. |
 | 2 | Outcomes | The plan's suites and test points, and the results of the plan's test runs. |
 | 3 | Trend | The Analytics entity set `TestPointHistorySnapshot`, filtered by plan and date and grouped by day and outcome. |
-| 4 | Bugs | The links of the plan's test cases and the Bugs associated with the plan's results. |
+| 4 | Bugs | The links of the plan's test cases, the Bugs associated with the plan's results and the children of the work items linked to the plan. |
 | 5 | Retest queue | The Bugs of section 4 and the setting for the ready-for-retest state. |
 | 6 | Blocked | The blocked points, their cases' open Bugs and their latest results. |
 | 7 | Linked work items | The links of the test plan's own work item. |
@@ -97,8 +100,8 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 ## Rules
 
 - A Bug is a work item of a type in the Bug category of its project, so the rule fits any process.
-- A Bug is one the plan found when one of the plan's results is associated with it, and only such a Bug can hold the go-live.
-- A Bug that a case links by Tests, Tested By or Related, with no result of the plan associated with it, is listed under test and does not hold the go-live.
+- A Bug is one the plan found when one of the plan's results is associated with it, or when its parent is a work item linked to the plan, and only such a Bug can hold the go-live.
+- A Bug that a case links by Tests, Tested By or Related, with no result of the plan associated with it and no parent among the work items linked to the plan, is listed under test and does not hold the go-live.
 - A Bug is Closed when its state is in the Completed or Removed category of its type, so a Resolved Bug still holds until it is Closed.
 - A Bug's severity is the number at the start of its Severity value, so `2 - High` is 2.
 - A Bug holds the go-live when its severity is at or above the criterion's level and it is not Closed.
@@ -111,6 +114,8 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - A point whose suite was deleted while the page read the plan counts under the top suite, so the suite rows add up to the plan.
 - A run is a roll-up when it has a result for every point the other runs ran, each with an outcome another run has for that point, on the same build or with no build.
 - A roll-up run is left out of the Builds table, each case's runs and since yesterday, while the Bugs found still come from every result.
+- Each build's row counts each point's latest result in that build.
+- Builds and configurations shows only when a plan has more than one build or configuration.
 - Runs are weighed from the newest, so of two runs that record the same the older stays.
 - A run of only some of the points is never a roll-up, so a retest keeps its place in each case's runs.
 - Bugs rank by the number of cases they hold failed or blocked, then open before Closed, then by severity, then by id.
@@ -229,6 +234,9 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 34 | Show and record the outcomes waiting for review at sign-off, as decision 29 rules, test-first. | Done 2026-12-06 in code, as version 1.3.0. |
 | 35 | Publish 1.3.0, on Scott's word. | Done 2026-12-06: version 1.3.0 is public and validated, with no dev copy first, since no sandbox outcome waits for review. |
 | 36 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-06: sent version 1.3.0 and commit `96fa733`, the commit it was built from. |
+| 37 | Count each point's latest result in each build, hide Builds and configurations when a plan has one of each, and count a Bug under a work item linked to the plan as found, as decisions 30 to 32 rule. | Done 2026-12-06 in code, as version 1.4.0. |
+| 38 | Publish 1.4.0, on Scott's word. | Open. |
+| 39 | Send the Claude sessions that asked for the change the version and the commit. | Open. |
 
 ## After 1.0.0
 
@@ -376,3 +384,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | The new sign-off items have no live check, since a check that records a sign-off waits for Scott's word. |
 | 2026-12-06 | The session that asked for the page checked 1.3.0 live in its own organization on one plan with nothing recorded, where the form's sentence and its line above Sign off matched the pass bar and its own count. |
 | 2026-12-06 | The print sheet has no live check, and the preview printed at a Letter page's width shows its Waiting for review column with no overflow. |
+| 2026-12-06 | The page reads the work items linked to the plan with their links, in parallel with the cases, and only a child of a type in the Bug category counts, so a Task under a linked story adds nothing. |
+| 2026-12-06 | Another Claude session found that the Parent rule adds no Bug to a plan in its own organization whose linked work items have only Tasks as children. |
+| 2026-12-06 | A viewer on Builds and configurations who opens a plan with one build and one configuration lands on the Summary, and the arrow keys skip the hidden tab. |
+| 2026-12-06 | The sandbox's plan has two configurations, so its page still shows Builds and configurations and that listing screenshot stays true. |
+| 2026-12-06 | The Parent rule has no live check yet, since a check needs a Bug filed under a work item linked to a plan. |
