@@ -54,6 +54,8 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 33 | Retest by result | Scott, 2026-12-06: the retest queue matches a Bug a test found only to the points whose results found it, and a Bug only linked to a case to every point of that case. |
 | 34 | Configurations in the Bugs view | Scott, 2026-12-06: when a plan has more than one configuration, the Bugs view names, case by case, the configurations where a test found each Bug. |
 | 35 | The review line | Scott, 2026-12-06: the band says "N of M outcomes are provisional until someone reviews them", by outcome, then that a result leaves this count when its comment says who decided it, and lists the waiting cases, linked, when there are ten or fewer, or past ten links to them under a new Waiting for review filter. |
+| 36 | Blocked by configuration | Scott, 2026-12-06: the blocked list takes decision 33's rule, so a blocked point waits only on the open Bugs a result of that point found, or on an open Bug only linked to its case. |
+| 37 | A closed plan | Scott, 2026-12-06: when a plan's state is Inactive, the band says "Closed" and the end date in place of Go or No go, with the criteria still listed as they stood. This settles the No go on a plan already released that decision 32 left open, while a waiver per Bug and which sign-off is the one of record stay undecided and unbuilt. |
 
 ## Layout
 
@@ -242,8 +244,10 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 38 | Publish 1.4.0, on Scott's word. | Done 2026-12-06: version 1.4.0 is public and validated, with no dev copy first, since the sandbox has no Bug under a linked work item. |
 | 39 | Send the Claude sessions that asked for the change the version and the commit. | Done 2026-12-06: sent version 1.4.0 and commit `2472268`, the commit it was built from. |
 | 40 | Retest by result, name the configurations in the Bugs view and list the outcomes waiting for review, as decisions 33 to 35 rule. | Done 2026-12-06 in code, as version 1.5.0. |
-| 41 | Publish 1.5.0, on Scott's word. | Waits on Scott's word. |
+| 41 | Publish 1.5.0, on Scott's word. | Scott gave the word 2026-12-06, with a dev copy first so the Bugs listing screenshot can be retaken. |
 | 42 | Send the Claude sessions that asked for the change the version and the commit. | Waits on task 41. |
+| 43 | Apply the retest rule to the blocked list and show a plan set Inactive as Closed, as decisions 36 and 37 rule. | Done 2026-12-06 in code, as version 1.5.0. |
+| 44 | Publish a dev copy of 1.5.0 to the sandbox and retake the Bugs listing screenshot from it. | Waits on a Chrome profile signed in only as the sandbox owner. |
 
 ## After 1.0.0
 
@@ -409,3 +413,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | In the preview, the band lists the waiting cases at 360 and 1280 pixels wide with no overflow, and both page audits find no problems. |
 | 2026-12-06 | The sandbox's plan has two configurations, so the Bugs listing screenshot may show a configuration after each case once 1.5.0 is live and may need a retake. |
 | 2026-12-06 | None of the 1.5.0 changes has a live check yet. |
+| 2026-12-06 | Decision 36 closes the blocked-list gap, so the sample's blocked Edge point, whose case's Bug was found on Chrome, now says that no open Bug or comment says what it waits on. |
+| 2026-12-06 | The Closed band reads the state of the plan Azure DevOps returns, and a plan closed before its end date says only "Closed", since the page cannot tell the day it closed. |
+| 2026-12-06 | The sign-off form still records the computed verdict for a closed plan, since which sign-off is the one of record stays undecided. |
+| 2026-12-06 | In the preview, a closed sample plan draws its band in gray at 360 and 1280 pixels wide in both themes, and both page audits find no problems on the open sample. |
+| 2026-12-06 | 324 tests pass. |
