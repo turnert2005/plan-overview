@@ -26,6 +26,8 @@ body,
   --po-failed: #dc3c3d;
   --po-blocked: #f2a600;
   --po-notrun: #8a8a8a;
+  /* A fill under white text: darker than failed, so a count on it reads at 5.2 to 1. */
+  --po-alert: #c93636;
   --po-na: rgba(var(--palette-neutral-20, 200, 200, 200), 1);
   --po-text: var(--text-primary-color, rgba(0, 0, 0, 0.9));
   --po-muted: var(--text-secondary-color, rgba(0, 0, 0, 0.55));
@@ -229,20 +231,60 @@ textarea {
   vertical-align: 1px;
 }
 
+.po-badge-alert {
+  background: var(--po-alert);
+  color: #fff;
+}
+
+/* A button that reads as a link, for a count that shows the cases behind it. */
+.po-linkish {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--po-link);
+  font-weight: inherit;
+  text-align: left;
+}
+
+.po-linkish:hover {
+  background: none;
+  text-decoration: underline;
+}
+
 /* ---- The go/no-go ---- */
 
-.po-gonogo {
+/* The verdict and the plan's dates on the left, the pass line and the bar on the right, marked at its
+   start in the color of the verdict. Below it, the criteria. */
+.po-band {
   display: grid;
-  grid-template-columns: minmax(260px, 2fr) 3fr;
-  gap: 16px 40px;
+  grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 12px 40px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--po-line);
+  border-left: 4px solid var(--po-failed);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+
+.po-band.po-go {
+  border-left-color: var(--po-passed);
+}
+
+.po-decision,
+.po-facts {
+  min-width: 0;
 }
 
 .po-verdict {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin: 0 0 14px;
-  font-size: 26px;
+  gap: 6px 10px;
+  margin: 0 0 6px;
+  font-size: 24px;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -254,8 +296,8 @@ textarea {
 }
 
 .po-verdict .po-icon {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
 }
 
 .po-icon-yes circle {
@@ -274,6 +316,33 @@ textarea {
   stroke-linejoin: round;
 }
 
+/* The days past the end date, in the amber of a warning, with dark text that reads at 6 to 1 or more. */
+.po-chip {
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: var(--po-blocked);
+  color: #1f1f1f;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.po-meta {
+  margin: 0;
+  color: var(--po-muted);
+}
+
+.po-pass {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.po-facts .po-legend {
+  margin-bottom: 0;
+}
+
+/* Each criterion's result first, its rule under it, the unmet ones first. */
 .po-criteria {
   list-style: none;
   margin: 0;
@@ -281,42 +350,35 @@ textarea {
 }
 
 .po-criteria li {
-  display: grid;
-  grid-template-columns: 88px 1fr;
-  gap: 0 8px;
-  margin: 0 0 10px;
-}
-
-.po-state {
-  display: inline-flex;
-  grid-row: span 2;
+  display: flex;
   align-items: flex-start;
-  gap: 6px;
-  font-weight: 600;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--po-line);
 }
 
-.po-state .po-icon {
+.po-criteria li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.po-criteria .po-icon {
   margin-top: 2px;
 }
 
-.po-actual {
-  color: var(--po-muted);
+.po-criterion {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.po-goal {
-  margin: 0 0 6px;
-  font-size: 15px;
-  white-space: pre-line;
-}
-
-.po-meta {
-  margin: 0 0 14px;
-  color: var(--po-muted);
-}
-
-.po-pass {
-  margin: 6px 0 0;
+.po-unmet .po-actual {
   font-weight: 600;
+}
+
+.po-rule {
+  margin-top: 2px;
+  color: var(--po-muted);
+  font-size: 13px;
 }
 
 /* ---- Bars, legends and the trend ---- */
@@ -367,6 +429,25 @@ textarea {
   align-items: center;
   gap: 6px;
   white-space: nowrap;
+}
+
+/* An outcome in the legend that shows its cases: a target at least 24 pixels high. */
+.po-legend-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin: 0 -4px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  white-space: nowrap;
+}
+
+.po-legend-button:hover {
+  background: var(--po-soft);
+  text-decoration: underline;
 }
 
 .po-swatch {
@@ -466,6 +547,82 @@ textarea {
   margin: 4px 0 8px;
   color: var(--po-link);
   cursor: pointer;
+}
+
+/* The plan's description, as its team wrote it, under styles of its own so it cannot take the page's. */
+.po-description {
+  max-width: 80ch;
+  overflow-wrap: anywhere;
+}
+
+.po-description > :first-child {
+  margin-top: 0;
+}
+
+.po-description p,
+.po-description ul,
+.po-description ol,
+.po-description dl,
+.po-description pre,
+.po-description blockquote,
+.po-description table {
+  margin: 0 0 8px;
+}
+
+.po-description h3,
+.po-description h4 {
+  margin: 12px 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.po-description h3 {
+  font-size: 16px;
+}
+
+.po-description ul,
+.po-description ol {
+  padding-left: 24px;
+}
+
+.po-description table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.po-description th,
+.po-description td {
+  padding: 4px 8px;
+  border: 1px solid var(--po-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.po-description pre {
+  padding: 8px;
+  overflow-x: auto;
+  border-radius: 4px;
+  background: var(--po-soft);
+  white-space: pre-wrap;
+}
+
+.po-description code {
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 13px;
+}
+
+.po-description blockquote {
+  margin-left: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--po-line);
+  color: var(--po-muted);
+}
+
+.po-description hr {
+  border: 0;
+  border-top: 1px solid var(--po-line);
 }
 
 /* A Bug's cases, one to a line; past three they open from a count. */
@@ -787,7 +944,7 @@ textarea {
 }
 
 @media (max-width: 860px) {
-  .po-gonogo,
+  .po-band,
   .po-needs {
     grid-template-columns: minmax(0, 1fr);
   }

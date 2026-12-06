@@ -39,6 +39,23 @@ describe("the outcome bar", () => {
     expect(bar).toContain('class="po-legend"')
     for (const label of ["Passed 6", "Failed 3", "Blocked 3", "Not run 1", "Not applicable 1"]) expect(bar).toContain(label)
   })
+
+  it("gives each applicable outcome its share of the applicable points, so the shares match the pass line", () => {
+    const bar = outcomeBar(counts)
+    for (const label of ["Passed 6 (46%)", "Failed 3 (23%)", "Blocked 3 (23%)", "Not run 1 (8%)", "Not applicable 1<"]) expect(bar).toContain(label)
+    expect(outcomeBar({ passed: 999, failed: 1, blocked: 0, notRun: 0, notApplicable: 0, total: 1000 })).toContain("Passed 999 (&gt;99%)")
+    expect(outcomeBar({ passed: 999, failed: 1, blocked: 0, notRun: 0, notApplicable: 0, total: 1000 })).toContain("Failed 1 (&lt;1%)")
+  })
+
+  it("mutes an outcome no point has, and makes each other outcome a button that shows its cases when asked", () => {
+    const some = { passed: 2, failed: 0, blocked: 1, notRun: 0, notApplicable: 0, total: 3 }
+    expect(outcomeBar(some)).toContain('<li class="po-zero"><span class="po-swatch po-failed"></span>Failed 0 (0%)</li>')
+    expect(outcomeBar(some)).not.toContain("<button")
+    const buttons = outcomeBar(some, true)
+    expect(buttons).toContain('<li><button type="button" class="po-legend-button" data-action="filter" data-outcome="blocked" title="Show the cases with this outcome"><span class="po-swatch po-blocked"></span>Blocked 1 (33%)</button></li>')
+    expect(count(buttons, /<button/g)).toBe(2)
+    expect(buttons).toContain('<li class="po-zero"><span class="po-swatch po-notrun"></span>Not run 0 (0%)</li>')
+  })
 })
 
 describe("the ticks of the trend's axis", () => {

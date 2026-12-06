@@ -525,6 +525,18 @@ function showTab(next: TabId): void {
   draw(`#po-tab-${next}`)
 }
 
+// Shows the cases with an outcome, from a count on the go/no-go or its legend: opens the list of
+// cases, on the Outcomes tab in the tab view, and takes the viewer to its filter.
+function showCases(outcome: CaseFilter["outcome"]): void {
+  cases = { ...ANY_CASE, outcome }
+  opened.add("cases")
+  if (layout === "tabs") tab = "outcomes"
+  draw()
+  const filter = root().querySelector<HTMLElement>('[data-cases="outcome"]')
+  filter?.scrollIntoView({ block: "start" })
+  filter?.focus({ preventScroll: true })
+}
+
 function onClick(event: MouseEvent): void {
   const button = (event.target as HTMLElement).closest("button")
   if (!button || !loaded) return
@@ -536,6 +548,8 @@ function onClick(event: MouseEvent): void {
     void saveView(layout)
   } else if (button.dataset.tab !== undefined && isTabId(button.dataset.tab)) {
     showTab(button.dataset.tab)
+  } else if (action === "filter" && isCaseOutcome(button.dataset.outcome)) {
+    showCases(button.dataset.outcome)
   } else if (action === "refresh") {
     void load(loaded.facts.plan.id, '[data-action="refresh"]')
   } else if (action === "edit") {

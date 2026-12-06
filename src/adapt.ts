@@ -56,27 +56,6 @@ export function personOf(value: unknown): Person | null {
   return name ? { name } : null
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " }
-
-function entity(match: string, code: string): string {
-  const lower = code.toLowerCase()
-  const point = lower.startsWith("#x") ? parseInt(lower.slice(2), 16) : lower.startsWith("#") ? parseInt(lower.slice(1), 10) : NaN
-  if (!Number.isNaN(point)) return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : match
-  return ENTITIES[lower] ?? match
-}
-
-// The text of a description, which Azure DevOps may hold as HTML: one line per paragraph, with tags
-// dropped and entities read. The page escapes it again when it draws it.
-export function textOf(html: string | undefined): string {
-  if (!html) return ""
-  const text = html
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|h[1-6]|tr)\s*>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, entity)
-  return text.split("\n").map(line => line.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n")
-}
-
 export interface PlanLike {
   id: number
   name: string
@@ -91,7 +70,7 @@ export function planInfoOf(plan: PlanLike): PlanInfo {
   return {
     id: plan.id,
     name: plan.name ?? "",
-    goal: textOf(plan.description),
+    description: typeof plan.description === "string" ? plan.description : "",
     startDate: dayOf(plan.startDate),
     endDate: dayOf(plan.endDate),
     iteration: plan.iteration ?? "",

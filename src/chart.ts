@@ -25,9 +25,31 @@ export function legendHtml(items: readonly { cls: string; label: string; dashed?
 const BAR_WIDTH = 1000
 const BAR_GAP = 4
 
+// A share of the applicable points, never rounded to 0% or 100% when it is neither.
+function share(n: number, of: number): string {
+  if (n === 0 || of === 0) return "0%"
+  const percent = Math.round((100 * n) / of)
+  return percent === 0 ? "<1%" : percent === 100 && n < of ? ">99%" : `${percent}%`
+}
+
+// The legend of the plan's outcomes: each one's count and its share of the applicable points, so the
+// shares match the pass line, and with buttons each outcome a point has shows its cases.
+function outcomeLegend(counts: Counts, buttons: boolean): string {
+  const applicable = counts.total - counts.notApplicable
+  const shown = OUTCOMES.filter(o => o !== "notApplicable" || counts.notApplicable > 0)
+  const items = shown.map(o => {
+    const label = escapeHtml(`${OUTCOME_WORDS[o]} ${counts[o]}${o === "notApplicable" ? "" : ` (${share(counts[o], applicable)})`}`)
+    const swatch = `<span class="po-swatch ${OUTCOME_CLASS[o]}"></span>`
+    if (counts[o] === 0) return `<li class="po-zero">${swatch}${label}</li>`
+    if (!buttons) return `<li>${swatch}${label}</li>`
+    return `<li><button type="button" class="po-legend-button" data-action="filter" data-outcome="${o}" title="Show the cases with this outcome">${swatch}${label}</button></li>`
+  })
+  return `<ul class="po-legend">${items.join("")}</ul>`
+}
+
 // The plan's outcomes as one thin bar of parts in a fixed order, with a gap between parts and a legend
 // of the counts. The bar stretches to its box, so its gaps and ends are drawn by the stylesheet's box.
-export function outcomeBar(counts: Counts): string {
+export function outcomeBar(counts: Counts, buttons = false): string {
   const parts = OUTCOMES.filter(o => counts[o] > 0)
   const room = BAR_WIDTH - BAR_GAP * Math.max(0, parts.length - 1)
   let x = 0
@@ -39,10 +61,8 @@ export function outcomeBar(counts: Counts): string {
   })
   const track = parts.length ? "" : `<rect class="po-track" x="0" y="0" width="${BAR_WIDTH}" height="8"/>`
   const label = counts.total ? countsWords(counts) : "No points"
-  const shown = OUTCOMES.filter(o => o !== "notApplicable" || counts.notApplicable > 0)
   return `<div class="po-barbox"><svg class="po-bar" viewBox="0 0 ${BAR_WIDTH} 8" preserveAspectRatio="none" role="img" aria-label="${label}">${track}${rects.join("")}</svg>` +
-    legendHtml(shown.map(o => ({ cls: OUTCOME_CLASS[o], label: `${OUTCOME_WORDS[o]} ${counts[o]}` }))) +
-    "</div>"
+    `${outcomeLegend(counts, buttons)}</div>`
 }
 
 // A small bar for a row of a table, whose cells already hold the numbers, so it is hidden from a

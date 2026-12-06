@@ -4,7 +4,8 @@
 // controls through their data attributes.
 
 import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable } from "./chart"
-import type { CriterionResult } from "./gonogo"
+import { holdsGoLive, isClosed, type CriterionResult } from "./gonogo"
+import { safeHtml } from "./html"
 import { suiteTotals, type Counts, type Outcome, type Person, type PlanInfo } from "./model"
 import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
@@ -79,14 +80,19 @@ interface Draw {
   v: PageView
   locale: string
   url: (id: number) => string
+  // Whether the plan has any case, so a count can show its cases.
+  cases: boolean
 }
 
 export function pageHtml(o: Overview, view: PageView): string {
-  const d: Draw = { o, v: view, locale: view.locale ?? "en-US", url: view.workItemUrl }
+  const d: Draw = { o, v: view, locale: view.locale ?? "en-US", url: view.workItemUrl, cases: o.suites.some(s => s.cases.length > 0) }
   const notes = view.notes.length ? `<ul class="po-notes" role="status">${view.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""
-  const body = view.layout === "tabs" ? tabsHtml(d) : [gonogoSection(d), needsSection(d), ...SECTIONS.map(s => sectionHtml(d, s.id))].join("")
+  const body = view.layout === "tabs" ? tabsHtml(d) : summaryHtml(d) + SECTIONS.map(s => sectionHtml(d, s.id)).join("")
   return `<div class="po-screen">${headerHtml(d)}${notes}${body}</div>${printHtml(d)}`
 }
+
+// The go/no-go, what is needed and the plan's description: the top of the page, and the Summary tab.
+const summaryHtml = (d: Draw) => gonogoSection(d) + needsSection(d) + aboutSection(d)
 
 // ---- Small pieces ----
 
@@ -115,8 +121,9 @@ const ICON_PATHS = { yes: "M4.6 8.4l2.2 2.2 4.6-4.9", no: "M5.6 5.6l4.8 4.8M10.4
 const icon = (yes: boolean) =>
   `<svg class="po-icon ${yes ? "po-icon-yes" : "po-icon-no"}" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="8"/><path d="${yes ? ICON_PATHS.yes : ICON_PATHS.no}"/></svg>`
 
-const section = (id: string, title: string, body: string) =>
-  `<section class="po-section" id="po-s-${id}" aria-labelledby="po-h-${id}"><h2 id="po-h-${id}">${title}</h2>${body}</section>`
+// A section under its heading, which may be hidden from sight and kept for a screen reader.
+const section = (id: string, title: string, body: string, hideTitle = false) =>
+  `<section class="po-section" id="po-s-${id}" aria-labelledby="po-h-${id}"><h2 id="po-h-${id}"${hideTitle ? ' class="po-hidden"' : ""}>${title}</h2>${body}</section>`
 
 // A configuration by the name the page shows, with its whole name on hover when that differs.
 const configuration = (raw: string) => {
@@ -126,19 +133,25 @@ const configuration = (raw: string) => {
 
 const severityWords = (severity: number | null) => (severity === null ? "No severity" : `Severity ${severity}`)
 
-// "Mon 11/23 to Fri 12/11, 8 days left."
-function datesWords(plan: PlanInfo, today: string, locale: string): string {
+// The days since the plan's end date, or 0 when it has not passed or there is none.
+const daysPast = (plan: PlanInfo, today: string) => (plan.endDate ? Math.max(0, -daysBetween(today, plan.endDate)) : 0)
+
+// "Mon 11/23 to Fri 12/11, 8 days left." On the screen a chip beside the verdict counts the days past
+// the end, so with a chip the line gives only the dates.
+function datesWords(plan: PlanInfo, today: string, locale: string, chip = false): string {
   const { startDate: start, endDate: end } = plan
   if (!start && !end) return "The plan has no start or end date."
   if (!end) return `From ${dayWords(start!, locale)}, with no end date.`
   const left = daysBetween(today, end)
-  const standing = left > 0 ? `${plural(left, "day")} left` : left === 0 ? "ending today" : "past its end date"
-  return `${start ? spanWords(start, end, locale) : `Ends ${dayWords(end, locale)}`}, ${standing}.`
+  const dates = start ? spanWords(start, end, locale) : `Ends ${dayWords(end, locale)}`
+  if (left < 0 && chip) return `${dates}.`
+  const standing = left > 0 ? `${plural(left, "day")} left` : left === 0 ? "ending today" : `${plural(-left, "day")} past its end date`
+  return `${dates}, ${standing}.`
 }
 
-function metaWords(plan: PlanInfo, today: string, locale: string): string {
+function metaWords(plan: PlanInfo, today: string, locale: string, chip = false): string {
   return [
-    datesWords(plan, today, locale),
+    datesWords(plan, today, locale, chip),
     plan.iteration.trim() ? `Iteration ${plan.iteration.trim()}.` : "",
     plan.owner ? `Owner ${plan.owner.name}.` : "",
   ].filter(Boolean).join(" ")
@@ -163,23 +176,66 @@ function headerHtml({ o, v }: Draw): string {
 
 // ---- The go/no-go ----
 
-function criterionHtml(c: CriterionResult): string {
-  return `<li class="${c.met ? "po-met" : "po-unmet"}"><span class="po-state">${icon(c.met)}<span>${c.met ? "Met" : "Not met"}</span></span>` +
-    `<span class="po-rule">${esc(c.rule)}</span> <span class="po-actual">${esc(c.actual)}</span></li>`
+// "a", "a and b", "a, b and c".
+const listWords = (items: readonly string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`)
+
+const filterButton = (outcome: string, title: string, words: string) =>
+  `<button type="button" class="po-linkish" data-action="filter" data-outcome="${outcome}" title="${title}">${words}</button>`
+
+// An unmet criterion's result, linked to its cause: the Bugs that hold, by link, or a button that shows
+// the cases with the outcome it counts.
+function actualHtml(c: CriterionResult, d: Draw): string {
+  const words = esc(c.actual)
+  if (c.met) return words
+  const k = c.criterion
+  if (k.kind === "openBugs") {
+    const rows = d.o.holding.filter(r => holdsGoLive(r.bug, k.maxSeverity))
+    if (!rows.length) return words
+    const links = rows.slice(0, 3).map(r =>
+      `<a href="${esc(d.url(r.bug.id))}" target="_blank" rel="noopener noreferrer" title="${esc(r.bug.title)}">Bug ${r.bug.id}</a>`)
+    const more = rows.length - links.length
+    return `${esc(c.actual.replace(/\.$/, ""))}: ${more ? `${links.join(", ")} and ${more} more, listed under What is needed` : listWords(links)}.`
+  }
+  if (!d.cases) return words
+  return k.kind === "passRate"
+    ? filterButton("any", "Show every case, failed first", words)
+    : filterButton(k.kind, "Show the cases with this outcome", words)
 }
 
-function gonogoSection({ o, v, locale }: Draw): string {
+// A criterion's result first and its rule under it. The icon says met or not, and a screen reader hears
+// it in words.
+function criterionHtml(c: CriterionResult, d: Draw): string {
+  return `<li class="${c.met ? "po-met" : "po-unmet"}">${icon(c.met)}<div class="po-criterion">` +
+    `<div class="po-actual"><span class="po-hidden">${c.met ? "Met" : "Not met"}: </span>${actualHtml(c, d)}</div>` +
+    `<div class="po-rule">${esc(c.rule)}</div></div></li>`
+}
+
+// A band with the verdict, the plan's dates and a chip when its end has passed, beside the pass line
+// and the bar, and under it the criteria, the unmet ones first. In the tab view the tab names the
+// section, so its heading is kept only for a screen reader.
+function gonogoSection(d: Draw): string {
+  const { o, v, locale } = d
   const plan = o.facts.plan
   const go = o.gonogo.verdict === "go"
-  const goal = plan.goal.trim()
-    ? `<p class="po-goal">${esc(plan.goal.trim())}</p>`
-    : `<p class="po-goal po-muted">The plan has no goal yet. A team writes it in the plan's description.</p>`
-  const body = `<div class="po-gonogo">` +
-    `<div class="po-decision"><p class="po-verdict ${go ? "po-go" : "po-nogo"}">${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span></p>` +
-    `<ul class="po-criteria">${o.gonogo.criteria.map(criterionHtml).join("")}</ul></div>` +
-    `<div class="po-facts">${goal}<p class="po-meta">${esc(metaWords(plan, v.today, locale))}</p>` +
-    `${outcomeBar(o.counts)}<p class="po-pass">${passWords(o.counts, o.passPercent)}</p></div></div>`
-  return section("gonogo", "Go/no-go", body)
+  const past = daysPast(plan, v.today)
+  const chip = past ? `<span class="po-chip">${plural(past, "day")} past end</span>` : ""
+  const criteria = [...o.gonogo.criteria.filter(c => !c.met), ...o.gonogo.criteria.filter(c => c.met)]
+  const band = `<div class="po-band ${go ? "po-go" : "po-nogo"}">` +
+    `<div class="po-decision"><p class="po-verdict">${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>${chip}</p>` +
+    `<p class="po-meta">${esc(metaWords(plan, v.today, locale, true))}</p></div>` +
+    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}</div></div>`
+  const list = criteria.length ? `<ul class="po-criteria">${criteria.map(c => criterionHtml(c, d)).join("")}</ul>` : ""
+  return section("gonogo", "Go/no-go", band + list, v.layout === "tabs")
+}
+
+// The plan's description, made safe, closed until the viewer opens it: a team keeps there the
+// context of the plan, which does not change from day to day.
+function aboutSection(d: Draw): string {
+  const description = safeHtml(d.o.facts.plan.description)
+  const open = d.v.open?.includes("about") ? " open" : ""
+  const body = description ? `<div class="po-description">${description}</div>` : empty("The plan has no description yet.")
+  return `<section class="po-section" id="po-s-about" aria-label="About this plan">` +
+    `<details class="po-details po-about" data-keep="about"${open}><summary>About this plan</summary>${body}</details></section>`
 }
 
 // ---- The band of what is needed ----
@@ -477,16 +533,27 @@ function signoffBody(d: Draw): string {
 
 // ---- The tab view ----
 
+// A count on a tab, which names what it counts on hover and to a screen reader, or nothing for none.
+const badgeHtml = (n: number, words: string, alert = false) =>
+  n ? ` <span class="po-badge${alert ? " po-badge-alert" : ""}" title="${words}" aria-hidden="true">${n}</span><span class="po-hidden">, ${words}</span>` : ""
+
 function tabsHtml(d: Draw): string {
   const { o, v } = d
-  const badges: Partial<Record<TabId, number>> = { bugs: o.bugs.length, retest: o.retest.length, blocked: o.blocked.length }
+  const open = o.bugs.filter(r => !isClosed(r.bug)).length
+  const holding = o.holding.length
+  const retest = o.retest.length
+  const blocked = o.blocked.length
+  const badges: Partial<Record<TabId, string>> = {
+    bugs: badgeHtml(open, `${plural(open, "open Bug")} found by this plan. ${holding === 0 ? "None holds" : `${holding} ${holding === 1 ? "holds" : "hold"}`} the go-live.`, holding > 0),
+    retest: badgeHtml(retest, `${plural(retest, "point")} ${retest === 1 ? "waits" : "wait"} for a retest.`),
+    blocked: badgeHtml(blocked, `${blocked === 1 ? "1 point is" : `${blocked} points are`} blocked.`),
+  }
   const title = (tab: TabId) => (tab === "summary" ? "Summary" : SECTIONS.find(s => s.id === tab)!.title)
   const buttons = TABS.map(tab => {
     const selected = tab === v.tab
-    const badge = badges[tab] ? ` <span class="po-badge">${badges[tab]}</span>` : ""
-    return `<button type="button" role="tab" id="po-tab-${tab}" data-tab="${tab}" aria-selected="${selected}"${selected ? ' aria-controls="po-panel"' : ""} tabindex="${selected ? 0 : -1}">${title(tab)}${badge}</button>`
+    return `<button type="button" role="tab" id="po-tab-${tab}" data-tab="${tab}" aria-selected="${selected}"${selected ? ' aria-controls="po-panel"' : ""} tabindex="${selected ? 0 : -1}">${title(tab)}${badges[tab] ?? ""}</button>`
   }).join("")
-  const panel = v.tab === "summary" ? gonogoSection(d) : sectionHtml(d, v.tab)
+  const panel = v.tab === "summary" ? summaryHtml(d) : sectionHtml(d, v.tab)
   return `<div class="po-tabs" role="tablist" aria-label="Sections">${buttons}</div>` +
     `<div class="po-panel" id="po-panel" role="tabpanel" aria-labelledby="po-tab-${v.tab}" tabindex="0">${panel}</div>`
 }

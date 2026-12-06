@@ -11,7 +11,10 @@ export const SAMPLE_SINCE = "2026-12-02T15:00:00.000Z"
 const PLAN: PlanInfo = {
   id: 41,
   name: "Checkout release",
-  goal: "Shoppers can pay by card, by gift card and by saved card before the holiday release.",
+  description:
+    "<p>Shoppers can pay by card, by gift card and by saved card before the holiday release.</p>" +
+    "<h2>In scope</h2><ul><li>Card, gift card and saved card payment</li><li>Sign in and password reset</li></ul>" +
+    '<p>Test data: <a href="https://example.test/test-cards">the shared test cards</a>.</p>',
   startDate: "2026-11-23",
   endDate: "2026-12-11",
   iteration: "Store\\Release 4",

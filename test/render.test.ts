@@ -38,8 +38,11 @@ const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].len
 const withPlan = (plan: Partial<PlanFacts["plan"]>): PlanFacts => ({ ...samplePlan(), plan: { ...samplePlan().plan, ...plan } })
 
 describe("the one-page view", () => {
-  it("shows the go/no-go, the band and then every section in the plan's order", () => {
+  it("shows the go/no-go, the band, the plan's description and then every section in the plan's order", () => {
     expect([...page.matchAll(/<h2 id="po-h-([a-z]+)"/g)].map(m => m[1])).toEqual(["gonogo", "needs", ...SECTIONS.map(s => s.id)])
+    expect(page.indexOf('id="po-s-needs"')).toBeLessThan(page.indexOf('id="po-s-about"'))
+    expect(page.indexOf('id="po-s-about"')).toBeLessThan(page.indexOf('id="po-s-outcomes"'))
+    expect(page).toContain('<h2 id="po-h-gonogo">Go/no-go</h2>')
     expect(SECTIONS.map(s => s.title)).toEqual(["Outcomes", "Trend", "Bugs", "Retest queue", "Blocked", "Linked work items", "Since yesterday", "Builds and configurations", "Sign-off"])
   })
 
@@ -75,42 +78,93 @@ describe("the header", () => {
 describe("the go/no-go", () => {
   const block = sectionOf(page, "gonogo")
 
-  it("gives the verdict in words beside its icon, and each criterion met or not", () => {
-    expect(block).toContain('class="po-verdict po-nogo"')
-    expect(block).toContain("<span>No go</span>")
-    expect(block).toContain("<span>Not met</span>")
-    expect(block).toContain("Every Bug of severity 1 to 2 is Closed.")
-    expect(block).toContain("2 Bugs hold the go-live.")
+  const CRITERIA: PlanSettings = {
+    version: 1,
+    criteria: [{ kind: "failed", atMost: 5 }, { kind: "openBugs", maxSeverity: 2 }, { kind: "notRun", atMost: 0 }, { kind: "passRate", atLeast: 90 }],
+    readyForRetest: "Resolved",
+  }
+  const mixed = sectionOf(draw(samplePlan(), {}, CRITERIA), "gonogo")
+
+  it("gives the verdict in a band of its color, then the pass line and the bar, then the criteria", () => {
+    expect(block).toContain('<div class="po-band po-nogo">')
+    expect(block).toMatch(/<p class="po-verdict"><svg class="po-icon po-icon-no"[^>]*>.*?<\/svg><span>No go<\/span>/)
+    const order = ["po-verdict", 'class="po-pass"', '<svg class="po-bar"', 'class="po-criteria"'].map(part => block.indexOf(part))
+    expect(order.every(i => i > 0)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
 
   it("says Go when every criterion is met", () => {
     const go = sectionOf(draw(samplePlan(), {}, { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Resolved" }), "gonogo")
-    expect(go).toContain('class="po-verdict po-go"')
+    expect(go).toContain('<div class="po-band po-go">')
     expect(go).toContain("<span>Go</span>")
-    expect(go).toContain("<span>Met</span>")
+    expect(go).toContain('<span class="po-hidden">Met: </span>')
   })
 
-  it("shows the plan's goal, dates, days left, iteration and owner", () => {
-    expect(block).toContain("Shoppers can pay by card, by gift card and by saved card before the holiday release.")
+  it("puts each criterion's result first and its rule under it, the unmet ones first, with no label beside the icon", () => {
+    expect([...mixed.matchAll(/<li class="po-(met|unmet)">/g)].map(m => m[1])).toEqual(["unmet", "unmet", "unmet", "met"])
+    expect(mixed).toContain('<span class="po-hidden">Not met: </span>')
+    expect(mixed).not.toMatch(/<span>(Not met|Met)<\/span>/)
+    expect(mixed).toContain('<div class="po-actual"><span class="po-hidden">Met: </span>3 points fail.</div><div class="po-rule">At most 5 points fail.</div>')
+    expect(mixed).toContain('<div class="po-rule">Every Bug of severity 1 to 2 is Closed.</div>')
+  })
+
+  it("links an unmet Bug criterion to each Bug that holds", () => {
+    const holds = /2 Bugs hold the go-live: <a href="https:\/\/example\.test\/items\/(20[13])"[^>]*>Bug \1<\/a> and <a href="https:\/\/example\.test\/items\/(20[13])"[^>]*>Bug \2<\/a>\./
+    expect(block).toMatch(holds)
+    const many: PlanFacts = { ...samplePlan(), bugs: [201, 211, 212, 213, 214].map(id => ({ ...samplePlan().bugs[0], id, title: `Bug title ${id}` })) }
+    expect(sectionOf(draw(many), "gonogo")).toMatch(/5 Bugs hold the go-live: (<a [^>]*>Bug \d+<\/a>, ){2}<a [^>]*>Bug \d+<\/a> and 2 more, listed under What is needed\./)
+  })
+
+  it("makes an unmet count a button that shows the cases with that outcome", () => {
+    expect(mixed).toContain('<button type="button" class="po-linkish" data-action="filter" data-outcome="notRun" title="Show the cases with this outcome">1 point is not run.</button>')
+    expect(mixed).toContain('<button type="button" class="po-linkish" data-action="filter" data-outcome="any" title="Show every case, failed first">46% of the points pass.</button>')
+    expect(mixed).not.toContain('data-outcome="failed" title="Show the cases with this outcome">3 points fail.')
+    const noCases: PlanFacts = { ...samplePlan(), suites: [], points: [], results: [] }
+    expect(sectionOf(draw(noCases, {}, CRITERIA), "gonogo")).not.toContain("<button")
+  })
+
+  it("shows the plan's dates, days left, iteration and owner", () => {
     expect(block).toContain("Mon 11/23 to Fri 12/11, 8 days left. Iteration Store\\Release 4. Owner Tester A.")
   })
 
   it("says how the dates stand when the plan ends today, has ended or has none", () => {
     expect(sectionOf(draw(withPlan({ endDate: "2026-12-04" })), "gonogo")).toContain("Mon 11/23 to Fri 12/4, 1 day left.")
     expect(sectionOf(draw(withPlan({ endDate: "2026-12-03" })), "gonogo")).toContain("Mon 11/23 to Thu 12/3, ending today.")
-    expect(sectionOf(draw(withPlan({ endDate: "2026-12-01" })), "gonogo")).toContain("Mon 11/23 to Tue 12/1, past its end date.")
     expect(sectionOf(draw(withPlan({ startDate: null, endDate: null })), "gonogo")).toContain("The plan has no start or end date.")
     expect(sectionOf(draw(withPlan({ startDate: null })), "gonogo")).toContain("Ends Fri 12/11, 8 days left.")
     expect(sectionOf(draw(withPlan({ endDate: null })), "gonogo")).toContain("From Mon 11/23, with no end date.")
   })
 
-  it("says so when the plan has no goal", () => {
-    expect(sectionOf(draw(withPlan({ goal: " " })), "gonogo")).toContain("The plan has no goal yet. A team writes it in the plan's description.")
+  it("marks a plan past its end date beside the verdict", () => {
+    const past = sectionOf(draw(withPlan({ endDate: "2026-12-01" })), "gonogo")
+    expect(past).toMatch(/<span>No go<\/span><span class="po-chip">2 days past end<\/span><\/p>/)
+    expect(past).toContain("Mon 11/23 to Tue 12/1. Iteration")
+    expect(sectionOf(draw(withPlan({ endDate: "2026-12-02" })), "gonogo")).toContain('<span class="po-chip">1 day past end</span>')
+    expect(block).not.toContain("po-chip")
   })
 
-  it("shows the counts as a bar and in words", () => {
+  it("shows the counts as a bar and in words, each outcome of the legend showing its cases", () => {
     expect(block).toContain('<svg class="po-bar"')
     expect(block).toContain("6 of 13 applicable points pass (46%).")
+    expect(block).toContain('data-action="filter" data-outcome="failed" title="Show the cases with this outcome"><span class="po-swatch po-failed"></span>Failed 3 (23%)</button>')
+  })
+})
+
+describe("about this plan", () => {
+  const about = sectionOf(page, "about")
+
+  it("shows the plan's description, made safe, closed until the viewer opens it", () => {
+    expect(about).toContain('<details class="po-details po-about" data-keep="about"><summary>About this plan</summary><div class="po-description">')
+    expect(about).toContain("<p>Shoppers can pay by card, by gift card and by saved card before the holiday release.</p>")
+    expect(about).toContain("<h3>In scope</h3><ul><li>")
+    expect(about).toContain('<a href="https://example.test/test-cards" target="_blank" rel="noopener noreferrer">the shared test cards</a>')
+    expect(sectionOf(draw(samplePlan(), { open: ["about"] }), "about")).toContain('data-keep="about" open>')
+  })
+
+  it("says so when the plan has no description", () => {
+    for (const description of ["", " ", "<p>&nbsp;</p>", "<script>x()</script>"]) {
+      expect(sectionOf(draw(withPlan({ description })), "about")).toContain('<p class="po-empty">The plan has no description yet.</p>')
+    }
   })
 })
 
@@ -348,19 +402,25 @@ describe("the tab view", () => {
     }
   })
 
-  it("shows the go/no-go and the counts on the Summary tab, and one section on each other tab", () => {
+  it("shows the go/no-go, What is needed and the description on the Summary tab, and one section on each other tab", () => {
     const summary = draw(samplePlan(), { layout: "tabs", tab: "summary" })
-    expect([...summary.matchAll(/<h2 id="po-h-([a-z]+)"/g)].map(m => m[1])).toEqual(["gonogo"])
+    expect([...summary.matchAll(/<h2 id="po-h-([a-z]+)"/g)].map(m => m[1])).toEqual(["gonogo", "needs"])
+    expect(summary).toContain('<h2 id="po-h-gonogo" class="po-hidden">Go/no-go</h2>')
     expect(summary).toContain("6 of 13 applicable points pass (46%).")
+    expect(summary).toContain("<summary>About this plan</summary>")
+    expect(summary.indexOf('id="po-s-needs"')).toBeLessThan(summary.indexOf('id="po-s-about"'))
     const bugs = draw(samplePlan(), { layout: "tabs", tab: "bugs" })
     expect([...bugs.matchAll(/<h2 id="po-h-([a-z]+)"/g)].map(m => m[1])).toEqual(["bugs"])
   })
 
-  it("counts the Bugs, the retest queue and the blocked cases on their tabs", () => {
+  it("counts the open Bugs found, the retest queue and the blocked points on their tabs, each badge naming what it counts", () => {
     const html = draw(samplePlan(), { layout: "tabs" })
-    expect(html).toMatch(/id="po-tab-bugs"[^>]*>Bugs <span class="po-badge">5<\/span>/)
-    expect(html).toMatch(/id="po-tab-retest"[^>]*>Retest queue <span class="po-badge">3<\/span>/)
-    expect(html).toMatch(/id="po-tab-blocked"[^>]*>Blocked <span class="po-badge">3<\/span>/)
+    const bugs = "4 open Bugs found by this plan. 2 hold the go-live."
+    expect(html).toContain(`>Bugs <span class="po-badge po-badge-alert" title="${bugs}" aria-hidden="true">4</span><span class="po-hidden">, ${bugs}</span></button>`)
+    expect(html).toContain('>Retest queue <span class="po-badge" title="3 points wait for a retest." aria-hidden="true">3</span><span class="po-hidden">, 3 points wait for a retest.</span></button>')
+    expect(html).toContain('>Blocked <span class="po-badge" title="3 points are blocked." aria-hidden="true">3</span>')
+    const calm = draw(samplePlan(), { layout: "tabs" }, { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Resolved" })
+    expect(calm).toContain('>Bugs <span class="po-badge" title="4 open Bugs found by this plan. None holds the go-live." aria-hidden="true">4</span>')
   })
 })
 
@@ -370,6 +430,8 @@ describe("the sign-off sheet", () => {
     for (const words of ["Sign-off sheet", "Checkout release", "Printed Thu 12/3.", "Verdict: No go.", "Every Bug of severity 1 to 2 is Closed.", "6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable", "Reviewer A", "Signature"]) {
       expect(sheet).toContain(words)
     }
+    const past = draw(withPlan({ endDate: "2026-12-01" }))
+    expect(past.slice(past.indexOf('<div class="po-print">'))).toContain("Mon 11/23 to Tue 12/1, 2 days past its end date.")
     expect(draw(samplePlan(), { layout: "tabs", tab: "bugs" })).toContain('<div class="po-print">')
   })
 })
@@ -383,7 +445,7 @@ describe("every view", () => {
     const base = samplePlan()
     const facts: PlanFacts = {
       ...base,
-      plan: { ...base.plan, name: evil, goal: evil, iteration: evil, owner: { name: evil } },
+      plan: { ...base.plan, name: evil, description: evil, iteration: evil, owner: { name: evil } },
       suites: base.suites.map(s => ({ ...s, name: evil })),
       points: base.points.map(p => ({ ...p, caseTitle: evil, configuration: p.configuration + evil, tester: { name: evil } })),
       results: base.results.map(r => ({ ...r, comment: evil, configuration: r.configuration + evil, build: r.build && { ...r.build, number: evil } })),
@@ -410,7 +472,7 @@ describe("every view", () => {
   })
 
   it("opens every work item link in a new tab", () => {
-    expect(count(page, /<a href=/g)).toBe(count(page, /<a href="[^"]+" target="_blank" rel="noopener noreferrer">/g))
+    expect(count(page, /<a href=/g)).toBe(count(page, /<a href="[^"]+" target="_blank" rel="noopener noreferrer"[ >]/g))
     expect(count(page, /<a href=/g)).toBeGreaterThan(20)
   })
 })

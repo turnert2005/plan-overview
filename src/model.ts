@@ -65,8 +65,9 @@ export interface Bug {
 export interface PlanInfo {
   id: number
   name: string
-  // The plan's description, which a team writes as its goal.
-  goal: string
+  // The plan's description as Azure DevOps holds it, often as HTML. The page makes it safe before it
+  // shows it.
+  description: string
   // The start and end dates, as yyyy-mm-dd, or null.
   startDate: string | null
   endDate: string | null

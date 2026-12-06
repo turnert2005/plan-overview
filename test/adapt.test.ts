@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   analyticsBase, bugIdsOf, bugsOf, caseLinksOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, personOf,
-  planChoices, planIdOf, planInfoOf, pointsOf, readLayout, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, textOf, trendUrl,
+  planChoices, planIdOf, planInfoOf, pointsOf, readLayout, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
   underTestOf,
 } from "../src/adapt"
 import type { Bug, Result } from "../src/model"
@@ -53,20 +53,14 @@ describe("people and text", () => {
     expect(personOf({ displayName: "" })).toBeNull()
     expect(personOf(undefined)).toBeNull()
   })
-
-  it("turns a description written as HTML into its text", () => {
-    expect(textOf("<div>Shoppers can pay&nbsp;by card.</div><div>Ship by Friday &amp; no later.</div>")).toBe("Shoppers can pay by card.\nShip by Friday & no later.")
-    expect(textOf("Plain words stay as they are.")).toBe("Plain words stay as they are.")
-    expect(textOf(undefined)).toBe("")
-  })
 })
 
 describe("the plan and the picker", () => {
-  it("reads a plan's goal, dates, iteration and owner", () => {
+  it("reads a plan's description as it is, its dates, iteration and owner", () => {
     expect(planInfoOf({
       id: 41, name: "Checkout release", description: "<p>Pay by card.</p>",
       startDate: "2026-11-23T00:00:00Z", endDate: new Date("2026-12-11T00:00:00Z"), iteration: "Store\\Release 4", owner: { displayName: "Tester A" },
-    })).toEqual({ id: 41, name: "Checkout release", goal: "Pay by card.", startDate: "2026-11-23", endDate: "2026-12-11", iteration: "Store\\Release 4", owner: { name: "Tester A" } })
+    })).toEqual({ id: 41, name: "Checkout release", description: "<p>Pay by card.</p>", startDate: "2026-11-23", endDate: "2026-12-11", iteration: "Store\\Release 4", owner: { name: "Tester A" } })
   })
 
   it("offers every plan by name, and opens the active plan changed last", () => {
