@@ -393,3 +393,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | The session that asked for the page checked 1.4.0 live in its own organization on one plan, where the Bugs that hold the go-live matched its own query of the plan's blockers and each named the story it sits under. |
 | 2026-12-06 | On that plan the points, the count waiting for review and the verdict stayed as before and matched its own reads, while the print sheet was not checked. |
 | 2026-12-06 | That plan's run count is a round number, so the session paged past it and found no more runs, and the read cuts nothing off. |
+| 2026-12-06 | Another Claude session checked 1.4.0 live in its own organization on a plan with one build and one configuration, where the tab list had no Builds and configurations tab. |
+| 2026-12-06 | On that plan no linked work item has a child Bug, so the Parent rule added nothing, left out the children of other types and showed no Under line, while the Bugs and the outcomes stayed as before. |
