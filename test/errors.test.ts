@@ -85,7 +85,7 @@ describe("a read the account may not make", () => {
   })
 
   it("is not denied for a missing document, a conflict, a server error or a timeout", () => {
-    for (const error of [hostError(404, "DocumentDoesNotExistException", "The document does not exist"), restError(409, "", "Conflict"), restError(500, "", "Internal error"), new Error("Azure DevOps did not answer within 120 seconds."), null]) {
+    for (const error of [hostError(404, "DocumentDoesNotExistException", "The document does not exist"), restError(409, "", "Conflict"), restError(500, "", "Internal error"), new Error("Azure DevOps has not answered for 60 seconds."), null]) {
       expect(isDenied(error)).toBe(false)
     }
   })
@@ -99,7 +99,7 @@ describe("the words for a failed read of the plan", () => {
   })
 
   it("says what Azure DevOps said otherwise, as a sentence", () => {
-    expect(readFailureWords(new Error("Azure DevOps did not answer within 120 seconds."), "the plan again")).toBe("Plan Overview could not read the plan again: Azure DevOps did not answer within 120 seconds.")
+    expect(readFailureWords(new Error("Azure DevOps has not answered for 60 seconds."), "the plan again")).toBe("Plan Overview could not read the plan again: Azure DevOps has not answered for 60 seconds.")
     expect(readFailureWords(restError(500, "", "Internal error"), "the plan you chose")).toBe("Plan Overview could not read the plan you chose: Internal error.")
   })
 })

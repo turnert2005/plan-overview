@@ -23,6 +23,7 @@ import { fitChart } from "./fit"
 import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "./gonogo"
 import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
+import { allPages, answered, READS_AT_ONCE, runProgressWords, runResults, tracked, whileAnswering } from "./reads"
 import {
   ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, trendFigure, type CaseFilter, type Layout,
   type PageView, type TabId,
@@ -39,15 +40,11 @@ const VIEW_KEY = "view"
 
 const DAY_MS = 86_400_000
 const SAVE_TIMEOUT_MS = 15_000
-// A read of the whole plan that takes longer stops, so the page never waits without end.
-const READ_TIMEOUT_MS = 120_000
-// At most this many reads at once, so a plan with many runs does not flood Azure DevOps.
-const READS_AT_ONCE = 6
-// A guard against a page token that never ends.
-const MAX_PAGES = 200
-const RUN_PAGE = 100
-// The most results a read gives when it asks for their work items.
-const RESULT_PAGE = 200
+// A read of the plan stops when Azure DevOps has not answered for this long, however long it has run.
+const QUIET_MS = 60_000
+// The host hides the page behind its spinner until the page says it has loaded. A plan that reads in
+// less time shows at once; a larger one shows its own progress after this long.
+const SHOW_PAGE_AFTER_MS = 1_500
 const ID_BATCH = 200
 // The numbers of the REST clients' enums: ResultDetails.WorkItems, WorkItemExpand.Relations and
 // WorkItemErrorPolicy.Omit, which leaves out a work item that cannot be read instead of failing.
@@ -99,6 +96,13 @@ function showMessage(text: string, alert = false, retry = false): void {
   if (retry) root().querySelector<HTMLElement>('[data-action="retry"]')?.focus()
 }
 
+// The first read: what the page is doing, and under it how far the read has come, which no screen
+// reader announces at each step.
+function showReading(): void {
+  root().classList.remove("po-busy")
+  root().innerHTML = '<p class="po-status" role="status">Reading the plan.</p><p class="po-status" data-progress></p>'
+}
+
 // Keeps the page on screen while it reads the plan again: Refresh shows it is busy, and the line that
 // says when the plan was read says what is happening instead.
 function showBusy(text: string): void {
@@ -110,6 +114,14 @@ function showBusy(text: string): void {
     button.textContent = "Refreshing"
   }
   const at = page.querySelector("#po-read-at")
+  if (at) {
+    at.textContent = text
+    if (!page.querySelector("[data-progress]")) at.insertAdjacentHTML("afterend", '<span class="po-read" data-progress></span>')
+  }
+}
+
+function showProgress(text: string): void {
+  const at = root().querySelector("[data-progress]")
   if (at) at.textContent = text
 }
 
@@ -197,28 +209,13 @@ async function collectionUrl(): Promise<string> {
 
 // ---- Reading a plan ----
 
-type Paged<T> = T[] & { continuationToken?: string | null }
-
-async function allPages<T>(read: (token: string | undefined) => Promise<Paged<T>>): Promise<T[]> {
-  const all: T[] = []
-  let token: string | undefined
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const batch = await read(token)
-    all.push(...(batch ?? []))
-    token = batch?.continuationToken || undefined
-    if (!token) break
-  }
-  return all
-}
-
-async function allSkipped<T>(size: number, read: (skip: number) => Promise<T[]>): Promise<T[]> {
-  const all: T[] = []
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const batch = (await read(page * size)) ?? []
-    all.push(...batch)
-    if (batch.length < size) break
-  }
-  return all
+// What the page says when a list has more pages than it reads.
+const CUT_WORDS = {
+  plans: "The project has more test plans than the page can list, so the list of plans leaves some out.",
+  suites: "The plan has more suites than the page can read, so some suites are left out.",
+  points: "The plan has more test points than the page can read, so the counts leave some points out.",
+  runs: "The plan has more test runs than the page can read, so some runs are left out.",
+  results: "A test run has more results than the page can read, so some of its results are left out.",
 }
 
 // A read the page can do without: its answer, or the fallback with a note of what is missing.
@@ -236,17 +233,18 @@ async function workItems(ids: number[], read: (batch: number[]) => Promise<WorkI
   return (await mapLimit(chunks(ids, ID_BATCH), READS_AT_ONCE, read)).flat()
 }
 
-async function readResults(project: string, planId: number): Promise<Result[]> {
-  const tests = getClient(TestRestClient)
-  const runs = await allSkipped<TestRun>(RUN_PAGE, skip => tests.getTestRuns(project, undefined, undefined, undefined, planId, false, undefined, skip, RUN_PAGE))
-  const perRun = await mapLimit(runs, READS_AT_ONCE, async run =>
-    resultsOf(await allSkipped<TestCaseResult>(RESULT_PAGE, skip => tests.getTestResults(project, run.id, RESULTS_WITH_BUGS, skip, RESULT_PAGE)), run.id))
-  return perRun.flat()
+async function readResults(project: string, planId: number, onRun: (done: number, total: number) => void, notes: string[]): Promise<Result[]> {
+  const tests = tracked(getClient(TestRestClient))
+  const read = await runResults<TestRun, TestCaseResult>({
+    runs: (skip, top) => tests.getTestRuns(project, undefined, undefined, undefined, planId, false, undefined, skip, top),
+    results: (run, skip, top) => tests.getTestResults(project, run.id, RESULTS_WITH_BUGS, skip, top),
+  }, onRun, what => notes.push(CUT_WORDS[what]))
+  return read.flatMap(r => resultsOf(r.results, r.run.id))
 }
 
 // The project's Bug types and the category of each of their states.
 async function readBugTypes(project: string): Promise<{ types: Set<string>; categories: StateCategories; states: string[] }> {
-  const wit = getClient(WorkItemTrackingRestClient)
+  const wit = tracked(getClient(WorkItemTrackingRestClient))
   const category = await wit.getWorkItemTypeCategory(project, "Microsoft.BugCategory")
   const types = (category?.workItemTypes ?? []).map(t => t.name).filter(Boolean)
   if (!types.length) throw new Error("The project names no Bug type.")
@@ -270,6 +268,7 @@ async function readAnalytics(base: string, project: string, plan: { id: number; 
   let status = 0
   for (const version of ["v4.0-preview", "v3.0-preview"]) {
     const response = await fetch(trendUrl(base, project, version, apply), { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } })
+    answered()
     if (response.ok) return readTrend(await response.json())
     status = response.status
     if (status === 401 || status === 403) break
@@ -277,14 +276,15 @@ async function readAnalytics(base: string, project: string, plan: { id: number; 
   throw new Error(`Analytics answered ${status}.`)
 }
 
-async function readPlan(requested: number | null): Promise<Loaded | null> {
+async function readPlan(requested: number | null, onRun: (done: number, total: number) => void): Promise<Loaded | null> {
   const readAt = new Date().toISOString()
   const [project, collection] = await Promise.all([projectName(), collectionUrl()])
-  const testPlans = getClient(TestPlanRestClient)
-  const wit = getClient(WorkItemTrackingRestClient)
+  const testPlans = tracked(getClient(TestPlanRestClient))
+  const wit = tracked(getClient(WorkItemTrackingRestClient))
   const notes: Loaded["notes"] = { reads: [], settings: [], signoffs: [] }
+  const cut = (what: keyof typeof CUT_WORDS) => () => notes.reads.push(CUT_WORDS[what])
 
-  const { plans, defaultId } = planChoices(await allPages(token => testPlans.getTestPlans(project, undefined, token, false, false)))
+  const { plans, defaultId } = planChoices(await allPages(token => testPlans.getTestPlans(project, undefined, token, false, false), cut("plans")))
   let plan: TestPlan | null = null
   if (requested !== null) {
     try {
@@ -312,9 +312,11 @@ async function readPlan(requested: number | null): Promise<Loaded | null> {
   const rootSuiteId = plan.rootSuite?.id
 
   const [suites, points, results, bugTypes, planItem, trend, savedSettings, savedSignoffs] = await Promise.all([
-    allPages(token => testPlans.getTestSuitesForPlan(project, planId, 0, token, false)).then(suitesOf),
-    rootSuiteId ? allPages(token => testPlans.getPointsList(project, planId, rootSuiteId, undefined, undefined, token, true, true, true)).then(p => pointsOf(p, rootSuiteId)) : Promise.resolve([]),
-    readResults(project, planId),
+    allPages(token => testPlans.getTestSuitesForPlan(project, planId, 0, token, false), cut("suites")).then(suitesOf),
+    rootSuiteId
+      ? allPages(token => testPlans.getPointsList(project, planId, rootSuiteId, undefined, undefined, token, true, true, true), cut("points")).then(p => pointsOf(p, rootSuiteId))
+      : Promise.resolve([]),
+    readResults(project, planId, onRun, notes.reads),
     optional(() => readBugTypes(project), { types: new Set(["Bug"]), categories: new Map(), states: [] },
       "The project's Bug types could not be read, so only work items of type Bug count as Bugs.", notes.reads),
     optional(() => wit.getWorkItem(planId, undefined, undefined, undefined, WITH_RELATIONS), null, "The work items linked to the plan could not be read.", notes.reads),
@@ -369,10 +371,13 @@ async function load(requested: number | null, focus?: string): Promise<void> {
   const mine = ++loads
   const again = loaded !== null && requested === loaded.facts.plan.id
   if (loaded) showBusy(again ? "Reading the plan again." : "Reading the plan you chose.")
-  else showMessage("Reading the plan.")
+  else showReading()
   reading = true
+  const onRun = (done: number, total: number) => {
+    if (mine === loads) showProgress(runProgressWords(done, total))
+  }
   try {
-    const data = await withTimeout(readPlan(requested), READ_TIMEOUT_MS)
+    const data = await whileAnswering(readPlan(requested, onRun), QUIET_MS)
     if (mine !== loads || !data) return
     loaded = data
     readProblem = undefined
@@ -735,8 +740,10 @@ async function main(): Promise<void> {
   page.addEventListener("keydown", onKeyDown)
   const [view, query] = await Promise.all([readView(), queryValues()])
   layout = view
-  await load(planIdOf(query))
+  const first = load(planIdOf(query))
+  await Promise.race([first, new Promise(resolve => setTimeout(resolve, SHOW_PAGE_AFTER_MS))])
   await SDK.notifyLoadSucceeded()
+  await first
 }
 
 void main().catch(async (error: unknown) => {
