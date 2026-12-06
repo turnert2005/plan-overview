@@ -755,10 +755,13 @@ button[aria-disabled="true"] {
   font-size: var(--po-type);
 }
 
+/* A box that scrolls its table under a header that stays put. When focus moves to a row, the box keeps
+   the row clear of that header and keeps its focus ring inside the box. */
 .po-tablebox {
   max-height: 70vh;
   margin: 0 0 8px;
   overflow: auto;
+  scroll-padding: 40px 6px 6px;
   border: 1px solid var(--po-line);
   border-radius: 4px;
 }
