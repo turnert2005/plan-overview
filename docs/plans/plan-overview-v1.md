@@ -227,8 +227,8 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 32 | Publish 1.2.0, on Scott's word. | Done 2026-12-05: version 1.2.0 is public and validated, with no dev copy first, since the sandbox's plan has no comment that marks an outcome. |
 | 33 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-05: sent version 1.2.0 and commit `e9741d2`, the commit it was built from. |
 | 34 | Show and record the outcomes waiting for review at sign-off, as decision 29 rules, test-first. | Done 2026-12-06 in code, as version 1.3.0. |
-| 35 | Publish 1.3.0, on Scott's word. | Open. |
-| 36 | Send the Claude session that asked for the page the version and the commit. | Open. |
+| 35 | Publish 1.3.0, on Scott's word. | Done 2026-12-06: version 1.3.0 is public and validated, with no dev copy first, since no sandbox outcome waits for review. |
+| 36 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-06: sent version 1.3.0 and commit `96fa733`, the commit it was built from. |
 
 ## After 1.0.0
 
@@ -372,3 +372,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | The table shows its Waiting for review column only when a sign-off recorded an outcome waiting, and a sign-off saved before 1.3.0 reads Not recorded there. |
 | 2026-12-06 | Adding a sign-off keeps each saved one as it was stored, so a page older than 1.3.0 that adds one does not drop the count from the others. |
 | 2026-12-06 | The sandbox's sign-offs were all saved before 1.3.0 and none of its outcomes waits for review, so its page shows no new column and the listing screenshots stay true. |
+| 2026-12-06 | The public 1.3.0 was built from commit `96fa733`, and the Marketplace validated it at 06:25:00 UTC on 2026-12-06 with the extension's flags Public and Validated. |
+| 2026-12-06 | The new sign-off items have no live check, since a check that records a sign-off waits for Scott's word. |
