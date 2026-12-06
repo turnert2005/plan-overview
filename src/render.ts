@@ -34,6 +34,16 @@ export const TABS: readonly TabId[] = ["summary", ...SECTIONS.map(s => s.id)]
 
 export const isTabId = (value: unknown): value is TabId => typeof value === "string" && (TABS as readonly string[]).includes(value)
 
+// The sections a plan shows. Builds and configurations is left out when every result is in one build,
+// or in none, and every point is on one configuration, since its tables would only repeat the outcomes.
+function sectionsOf(o: Overview): SectionId[] {
+  const builds = o.builds.length > 1 || o.configurations.length > 1
+  return SECTIONS.map(s => s.id).filter(id => id !== "builds" || builds)
+}
+
+// The tabs a plan shows: Summary, then a tab for each section it shows.
+export const tabsOf = (o: Overview): TabId[] => ["summary", ...sectionsOf(o)]
+
 export interface PageView {
   layout: Layout
   // The tab shown in the tab view.
@@ -103,7 +113,7 @@ export function pageHtml(o: Overview, view: PageView): string {
   const d: Draw = { o, v: view, locale: view.locale ?? "en-US", url: view.workItemUrl, cases: o.suites.some(s => s.cases.length > 0) }
   const alert = view.alert ? `<p class="po-errors" role="alert">${esc(view.alert)}</p>` : ""
   const notes = view.notes.length ? `<ul class="po-notes" role="status">${view.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""
-  const body = view.layout === "tabs" ? tabsHtml(d) : summaryHtml(d) + SECTIONS.map(s => sectionHtml(d, s.id)).join("")
+  const body = view.layout === "tabs" ? tabsHtml(d) : summaryHtml(d) + sectionsOf(o).map(id => sectionHtml(d, id)).join("")
   return `<div class="po-screen">${headerHtml(d)}${alert}${notes}${body}</div>${printHtml(d)}`
 }
 
@@ -642,15 +652,18 @@ function tabsHtml(d: Draw): string {
     blocked: badgeHtml(blocked, `${blocked === 1 ? "1 point is" : `${blocked} points are`} blocked.`),
   }
   const title = (tab: TabId) => (tab === "summary" ? "Summary" : SECTIONS.find(s => s.id === tab)!.title)
-  const buttons = TABS.map(tab => {
-    const selected = tab === v.tab
+  // A tab the plan does not show opens as Summary.
+  const tabs = tabsOf(o)
+  const shown = tabs.includes(v.tab) ? v.tab : "summary"
+  const buttons = tabs.map(tab => {
+    const selected = tab === shown
     return `<button type="button" role="tab" id="po-tab-${tab}" data-tab="${tab}" aria-selected="${selected}" aria-controls="po-panel" tabindex="${selected ? 0 : -1}">${title(tab)}${badges[tab] ?? ""}</button>`
   }).join("")
   // The page draws only the selected tab's panel, and every tab fills that one panel, so each tab
   // controls it and the panel is labelled by the tab that fills it now.
-  const panel = v.tab === "summary" ? summaryHtml(d) : sectionHtml(d, v.tab)
+  const panel = shown === "summary" ? summaryHtml(d) : sectionHtml(d, shown)
   return `<div class="po-tabs" role="tablist" aria-label="Sections">${buttons}</div>` +
-    `<div class="po-panel" id="po-panel" role="tabpanel" aria-labelledby="po-tab-${v.tab}" tabindex="0">${panel}</div>`
+    `<div class="po-panel" id="po-panel" role="tabpanel" aria-labelledby="po-tab-${shown}" tabindex="0">${panel}</div>`
 }
 
 // ---- The sign-off sheet, shown only in print ----

@@ -569,6 +569,45 @@ describe("the tab view", () => {
   })
 })
 
+describe("a plan with one build and one configuration", () => {
+  // The sample plan on Chrome alone, with every result in the given build, or in none.
+  const onChrome = (build: Result["build"]): PlanFacts => {
+    const facts = samplePlan()
+    return {
+      ...facts,
+      points: facts.points.filter(p => p.configuration === "Chrome"),
+      results: facts.results.filter(r => r.configuration === "Chrome").map(r => ({ ...r, build })),
+    }
+  }
+  const aBuild = samplePlan().results.find(r => r.build !== null)!.build
+  const tabsIn = (html: string) => [...html.matchAll(/<button type="button" role="tab" id="po-tab-([a-z]+)"/g)].map(m => m[1])
+  const without = ["summary", ...SECTIONS.map(s => s.id).filter(id => id !== "builds")]
+
+  it("leaves out the Builds and configurations tab and section, which would only repeat the outcomes", () => {
+    for (const facts of [onChrome(null), onChrome(aBuild)]) {
+      expect(tabsIn(draw(facts, { layout: "tabs" }))).toEqual(without)
+      const html = draw(facts)
+      expect([...html.matchAll(/<h2 id="po-h-([a-z]+)"/g)].map(m => m[1])).toEqual(["gonogo", "needs", ...without.slice(1)])
+      expect(sectionOf(html, "builds")).toBe("")
+    }
+  })
+
+  it("shows the Summary tab when asked for the Builds and configurations tab", () => {
+    const html = draw(onChrome(null), { layout: "tabs", tab: "builds" })
+    expect(html).toContain('<button type="button" role="tab" id="po-tab-summary" data-tab="summary" aria-selected="true" aria-controls="po-panel" tabindex="0">')
+    expect(html).toContain('<div class="po-panel" id="po-panel" role="tabpanel" aria-labelledby="po-tab-summary" tabindex="0">')
+    expect(sectionOf(html, "gonogo")).not.toBe("")
+  })
+
+  it("keeps them when the results are in more than one build, or the points on more than one configuration", () => {
+    const facts = onChrome(null)
+    const twoBuilds = { ...facts, results: facts.results.map((r, i) => (i === 0 ? { ...r, build: aBuild } : r)) }
+    expect(tabsIn(draw(twoBuilds, { layout: "tabs" }))).toEqual(["summary", ...SECTIONS.map(s => s.id)])
+    const twoConfigurations = { ...samplePlan(), results: samplePlan().results.map(r => ({ ...r, build: aBuild })) }
+    expect(sectionOf(draw(twoConfigurations), "builds")).toContain("<h3>Configurations</h3>")
+  })
+})
+
 describe("the sign-off sheet", () => {
   it("prints the plan, the verdict, the criteria, the counts, the sign-offs and lines to sign on", () => {
     const sheet = page.slice(page.indexOf('<div class="po-print">'))
@@ -647,9 +686,10 @@ describe("a plan that is empty, never run, or lost a suite or a case", () => {
     expect(gonogo).toContain('<span class="po-hidden">Not met: </span>The plan has no test points yet.</div><div class="po-rule">A plan is Go only when it has a point that applies.</div>')
     for (const words of [
       "The plan has no description yet.", "The plan has no suites yet.", "Analytics has no daily snapshot of this plan yet.", "No test of this plan has found a Bug.",
-      "No case waits for a retest.", "No case is blocked.", "No work item is linked to the test plan.", "No result is recorded yet.", "The plan has no test points yet.",
+      "No case waits for a retest.", "No case is blocked.", "No work item is linked to the test plan.", "The plan has no test points yet.",
       "No one has signed off on this plan yet.",
     ]) expect(html).toContain(words)
+    expect(sectionOf(html, "builds")).toBe("")
     expect(draw(empty, { print: true } as Partial<PageView>)).not.toMatch(broken)
   })
 

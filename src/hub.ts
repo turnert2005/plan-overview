@@ -26,7 +26,7 @@ import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
 import { allPages, answered, READS_AT_ONCE, runProgressWords, runResults, tracked, whileAnswering } from "./reads"
 import {
-  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, trendFigure, type CaseFilter, type Layout,
+  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, tabsOf, trendFigure, type CaseFilter, type Layout,
   type PageView, type TabId,
 } from "./render"
 import { addSignoff, makeSignoff, readSignoffs } from "./signoff"
@@ -423,6 +423,8 @@ function draw(focus?: string, keepPlace = false): void {
   if (!loaded) return
   const y = window.scrollY
   current = overview(loaded.facts, loaded.settings, loaded.since)
+  // A plan with one build and one configuration has no Builds and configurations tab.
+  if (!tabsOf(current).includes(tab)) tab = "summary"
   root().classList.remove("po-busy")
   root().innerHTML = pageHtml(current, view(loaded))
   chartWatch?.disconnect()
@@ -708,12 +710,13 @@ function onKeyDown(event: KeyboardEvent): void {
     return draw('[data-action="edit"]')
   }
   if ((event.target as HTMLElement).getAttribute("role") !== "tab") return
-  const i = TABS.indexOf(tab)
-  const moves: Record<string, number> = { ArrowRight: (i + 1) % TABS.length, ArrowLeft: (i - 1 + TABS.length) % TABS.length, Home: 0, End: TABS.length - 1 }
+  const tabs = current ? tabsOf(current) : TABS
+  const i = tabs.indexOf(tab)
+  const moves: Record<string, number> = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i - 1 + tabs.length) % tabs.length, Home: 0, End: tabs.length - 1 }
   const next = moves[event.key]
   if (next === undefined) return
   event.preventDefault()
-  showTab(TABS[next])
+  showTab(tabs[next])
 }
 
 async function main(): Promise<void> {
