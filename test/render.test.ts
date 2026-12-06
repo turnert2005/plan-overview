@@ -469,14 +469,14 @@ describe("links into Azure DevOps", () => {
 })
 
 describe("the tab view", () => {
-  it("has a Summary tab and one tab for each section, with one selected", () => {
+  it("has a Summary tab and one tab for each section, with one selected, and every tab controls the panel", () => {
     for (const tab of TABS) {
       const html = draw(samplePlan(), { layout: "tabs", tab })
       const tabs = [...html.matchAll(/<button type="button" role="tab" id="po-tab-([a-z]+)"[^>]*>/g)]
       expect(tabs.map(m => m[1])).toEqual(["summary", ...SECTIONS.map(s => s.id)])
       const selected = tabs.filter(m => m[0].includes('aria-selected="true"'))
       expect(selected.map(m => m[1])).toEqual([tab])
-      expect(selected[0][0]).toContain('aria-controls="po-panel"')
+      for (const t of tabs) expect(t[0]).toContain('aria-controls="po-panel"')
       expect(selected[0][0]).toContain('tabindex="0"')
       expect(html).toContain(`<div class="po-panel" id="po-panel" role="tabpanel" aria-labelledby="po-tab-${tab}" tabindex="0">`)
     }

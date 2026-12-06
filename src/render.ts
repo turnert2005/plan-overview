@@ -611,8 +611,10 @@ function tabsHtml(d: Draw): string {
   const title = (tab: TabId) => (tab === "summary" ? "Summary" : SECTIONS.find(s => s.id === tab)!.title)
   const buttons = TABS.map(tab => {
     const selected = tab === v.tab
-    return `<button type="button" role="tab" id="po-tab-${tab}" data-tab="${tab}" aria-selected="${selected}"${selected ? ' aria-controls="po-panel"' : ""} tabindex="${selected ? 0 : -1}">${title(tab)}${badges[tab] ?? ""}</button>`
+    return `<button type="button" role="tab" id="po-tab-${tab}" data-tab="${tab}" aria-selected="${selected}" aria-controls="po-panel" tabindex="${selected ? 0 : -1}">${title(tab)}${badges[tab] ?? ""}</button>`
   }).join("")
+  // The page draws only the selected tab's panel, and every tab fills that one panel, so each tab
+  // controls it and the panel is labelled by the tab that fills it now.
   const panel = v.tab === "summary" ? summaryHtml(d) : sectionHtml(d, v.tab)
   return `<div class="po-tabs" role="tablist" aria-label="Sections">${buttons}</div>` +
     `<div class="po-panel" id="po-panel" role="tabpanel" aria-labelledby="po-tab-${v.tab}" tabindex="0">${panel}</div>`
