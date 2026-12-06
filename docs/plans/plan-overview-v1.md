@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-04
+lastUpdated: 2026-12-05
 owner: Scott Turner
 ---
 
@@ -41,6 +41,9 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 20 | Who did what, and when | Scott, 2026-12-04: each sign-off and each change to the exit criteria is recorded in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when, at the cost of the scope Work items (read and write). |
 | 21 | Features for 1.0.0 | Scott, 2026-12-04: none from the review, so real teams' use decides which come first. |
 | 22 | Roll-up runs | Scott, 2026-12-05: fixed before 1.0.1 ships, so the Builds table, each case's runs and since yesterday leave out a run that only records again what other runs recorded. |
+| 23 | Enterprise readiness | Scott, 2026-12-05, relayed by the Claude session that asked for the page: all 32 items of its two reviews of 1.0.1 stand, and they ship as 1.1.0. |
+| 24 | The plan's description | Scott, 2026-12-05, relayed the same way: a description holds only context that does not change from day to day, so the page shows it whole and collapsed under "About this plan". |
+| 25 | A case left out by decision | Scott, 2026-12-05, relayed the same way: the team marks its points Not applicable in Azure DevOps, which counts toward no criterion and no pass rate. |
 
 ## Layout
 
@@ -48,8 +51,8 @@ The viewer picks a plan, and the URL keeps it as the query value `planId`, so a 
 
 | View | What it shows |
 | --- | --- |
-| One page | One scrolling page, with the go/no-go and a "What is needed" band at its top. |
-| Tabs | A Summary tab with the go/no-go and the counts, and one tab for each other section. |
+| One page | One scrolling page, with the verdict band, the exit criteria and a "What is needed" band at its top. |
+| Tabs | A Summary tab with the verdict band, the exit criteria and "What is needed", and one tab for each other section. |
 
 The "What is needed" band lists three things, each with its owner.
 
@@ -57,12 +60,14 @@ The "What is needed" band lists three things, each with its owner.
 - The blocked cases, each owned by whoever owns what it waits on.
 - The retest queue, each case owned by its tester.
 
+Under it a collapsed "About this plan" shows the plan's description, made safe, with its headings, lists, tables and links.
+
 ## Sections
 
 | # | Section | What it shows |
 | --- | --- | --- |
-| 1 | Go/no-go | The plan's goal, its dates and each exit criterion, met or not met, with the verdict. |
-| 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, and each case's pass rate across its runs. |
+| 1 | Go/no-go | The verdict, the plan's dates, the pass line and the bar, then each exit criterion with its result, the unmet first and each linked to its cause. |
+| 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, and each case with its worst outcome and its pass rate across its runs, to find, filter and sort. |
 | 3 | Trend | Outcomes by day toward the end date, with a forecast. |
 | 4 | Bugs | Each Bug's severity, state, target date, whether it holds the go-live and the cases it fails, ranked by cases held. |
 | 5 | Retest queue | The cases whose Bug is in the state the team sets as ready for retest. |
@@ -97,6 +102,9 @@ The "What is needed" band lists three things, each with its owner.
 - Of several Bug criteria, the widest level decides which Bugs hold, and with no Bug criterion no Bug holds.
 - A test point's outcome sorts into passed, failed, blocked, not run or not applicable.
 - A case's pass rate counts its results that passed out of its results that passed, failed or were blocked.
+- A point not applicable counts toward no criterion and no pass rate.
+- A plan with no test point, or with every point not applicable, is No go, with a criterion row that says why.
+- A point whose suite was deleted while the page read the plan counts under the top suite, so the suite rows add up to the plan.
 - A run is a roll-up when it has a result for every point the other runs ran, each with an outcome another run has for that point, on the same build or with no build.
 - A roll-up run is left out of the Builds table, each case's runs and since yesterday, while the Bugs found still come from every result.
 - Runs are weighed from the newest, so of two runs that record the same the older stays.
@@ -109,6 +117,9 @@ The "What is needed" band lists three things, each with its owner.
 - The forecast carries the average daily change in passed points over the last 7 days of the trend forward to the plan's end date.
 - The forecast is rounded down and held between none and the points that apply.
 - Every text from Azure DevOps or from a team is escaped before it is drawn.
+- A plan's description passes through `src/html.ts`, which keeps only plain structure and links to the web or to mail.
+- Every time on the page is in the viewer's own time zone, as the browser gives it, and names that zone.
+- A read of the whole plan stops only when Azure DevOps has not answered for 60 seconds.
 - Every line of the page avoids em dashes and en dashes, and a test checks it.
 
 ## Exit criteria
@@ -198,6 +209,12 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 18 | Publish the public listing, on Scott's word. | Done 2026-12-04: version 1.0.0 is public and validated, with its four screenshots. |
 | 19 | Tell Scott the public listing is live. | Done 2026-12-04. |
 | 20 | Act on the review of 2026-12-04: the default criteria, Azure DevOps Services only, and the record on the plan's work item, test-first. | Done 2026-12-04, and checked live on version 0.1.3. |
+| 21 | Act on the two enterprise-readiness reviews of 1.0.1, items 1 to 32, test-first. | Done 2026-12-05 in code, with the live check in task 23. |
+| 22 | Publish a private copy of 1.1.0 shared with the sandbox, on Scott's word. | Waits on Scott's word. |
+| 23 | A live check of 1.1.0 as the sandbox owner: the frame in a narrowed window, Escape, the find box, Try again, Refresh, the tab keys and the links. | Waits on task 22. |
+| 24 | Retake the listing's screenshots from the sandbox, since the Summary now leads with the verdict band. | Waits on task 22. |
+| 25 | Publish the public 1.1.0, on Scott's word. | Waits on tasks 23 and 24. |
+| 26 | Send the Claude session that asked for the page the version and the commit. | Waits on task 25. |
 
 ## After 1.0.0
 
@@ -289,3 +306,16 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | A separate recount of that plan's results, less the roll-up, matched the new Builds table exactly. |
 | 2026-12-05 | Every run on that plan has no build, so the build clause of the rule is checked only by the tests. |
 | 2026-12-05 | Scott said yes to the public 1.0.1, and the Marketplace validated it at 23:10:36 UTC with the extension's flags Public and Validated. |
+| 2026-12-05 | The Claude session that asked for the page reviewed 1.0.1 on two real plans and sent 32 items on presentation, usability and robustness. |
+| 2026-12-05 | Every number on both plans matched the plan check, so no item changes a count. |
+| 2026-12-05 | Scott ruled that all 32 items stand, that a description holds only fixed context, and that a case left out by decision is marked Not applicable. |
+| 2026-12-05 | A plan of 1,200 points and 73,200 results took 11.7 seconds to work out and draw, and indexing the results by point brought it to about 135 ms. |
+| 2026-12-05 | The SDK's resize sends the page's scroll width, which never falls below the frame's own, so the page no longer calls it and fills the frame the host gives it. |
+| 2026-12-05 | Whether the frame keeps a fit height without resize, in a wide and a narrowed window, waits on the live check of task 23. |
+| 2026-12-05 | A read of the whole plan stopped at 120 seconds even while answers kept coming, so it now stops only after 60 seconds with no answer. |
+| 2026-12-05 | A plan with no point that applies read Go, because every criterion was met by nothing, and it now reads No go. |
+| 2026-12-05 | The page now draws in three type sizes, 24, 16 and 13 px, set once as tokens. |
+| 2026-12-05 | The trend chart names each line at its end, and the Bugs badge shows a warning sign as well as red, so no outcome is told by color alone. |
+| 2026-12-05 | Audits of the preview in Chrome from 1,280 to 768 px found every control named and every text at its contrast ratio. |
+| 2026-12-05 | Audits from 1,280 to 512 px found every control reached by Tab with a visible focus ring, and no sideways scroll on the page. |
+| 2026-12-05 | The listing's screenshots still show the layout of 1.0.1, so new ones wait on the sandbox copy. |
