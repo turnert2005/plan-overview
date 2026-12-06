@@ -135,7 +135,8 @@ export function samplePlan(): PlanFacts {
     tasks: TASKS,
     signoffs: [{
       name: "Reviewer A", role: "Product owner", at: "2026-12-02T17:00:00.000Z", verdict: "noGo",
-      counts: { passed: 5, failed: 2, blocked: 2, notRun: 4, notApplicable: 1, total: 14 }, passPercent: 38, note: "Waiting on the card payment fix.",
+      counts: { passed: 5, failed: 2, blocked: 2, notRun: 4, notApplicable: 1, total: 14 }, passPercent: 38,
+      review: { waiting: 2, of: 9, passed: 1, failed: 1, blocked: 0 }, note: "Waiting on the card payment fix.",
     }],
   }
 }

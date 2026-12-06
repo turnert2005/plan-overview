@@ -504,7 +504,7 @@ async function signOff(form: HTMLFormElement): Promise<void> {
   const values = new FormData(form)
   const role = String(values.get("role") ?? "")
   const note = String(values.get("note") ?? "")
-  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note }, new Date().toISOString(), current.gonogo.verdict, current.counts)
+  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note }, new Date().toISOString(), current.gonogo.verdict, current.counts, current.review)
   if (!made.signoff) {
     signoffDraft = { role, note, problems: made.problems }
     return draw('[name="role"]')

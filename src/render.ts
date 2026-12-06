@@ -581,23 +581,32 @@ function buildsBody(d: Draw): string {
   return `<h3>Builds</h3>${builds}<h3>Configurations</h3>${configurations}`
 }
 
+// Whether any sign-off recorded an outcome waiting for review, so the table says how many for each.
+const anyReview = (signoffs: readonly Signoff[]) => signoffs.some(s => (s.review?.waiting ?? 0) > 0)
+
 function signoffRows(signoffs: readonly Signoff[], d: Draw): string[] {
+  const review = anyReview(signoffs)
   return signoffs.map(s =>
     `<tr><td>${esc(s.name)}</td><td>${esc(s.role)}</td><td>${esc(timeWords(s.at, d.locale, d.v.timeZone))}</td><td>${verdictWords(s.verdict)}</td>` +
-    `<td class="po-num">${esc(percentWords(s.passPercent, s.counts.passed))}</td><td>${esc(s.note)}</td></tr>`)
+    `<td class="po-num">${esc(percentWords(s.passPercent, s.counts.passed))}</td>` +
+    (review ? `<td class="po-num">${s.review ? s.review.waiting : "Not recorded"}</td>` : "") +
+    `<td>${esc(s.note)}</td></tr>`)
 }
 
-const SIGNOFF_HEADS = heads("Name", "Role", "When", "Verdict") + `<th scope="col" class="po-num">Passing</th>` + heads("Note")
+const signoffHeads = (signoffs: readonly Signoff[]) =>
+  heads("Name", "Role", "When", "Verdict") + `<th scope="col" class="po-num">Passing</th>` +
+  (anyReview(signoffs) ? `<th scope="col" class="po-num">Waiting for review</th>` : "") + heads("Note")
 
 function signoffBody(d: Draw): string {
   const { o, v } = d
   const signoffs = o.facts.signoffs
-  const list = signoffs.length ? table(SIGNOFF_HEADS, signoffRows(signoffs, d)) : empty("No one has signed off on this plan yet.")
+  const list = signoffs.length ? table(signoffHeads(signoffs), signoffRows(signoffs, d), "po-signoffs-table") : empty("No one has signed off on this plan yet.")
   const draft = v.signoff ?? { role: "", note: "", problems: [] }
   const problems = draft.problems.length ? `<ul class="po-errors" role="alert">${draft.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""
   const form = v.viewer.trim()
     ? `<form class="po-form" data-form="signoff" novalidate><h3>Sign off as ${esc(v.viewer.trim())}</h3>${problems}` +
-      `<p class="po-muted">The sign-off records the verdict, ${verdictWords(o.gonogo.verdict)}, and the counts as they stand now.</p>` +
+      `<p class="po-muted">The sign-off records the verdict, ${verdictWords(o.gonogo.verdict)}, ${o.review.waiting ? "the counts and the outcomes waiting for review, as they stand now" : "and the counts as they stand now"}.</p>` +
+      reviewHtml(o, "po-review") +
       `<label class="po-field"><span>Role</span><input name="role" type="text" maxlength="100" autocomplete="organization-title" value="${esc(draft.role)}"></label>` +
       `<label class="po-field"><span>Note</span><textarea name="note" maxlength="1000" rows="3">${esc(draft.note)}</textarea></label>` +
       `<div class="po-actions"><button type="submit" class="po-primary">Sign off</button></div></form>`
@@ -651,7 +660,7 @@ function printHtml(d: Draw): string {
     ? `<ul>${o.holding.map(r => `<li>Bug ${r.bug.id}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}. ${r.bug.assignedTo ? `Assigned to ${esc(r.bug.assignedTo.name)}.` : "Not assigned."}</li>`).join("")}</ul>`
     : "<p>No Bug holds the go-live.</p>"
   const signoffs = o.facts.signoffs.length
-    ? `<table class="po-table"><thead><tr>${SIGNOFF_HEADS}</tr></thead><tbody>${signoffRows(o.facts.signoffs, d).join("")}</tbody></table>`
+    ? `<table class="po-table"><thead><tr>${signoffHeads(o.facts.signoffs)}</tr></thead><tbody>${signoffRows(o.facts.signoffs, d).join("")}</tbody></table>`
     : "<p>No one has signed off on this plan yet.</p>"
   const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +

@@ -382,6 +382,10 @@ button[aria-disabled="true"] {
   margin: 8px 0 0;
 }
 
+.po-form .po-review {
+  margin: 0 0 12px;
+}
+
 /* Each criterion's result first, its rule under it, the unmet ones first. */
 .po-criteria {
   list-style: none;
@@ -686,7 +690,8 @@ button[aria-disabled="true"] {
   min-width: 10em;
 }
 
-.po-bugs-table thead th.po-num {
+.po-bugs-table thead th.po-num,
+.po-signoffs-table thead th.po-num {
   white-space: normal;
 }
 

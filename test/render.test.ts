@@ -448,6 +448,32 @@ describe("the sections", () => {
     expect(signoff).toContain('data-action="print"')
   })
 
+  it("says above Sign off how many outcomes wait for review, which the sign-off records", () => {
+    const signoff = sectionOf(page, "signoff")
+    const line = `<p class="po-review">${REVIEW_WORDS}</p>`
+    expect(signoff).toContain("The sign-off records the verdict, No go, the counts and the outcomes waiting for review, as they stand now.")
+    expect(signoff.indexOf(line)).toBeGreaterThan(signoff.indexOf("Sign off as Reviewer B"))
+    expect(signoff.indexOf(line)).toBeLessThan(signoff.indexOf('type="submit"'))
+    const none = sectionOf(draw(unreviewed()), "signoff")
+    expect(none).not.toContain("po-review")
+    expect(none).toContain("The sign-off records the verdict, No go, and the counts as they stand now.")
+  })
+
+  it("lists how many outcomes waited for review at each sign-off, only when one did", () => {
+    const head = '<th scope="col" class="po-num">Waiting for review</th>'
+    const { review: _, ...before } = samplePlan().signoffs[0]
+    const sheet = (html: string) => html.slice(html.indexOf('<div class="po-print">'))
+    expect(sectionOf(page, "signoff")).toContain(head)
+    expect(sectionOf(page, "signoff")).toContain('<table class="po-table po-signoffs-table">')
+    expect(sectionOf(page, "signoff")).toContain('<td class="po-num">38%</td><td class="po-num">2</td>')
+    expect(sheet(page)).toContain(head)
+    const mixed = draw({ ...samplePlan(), signoffs: [...samplePlan().signoffs, before] })
+    expect(sectionOf(mixed, "signoff")).toContain('<td class="po-num">Not recorded</td>')
+    const old = draw({ ...samplePlan(), signoffs: [before] })
+    expect(sectionOf(old, "signoff")).not.toContain(head)
+    expect(sheet(old)).not.toContain(head)
+  })
+
   it("says each sign-off is also recorded on the plan's work item", () => {
     expect(sectionOf(page, "signoff")).toContain("Each sign-off is also recorded in the Discussion of the plan's work item, which keeps who made it and when.")
   })

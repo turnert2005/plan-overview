@@ -4,6 +4,7 @@
 
 import { goNoGo, type PlanSettings } from "./gonogo"
 import type { Counts } from "./model"
+import { reviewWords } from "./review"
 import type { Signoff } from "./signoff"
 import { countsWords, escapeHtml as esc, passWords } from "./words"
 
@@ -16,9 +17,11 @@ const typed = (text: string) => esc(text).replace(/\r?\n/g, "<br>")
 
 export function signoffEntry(s: Signoff): string {
   const note = s.note ? `<p>Note: ${typed(s.note)}</p>` : ""
+  const review = s.review ? reviewWords(s.review) : ""
   return `<p><b>Test Plan Overview sign-off: ${s.verdict === "go" ? "Go" : "No go"}.</b></p>` +
     `<p>${typed(s.name)} signed off as ${typed(s.role)}.</p>` +
     `<p>${passWords(s.counts, s.passPercent)} Points: ${countsWords(s.counts)}.</p>` +
+    (review ? `<p>${review}</p>` : "") +
     note
 }
 

@@ -1,8 +1,10 @@
-// The sign-off record of a plan: who signed off, when, at what verdict and on what counts. Saved
-// once per plan in the extension's data storage. Pure: no SDK, no DOM, no clock.
+// The sign-off record of a plan: who signed off, when, at what verdict, on what counts and with how
+// many outcomes waiting for review. Saved once per plan in the extension's data storage. Pure: no SDK,
+// no DOM, no clock.
 
 import type { GoNoGo } from "./gonogo"
 import { passPercent, type Counts } from "./model"
+import type { Waiting } from "./review"
 
 export interface Signoff {
   name: string
@@ -12,6 +14,8 @@ export interface Signoff {
   verdict: GoNoGo["verdict"]
   counts: Counts
   passPercent: number
+  // The outcomes waiting for review when it was made. A sign-off saved before 1.3.0 has none.
+  review?: Waiting
   note: string
 }
 
@@ -30,6 +34,7 @@ export function makeSignoff(
   at: string,
   verdict: GoNoGo["verdict"],
   counts: Counts,
+  review: Waiting,
 ): { signoff: Signoff | null; problems: string[] } {
   const name = input.name.trim()
   const role = input.role.trim()
@@ -40,7 +45,7 @@ export function makeSignoff(
   if (role.length > MAX_ROLE) problems.push(`Keep the role to ${MAX_ROLE} characters.`)
   if (note.length > MAX_NOTE) problems.push(`Keep the note to ${MAX_NOTE} characters.`)
   if (problems.length) return { signoff: null, problems }
-  return { signoff: { name, role, at, verdict, counts: { ...counts }, passPercent: passPercent(counts), note }, problems }
+  return { signoff: { name, role, at, verdict, counts: { ...counts }, passPercent: passPercent(counts), review: { ...review }, note }, problems }
 }
 
 const COUNT_KEYS = ["passed", "failed", "blocked", "notRun", "notApplicable", "total"] as const
@@ -51,6 +56,18 @@ function readCounts(raw: unknown): Counts | null {
   if (!raw || typeof raw !== "object") return null
   const r = raw as Record<string, unknown>
   return COUNT_KEYS.every(k => isCount(r[k])) ? (Object.fromEntries(COUNT_KEYS.map(k => [k, r[k]])) as unknown as Counts) : null
+}
+
+const REVIEW_KEYS = ["waiting", "of", "passed", "failed", "blocked"] as const
+
+// The outcomes waiting for review, undefined when none were saved, or null when they cannot be read.
+function readReview(raw: unknown): Waiting | undefined | null {
+  if (raw === undefined || raw === null) return undefined
+  if (typeof raw !== "object") return null
+  const r = raw as Record<string, unknown>
+  if (!REVIEW_KEYS.every(k => isCount(r[k]))) return null
+  const w = Object.fromEntries(REVIEW_KEYS.map(k => [k, r[k]])) as unknown as Waiting
+  return w.waiting === w.passed + w.failed + w.blocked && w.waiting <= w.of ? w : null
 }
 
 // The time as an ISO 8601 string. A save hands the time back as a Date, a read as the saved string.
@@ -64,6 +81,7 @@ function readSignoff(raw: unknown): Signoff | null {
   const r = raw as Record<string, unknown>
   const counts = readCounts(r.counts)
   const at = readTime(r.at)
+  const review = readReview(r.review)
   const ok =
     typeof r.name === "string" && r.name.trim() !== "" &&
     typeof r.role === "string" &&
@@ -71,9 +89,13 @@ function readSignoff(raw: unknown): Signoff | null {
     (r.verdict === "go" || r.verdict === "noGo") &&
     counts !== null &&
     isCount(r.passPercent) && (r.passPercent as number) <= 100 &&
+    review !== null &&
     typeof r.note === "string"
   if (!ok) return null
-  return { name: r.name as string, role: r.role as string, at: at!, verdict: r.verdict as Signoff["verdict"], counts: counts!, passPercent: r.passPercent as number, note: r.note as string }
+  return {
+    name: r.name as string, role: r.role as string, at: at!, verdict: r.verdict as Signoff["verdict"], counts: counts!, passPercent: r.passPercent as number,
+    ...(review ? { review } : {}), note: r.note as string,
+  }
 }
 
 // The sign-offs of a saved record, leaving out any it cannot read, with a problem for each.

@@ -20,7 +20,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Review | `src/review.ts` | Counts the outcomes whose latest result's comment says they wait for review, by outcome. |
 | Trend | `src/trend.ts` | Reads the Analytics trend and forecasts the points that pass by the end date. |
 | Changes | `src/changes.ts` | Finds what changed since yesterday and counts outcomes by build and configuration. |
-| Sign-off | `src/signoff.ts` | Makes, reads and adds sign-offs. |
+| Sign-off | `src/signoff.ts` | Makes, reads and adds sign-offs, each with the outcomes waiting for review when it was made. |
 | Record | `src/audit.ts` | Writes the entries the page adds to the Discussion of the plan's work item. |
 | Overview | `src/overview.ts` | Gathers every section from the plan's facts. |
 | Drawing | `src/render.ts` | Draws the one-page view, the tab view and the print sheet. |

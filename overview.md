@@ -23,7 +23,7 @@ Then a **What is needed** band lists the Bugs that hold the go-live, the blocked
 - **Linked work items**, the work items linked to the plan, of any type, with how many of each.
 - **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours.
 - **Builds and configurations**, the outcomes on each, where a roll-up run that records results again for a sign-off does not count them twice.
-- **Sign-off**, who signed off, when and on what counts, with a sheet to print.
+- **Sign-off**, who signed off, when, on what counts and with how many outcomes waiting for review, with a sheet to print.
 - **About this plan**, the plan's description with its headings, lists, tables and links, collapsed.
 
 ![The Bugs the plan found, with the three that hold the go-live first, and a Bug its cases only test](images/screenshot-bugs-dark.png)
