@@ -374,3 +374,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | The sandbox's sign-offs were all saved before 1.3.0 and none of its outcomes waits for review, so its page shows no new column and the listing screenshots stay true. |
 | 2026-12-06 | The public 1.3.0 was built from commit `96fa733`, and the Marketplace validated it at 06:25:00 UTC on 2026-12-06 with the extension's flags Public and Validated. |
 | 2026-12-06 | The new sign-off items have no live check, since a check that records a sign-off waits for Scott's word. |
+| 2026-12-06 | The session that asked for the page checked 1.3.0 live in its own organization on one plan with nothing recorded, where the form's sentence and its line above Sign off matched the pass bar and its own count. |
+| 2026-12-06 | The print sheet has no live check, and the preview printed at a Letter page's width shows its Waiting for review column with no overflow. |
