@@ -13,7 +13,7 @@ import { TestPlanRestClient, type TestPlan } from "azure-devops-extension-api/Te
 import { WorkItemTrackingRestClient, type WorkItem } from "azure-devops-extension-api/WorkItemTracking"
 
 import {
-  analyticsBase, bugIdsOf, bugsOf, caseLinksOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, planChoices, planIdOf, planInfoOf,
+  analyticsBase, bugIdsOf, bugsOf, caseLinksOf, childrenOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, planChoices, planIdOf, planInfoOf,
   pointsOf, readLayout, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, underTestOf, type StateCategories,
 } from "./adapt"
 import { criteriaEntry, historyPatch, signoffEntry } from "./audit"
@@ -51,7 +51,6 @@ const ID_BATCH = 200
 const RESULTS_WITH_BUGS = 2
 const WITH_RELATIONS = 1
 const OMIT_MISSING = 2
-const LINKED_FIELDS = ["System.WorkItemType", "System.Title", "System.State", "System.AssignedTo"]
 
 interface Loaded {
   project: string
@@ -324,20 +323,23 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
     optional(() => readDoc(SIGNOFFS, String(planId)), null, "The plan's sign-offs could not be read.", notes.signoffs),
   ])
 
+  // The work items linked to the plan are read with their links, since a Bug that is a child of one
+  // counts as found by the plan.
   const caseIds = [...new Set(points.map(p => p.caseId))]
-  const cases = await workItems(caseIds, ids => wit.getWorkItems(ids, undefined, undefined, undefined, WITH_RELATIONS, OMIT_MISSING))
-  const caseLinks = caseLinksOf(cases)
-  const candidates = await workItems(bugIdsOf(caseLinks, results), ids => wit.getWorkItems(ids, undefined, undefined, undefined, undefined, OMIT_MISSING))
-  const bugs = bugsOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results)
-  const underTest = underTestOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results)
-
-  const bugIds = bugs.map(b => b.id)
-  const [bugStatesBefore, linked] = await Promise.all([
-    optional(async () => statesBeforeOf(await workItems(bugIds, ids => wit.getWorkItems(ids, undefined, ["System.State"], since, undefined, OMIT_MISSING))),
-      null, "The Bugs' states of yesterday could not be read.", notes.reads),
-    optional(() => workItems(linkedIdsOf(planItem), ids => wit.getWorkItems(ids, undefined, LINKED_FIELDS, undefined, undefined, OMIT_MISSING)),
+  const [cases, linked] = await Promise.all([
+    workItems(caseIds, ids => wit.getWorkItems(ids, undefined, undefined, undefined, WITH_RELATIONS, OMIT_MISSING)),
+    optional(() => workItems(linkedIdsOf(planItem), ids => wit.getWorkItems(ids, undefined, undefined, undefined, WITH_RELATIONS, OMIT_MISSING)),
       [], "The work items linked to the plan could not be read.", notes.reads),
   ])
+  const caseLinks = caseLinksOf(cases)
+  const under = childrenOf(linked)
+  const candidates = await workItems(bugIdsOf(caseLinks, results, under), ids => wit.getWorkItems(ids, undefined, undefined, undefined, undefined, OMIT_MISSING))
+  const bugs = bugsOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under)
+  const underTest = underTestOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under)
+
+  const bugIds = bugs.map(b => b.id)
+  const bugStatesBefore = await optional(async () => statesBeforeOf(await workItems(bugIds, ids => wit.getWorkItems(ids, undefined, ["System.State"], since, undefined, OMIT_MISSING))),
+    null, "The Bugs' states of yesterday could not be read.", notes.reads)
 
   const settings = readPlanSettings(savedSettings)
   notes.settings.push(...settings.problems)

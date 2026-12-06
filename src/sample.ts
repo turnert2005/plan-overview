@@ -89,8 +89,8 @@ const RESULTS: Result[] = [
   ]),
 ]
 
-const bug = (id: number, title: string, severity: number | null, state: string, stateCategory: Bug["stateCategory"], assignee: string | null, targetDate: string | null, caseIds: number[]): Bug => ({
-  id, title, severity, state, stateCategory, assignedTo: assignee ? { name: assignee } : null, targetDate, caseIds,
+const bug = (id: number, title: string, severity: number | null, state: string, stateCategory: Bug["stateCategory"], assignee: string | null, targetDate: string | null, caseIds: number[], under: number | null = null): Bug => ({
+  id, title, severity, state, stateCategory, assignedTo: assignee ? { name: assignee } : null, targetDate, caseIds, under,
 })
 
 const BUGS: Bug[] = [
@@ -99,6 +99,8 @@ const BUGS: Bug[] = [
   bug(203, "Gift card service times out", 1, "Active", "InProgress", "Developer B", "2026-12-05", [104]),
   bug(204, "Expired card shows no message", 2, "Closed", "Completed", "Developer A", null, [110]),
   bug(205, "Saved card list flickers", null, "New", "Proposed", null, null, [107]),
+  // Filed under a story linked to the plan, and named by no case or result.
+  bug(208, "Saved card charged twice on retry", 2, "New", "Proposed", "Developer B", null, [], 303),
 ]
 
 // The Bugs the cases test rather than found: a fix delivered as a Bug, and a defect found in use.
@@ -107,7 +109,7 @@ const UNDER_TEST: Bug[] = [
   bug(207, "Receipt total leaves out the voucher", 3, "Active", "InProgress", "Developer B", null, [106, 111]),
 ]
 
-const BEFORE = new Map<number, string>([[201, "Active"], [202, "Active"], [203, "New"], [204, "Closed"]])
+const BEFORE = new Map<number, string>([[201, "Active"], [202, "Active"], [203, "New"], [204, "Closed"], [208, "New"]])
 
 // Passed, failed, blocked and not run by day; one point does not apply throughout.
 const TREND: TrendDay[] = ([
@@ -120,6 +122,7 @@ const TREND: TrendDay[] = ([
 const TASKS: LinkedItem[] = [
   { id: 301, type: "Task", title: "Load test data for gift cards", state: "Active", assignedTo: { name: "Developer B" } },
   { id: 302, type: "Task", title: "Set up the Edge test machine", state: "Closed", assignedTo: { name: "Tester B" } },
+  { id: 303, type: "User Story", title: "Pay with a saved card", state: "Active", assignedTo: { name: "Developer B" } },
 ]
 
 export function samplePlan(): PlanFacts {

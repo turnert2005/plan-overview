@@ -25,11 +25,11 @@ describe("the overview of the sample plan", () => {
     expect(o.counts).toEqual({ passed: 6, failed: 3, blocked: 3, notRun: 1, notApplicable: 1, total: 14 })
     expect(o.passPercent).toBe(46)
     expect(o.gonogo.verdict).toBe("noGo")
-    expect(o.holding.map(b => b.bug.id)).toEqual([201, 203])
+    expect(o.holding.map(b => b.bug.id)).toEqual([201, 203, 208])
   })
 
   it("ranks every Bug and fills what is needed", () => {
-    expect(o.bugs.map(b => b.bug.id)).toEqual([201, 203, 202, 205, 204])
+    expect(o.bugs.map(b => b.bug.id)).toEqual([201, 203, 202, 208, 205, 204])
     expect(o.retest.map(r => [r.caseId, r.configuration])).toEqual([[103, "Chrome"], [103, "Edge"], [109, "Chrome"]])
     expect(o.blocked.map(b => [b.caseId, b.waitsOn[0].kind, b.waitsOn[0].owner?.name])).toEqual([
       [103, "bug", "Developer A"],

@@ -16,7 +16,7 @@ const result = (id: number, pointId: number | null, caseId: number, outcome: Res
 })
 
 const bug = (id: number, state: string): Bug => ({
-  id, title: `Bug ${id}`, state, stateCategory: "InProgress", severity: 2, assignedTo: null, targetDate: null, caseIds: [101],
+  id, title: `Bug ${id}`, state, stateCategory: "InProgress", severity: 2, assignedTo: null, targetDate: null, caseIds: [101], under: null,
 })
 
 const SINCE = "2026-12-02T09:00:00.000Z"

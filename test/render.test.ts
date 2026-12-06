@@ -187,7 +187,7 @@ describe("the go/no-go", () => {
   })
 
   it("links an unmet Bug criterion to each Bug that holds", () => {
-    const holds = /2 Bugs hold the go-live: <a href="https:\/\/example\.test\/items\/(20[13])"[^>]*>Bug \1<\/a> and <a href="https:\/\/example\.test\/items\/(20[13])"[^>]*>Bug \2<\/a>\./
+    const holds = /3 Bugs hold the go-live: <a href="https:\/\/example\.test\/items\/(20[138])"[^>]*>Bug \1<\/a>, <a href="https:\/\/example\.test\/items\/(20[138])"[^>]*>Bug \2<\/a> and <a href="https:\/\/example\.test\/items\/(20[138])"[^>]*>Bug \3<\/a>\./
     expect(block).toMatch(holds)
     const many: PlanFacts = { ...samplePlan(), bugs: [201, 211, 212, 213, 214].map(id => ({ ...samplePlan().bugs[0], id, title: `Bug title ${id}` })) }
     expect(sectionOf(draw(many), "gonogo")).toMatch(/5 Bugs hold the go-live: (<a [^>]*>Bug \d+<\/a>, ){2}<a [^>]*>Bug \d+<\/a> and 2 more, listed under What is needed\./)
@@ -252,7 +252,12 @@ describe("the What is needed band", () => {
   it("lists the Bugs that hold the go-live, the blocked cases and the retest queue, in that order", () => {
     const headings = [...band.matchAll(/<h3>([^<]+)</g)].map(m => m[1].trim())
     expect(headings).toEqual(["Bugs that hold the go-live", "Blocked cases", "Retest queue"])
-    expect(count(band, /<li>/g)).toBe(2 + 3 + 3)
+    expect(count(band, /<li>/g)).toBe(3 + 3 + 3)
+  })
+
+  it("says which linked work item a Bug that holds is under", () => {
+    expect(band).toContain("Bug 208, severity 2, New, under User Story 303</div>")
+    expect(band).not.toContain("Bug 201, severity 2, Resolved, target Tue 12/8, 2 cases failed or blocked, under")
   })
 
   it("names the owner of each", () => {
@@ -333,10 +338,24 @@ describe("the sections", () => {
 
   it("ranks the Bugs the plan found, with their severity, state, target date and cases", () => {
     const [found] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
-    expect([...found.matchAll(/<tr><td class="po-bugtitle"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([201, 203, 202, 205, 204])
+    expect([...found.matchAll(/<tr><td class="po-bugtitle"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([201, 203, 202, 208, 205, 204])
     expect(found).toContain("Tue 12/8")
     expect(found).toContain("Pay by saved card")
-    expect(count(found, /<span>Holds<\/span>/g)).toBe(2)
+    expect(count(found, /<span>Holds<\/span>/g)).toBe(3)
+  })
+
+  it("counts as found a Bug whose parent is a work item linked to the plan, and names that work item", () => {
+    const [found] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
+    expect(found).toContain("A Bug whose parent is a work item linked to the plan counts as found too.")
+    const rowOf = (html: string) => html.slice(html.indexOf("items/208"), html.indexOf("</tr>", html.indexOf("items/208")))
+    const row = rowOf(found)
+    expect(row).toContain('<span class="po-id">208</span><div class="po-under">Under <a href="https://example.test/items/303" target="_blank" rel="noopener noreferrer">User Story 303</a></div>')
+    expect(row).toContain("<span>Holds</span>")
+    expect(row).toContain('<td class="po-bugcases"><span class="po-muted">No case</span></td>')
+    expect(rowOf(sectionOf(draw({ ...samplePlan(), tasks: [] }), "bugs"))).toContain(">Work item 303</a></div>")
+    const none = sectionOf(draw({ ...samplePlan(), bugs: samplePlan().bugs.filter(b => b.under === null) }), "bugs")
+    expect(none).not.toContain("counts as found too")
+    expect(none).not.toContain("po-under")
   })
 
   it("lists a Bug's cases one to a line, and more than three behind a count that opens", () => {
@@ -399,12 +418,11 @@ describe("the sections", () => {
   it("lists the work items linked to the plan with each one's type, or says there are none", () => {
     const linked = sectionOf(page, "linked")
     expect(linked).toContain("Load test data for gift cards")
-    expect(linked).toContain("2 work items are linked to the test plan: Task 2.")
+    expect(linked).toContain("3 work items are linked to the test plan: Task 2, User Story 1.")
     expect(linked).toContain("<td>Task</td>")
-    const mixed = { ...samplePlan(), tasks: [...samplePlan().tasks, { id: 303, type: "User Story", title: "Pay with a gift card", state: "New", assignedTo: null }] }
-    const shown = sectionOf(draw(mixed), "linked")
-    expect(shown).toContain("3 work items are linked to the test plan: Task 2, User Story 1.")
-    expect(shown).toContain("<td>User Story</td>")
+    expect(linked).toContain("<td>User Story</td>")
+    const tasksOnly = { ...samplePlan(), tasks: samplePlan().tasks.filter(t => t.type === "Task") }
+    expect(sectionOf(draw(tasksOnly), "linked")).toContain("2 work items are linked to the test plan: Task 2.")
     expect(sectionOf(draw({ ...samplePlan(), tasks: [] }), "linked")).toContain("No work item is linked to the test plan.")
   })
 
@@ -559,13 +577,13 @@ describe("the tab view", () => {
 
   it("counts the open Bugs found, the retest queue and the blocked points on their tabs, each badge naming what it counts, with a warning sign when a Bug holds the go-live", () => {
     const html = draw(samplePlan(), { layout: "tabs" })
-    const bugs = "4 open Bugs found by this plan. 2 hold the go-live."
+    const bugs = "5 open Bugs found by this plan. 3 hold the go-live."
     expect(html).toContain(`>Bugs <span class="po-badge po-badge-alert" title="${bugs}" aria-hidden="true"><svg class="po-badge-icon" `)
-    expect(html).toContain(`</svg>4</span><span class="po-hidden">, ${bugs}</span></button>`)
+    expect(html).toContain(`</svg>5</span><span class="po-hidden">, ${bugs}</span></button>`)
     expect(html).toContain('>Retest queue <span class="po-badge" title="3 points wait for a retest." aria-hidden="true">3</span><span class="po-hidden">, 3 points wait for a retest.</span></button>')
     expect(html).toContain('>Blocked <span class="po-badge" title="3 points are blocked." aria-hidden="true">3</span>')
     const calm = draw(samplePlan(), { layout: "tabs" }, { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Resolved" })
-    expect(calm).toContain('>Bugs <span class="po-badge" title="4 open Bugs found by this plan. None holds the go-live." aria-hidden="true">4</span>')
+    expect(calm).toContain('>Bugs <span class="po-badge" title="5 open Bugs found by this plan. None holds the go-live." aria-hidden="true">5</span>')
   })
 })
 
@@ -617,6 +635,12 @@ describe("the sign-off sheet", () => {
     const past = draw(withPlan({ endDate: "2026-12-01" }))
     expect(past.slice(past.indexOf('<div class="po-print">'))).toContain("Mon 11/23 to Tue 12/1, 2 days past its end date.")
     expect(draw(samplePlan(), { layout: "tabs", tab: "bugs" })).toContain('<div class="po-print">')
+  })
+
+  it("says which linked work item a Bug that holds is under", () => {
+    const sheet = page.slice(page.indexOf('<div class="po-print">'))
+    expect(sheet).toContain("<li>Bug 208, Saved card charged twice on retry. Severity 2, New. Under User Story 303. Assigned to Developer B.</li>")
+    expect(sheet).toContain("<li>Bug 203, Gift card service times out. Severity 1, Active. Assigned to Developer B.</li>")
   })
 
   it("says under the counts how many outcomes wait for review, and nothing when none does", () => {

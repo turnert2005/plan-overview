@@ -334,6 +334,9 @@ const item = (main: string, subs: string[], owners: (Person | null)[]) => {
     `<div class="po-owners">${unique.map(who).join("")}</div></li>`
 }
 
+// The work item linked to the plan that a Bug is a child of, by its type and id.
+const parentWords = (d: Draw, id: number) => `${d.o.facts.tasks.find(t => t.id === id)?.type || "Work item"} ${id}`
+
 function holdingItem(row: BugRow, d: Draw): string {
   const b = row.bug
   const facts = [
@@ -342,6 +345,7 @@ function holdingItem(row: BugRow, d: Draw): string {
     esc(b.state),
     b.targetDate ? `target ${dayWords(b.targetDate, d.locale)}` : "",
     row.held ? `${plural(row.held, "case")} failed or blocked` : "",
+    b.under === null ? "" : `under ${esc(parentWords(d, b.under))}`,
   ].filter(Boolean)
   return item(link(d.url(b.id), b.title), [facts.join(", ")], [b.assignedTo])
 }
@@ -484,6 +488,7 @@ function trendBody(d: Draw): string {
 // A Bug's cases one to a line, and past three behind a count that opens, so a long list does not
 // stretch the row.
 function bugCases(d: Draw, r: BugRow): string {
+  if (r.cases.length === 0) return `<span class="po-muted">No case</span>`
   const list = `<ul class="po-cases">${r.cases.map(c => `<li>${link(d.url(c.caseId), c.title)}</li>`).join("")}</ul>`
   return r.cases.length > 3 ? `<details class="po-more"><summary>${plural(r.cases.length, "case")}</summary>${list}</details>` : list
 }
@@ -491,7 +496,8 @@ function bugCases(d: Draw, r: BugRow): string {
 // One Bug's row. The Go-live column is left out of the Bugs under test, since none of them holds.
 function bugRow(d: Draw, r: BugRow, goLive: boolean): string {
   const b = r.bug
-  return `<tr><td class="po-bugtitle">${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span></td>` +
+  const under = b.under === null ? "" : `<div class="po-under">Under ${link(d.url(b.under), parentWords(d, b.under))}</div>`
+  return `<tr><td class="po-bugtitle">${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span>${under}</td>` +
     `<td class="po-nowrap">${severityWords(b.severity)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
     `<td class="po-nowrap">${b.targetDate ? dayWords(b.targetDate, d.locale) : `<span class="po-muted">No target date</span>`}</td>` +
     (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
@@ -509,7 +515,8 @@ function bugTable(d: Draw, rows: readonly BugRow[], found: boolean): string {
 function bugsBody(d: Draw): string {
   const { o } = d
   const found = o.bugs.length
-    ? `<p class="po-intro">The Bugs a test of this plan found, most cases failed or blocked first.</p>` + bugTable(d, o.bugs, true)
+    ? `<p class="po-intro">The Bugs a test of this plan found, most cases failed or blocked first.${o.bugs.some(r => r.bug.under !== null) ? " A Bug whose parent is a work item linked to the plan counts as found too." : ""}</p>` +
+      bugTable(d, o.bugs, true)
     : empty("No test of this plan has found a Bug.")
   const underTest = o.underTest.length
     ? `<p class="po-intro">Bugs the cases test or relate to, such as a fix delivered as a Bug or a defect found in use. No result of this plan names them. They do not hold the go-live.</p>` +
@@ -674,7 +681,8 @@ function printHtml(d: Draw): string {
   const criteria = (o.gonogo.untested ? `<li>Not met. ${UNTESTED_RULE} ${esc(o.gonogo.untested)}</li>` : "") +
     o.gonogo.criteria.map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")
   const holding = o.holding.length
-    ? `<ul>${o.holding.map(r => `<li>Bug ${r.bug.id}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}. ${r.bug.assignedTo ? `Assigned to ${esc(r.bug.assignedTo.name)}.` : "Not assigned."}</li>`).join("")}</ul>`
+    ? `<ul>${o.holding.map(r => `<li>Bug ${r.bug.id}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}.` +
+      `${r.bug.under === null ? "" : ` Under ${esc(parentWords(d, r.bug.under))}.`} ${r.bug.assignedTo ? `Assigned to ${esc(r.bug.assignedTo.name)}.` : "Not assigned."}</li>`).join("")}</ul>`
     : "<p>No Bug holds the go-live.</p>"
   const signoffs = o.facts.signoffs.length
     ? `<table class="po-table"><thead><tr>${signoffHeads(o.facts.signoffs)}</tr></thead><tbody>${signoffRows(o.facts.signoffs, d).join("")}</tbody></table>`

@@ -59,6 +59,8 @@ export interface Bug {
   targetDate: string | null
   // The cases of the plan linked to this Bug, by a link or by a result associated with it.
   caseIds: number[]
+  // The work item linked to the plan that this Bug is a child of, or null.
+  under: number | null
 }
 
 // The test plan itself.

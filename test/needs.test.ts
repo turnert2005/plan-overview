@@ -11,7 +11,7 @@ const point = (id: number, caseId: number, outcome: Point["outcome"], configurat
 })
 
 const bug = (id: number, severity: number | null, state: string, stateCategory: Bug["stateCategory"], caseIds: number[], assignee = "Developer A"): Bug => ({
-  id, title: `Bug ${id}`, state, stateCategory, severity, assignedTo: { name: assignee }, targetDate: null, caseIds,
+  id, title: `Bug ${id}`, state, stateCategory, severity, assignedTo: { name: assignee }, targetDate: null, caseIds, under: null,
 })
 
 const result = (id: number, pointId: number | null, caseId: number, outcome: Result["outcome"], completed: string, comment = ""): Result => ({

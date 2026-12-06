@@ -11,7 +11,7 @@
 // AZURE_DEVOPS_EXT_PAT. The token needs read access to test plans, work items and extension data.
 
 import {
-  bugIdsOf, bugsOf, caseLinksOf, chunks, mapLimit, planInfoOf, pointsOf, resultsOf, suitesOf, underTestOf,
+  bugIdsOf, bugsOf, caseLinksOf, childrenOf, chunks, linkedIdsOf, mapLimit, planInfoOf, pointsOf, resultsOf, suitesOf, underTestOf,
   type PlanLike, type PointLike, type ResultLike, type SuiteLike, type WorkItemLike,
 } from "../src/adapt"
 import { runsSince } from "../src/changes"
@@ -143,16 +143,19 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
     resultsOf(await allSkipped<ResultLike>(`${base}/_apis/test/Runs/${run.id}/results?detailsToInclude=WorkItems&${API}`, RESULT_PAGE, auth), run.id))
   const results: Result[] = perRun.flat()
 
-  const cases = await workItems(base, [...new Set(points.map(p => p.caseId))], auth)
+  const [cases, [planItem = null]] = await Promise.all([workItems(base, [...new Set(points.map(p => p.caseId))], auth), workItems(base, [planId], auth)])
   const caseLinks = caseLinksOf(cases)
-  const candidates = await workItems(base, bugIdsOf(caseLinks, results), auth)
-  const bugs = bugsOf(candidates, types.types, types.categories, caseLinks, results)
-  const underTest = underTestOf(candidates, types.types, types.categories, caseLinks, results)
-  // 1.0.0 followed Tests and Tested By, not Related, and counted every Bug it found that way.
+  const under = childrenOf(await workItems(base, linkedIdsOf(planItem), auth))
+  const candidates = await workItems(base, bugIdsOf(caseLinks, results, under), auth)
+  const bugs = bugsOf(candidates, types.types, types.categories, caseLinks, results, under)
+  const underTest = underTestOf(candidates, types.types, types.categories, caseLinks, results, under)
+  // 1.0.0 followed Tests and Tested By, not Related, counted every Bug it found that way and did not
+  // read the children of the work items linked to the plan.
+  const none = new Map<number, number>()
   const oneLinks = caseLinksOf(cases.map(c => c && { ...c, relations: (c.relations ?? []).filter(r => r.rel !== RELATED) }))
-  const oneIds = new Set(bugIdsOf(oneLinks, results))
+  const oneIds = new Set(bugIdsOf(oneLinks, results, none))
   const oneItems = candidates.filter(item => item?.id && oneIds.has(item.id))
-  const bugsBefore: Bug[] = [...bugsOf(oneItems, types.types, types.categories, oneLinks, results), ...underTestOf(oneItems, types.types, types.categories, oneLinks, results)]
+  const bugsBefore: Bug[] = [...bugsOf(oneItems, types.types, types.categories, oneLinks, results, none), ...underTestOf(oneItems, types.types, types.categories, oneLinks, results, none)]
 
   const since = new Date(Date.now() - DAY_MS).toISOString()
   const facts = (found: Bug[], tested: Bug[]): PlanFacts => ({
@@ -164,7 +167,7 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
   console.log(`  Saved exit criteria: ${saved.note}.`)
   console.log(`  Outcomes: ${outcomeLine(now.counts)}; ${now.passPercent}% pass.`)
 
-  console.log("  Bug candidates, the work items the plan's cases link and its results are associated with:")
+  console.log("  Bug candidates, the work items the plan's cases link, its results are associated with and the work items linked to the plan are parents of:")
   const found = new Set(bugs.map(b => b.id))
   const tested = new Set(underTest.map(b => b.id))
   const before = new Set(bugsBefore.map(b => b.id))
@@ -178,7 +181,8 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
     const resultLinks = (item.relations ?? []).filter(r => r.rel === "ArtifactLink" && TEST_RESULT.test(r.url ?? "")).length
     const now = found.has(item.id) ? "found" : tested.has(item.id) ? "under test" : "not a Bug"
     console.log(`    ${item.id} ${type || "(no type)"}, ${String(fields["System.State"] ?? "")}, severity ${String(fields["Microsoft.VSTS.Common.Severity"] ?? "none")}:`
-      + ` cases link it ${testedBy} by Tests or Tested By and ${related} only by Related, ${fromResults} results of this plan, ${resultLinks} test result links;`
+      + ` cases link it ${testedBy} by Tests or Tested By and ${related} only by Related, ${fromResults} results of this plan, ${resultLinks} test result links,`
+      + ` ${under.has(item.id) ? `a child of linked work item ${under.get(item.id)}` : "a child of no linked work item"};`
       + ` 1.0.0 ${before.has(item.id) ? "counts it" : "leaves it out"}, now ${now}.`)
   }
 

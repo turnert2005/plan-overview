@@ -690,6 +690,12 @@ button[aria-disabled="true"] {
   min-width: 10em;
 }
 
+/* Which work item linked to the plan a Bug is a child of, on its own line under the title. */
+.po-under {
+  margin-top: 2px;
+  color: var(--po-muted);
+}
+
 .po-bugs-table thead th.po-num,
 .po-signoffs-table thead th.po-num {
   white-space: normal;

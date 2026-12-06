@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  analyticsBase, bugIdsOf, bugsOf, caseLinksOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, personOf,
+  analyticsBase, bugIdsOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, personOf,
   planChoices, planIdOf, planInfoOf, pointsOf, readLayout, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
   underTestOf,
 } from "../src/adapt"
@@ -171,8 +171,8 @@ describe("Bugs", () => {
     expect([...links]).toEqual([[201, [101, 102]], [205, [101]], [202, [102]]])
   })
 
-  it("asks for the Bugs the cases link and those the results are associated with, once each", () => {
-    expect(bugIdsOf(new Map([[202, [102]], [201, [101]]]), [results([203, 201], 103)])).toEqual([201, 202, 203])
+  it("asks for the Bugs the cases link, those the results are associated with and the children of the linked work items, once each", () => {
+    expect(bugIdsOf(new Map([[202, [102]], [201, [101]]]), [results([203, 201], 103)], new Map([[204, 303], [202, 303]]))).toEqual([201, 202, 203, 204])
   })
 
   it("puts each state in its category, and guesses from the name when the type's states could not be read", () => {
@@ -200,9 +200,9 @@ describe("Bugs", () => {
       null,
     ]
     const categories = new Map([["Bug", new Map([["Resolved", "Resolved"], ["Active", "InProgress"]])]])
-    expect(bugsOf(items, new Set(["Bug"]), categories, new Map([[201, [101, 102]]]), [results([201], 103), results([202], 104)])).toEqual([
-      { id: 201, title: "Card form rejects a valid card", state: "Resolved", stateCategory: "Resolved", severity: 2, assignedTo: { name: "Developer A" }, targetDate: "2026-12-08", caseIds: [101, 102, 103] },
-      { id: 202, title: "Receipt prints twice", state: "Active", stateCategory: "InProgress", severity: null, assignedTo: null, targetDate: "2026-12-09", caseIds: [104] },
+    expect(bugsOf(items, new Set(["Bug"]), categories, new Map([[201, [101, 102]]]), [results([201], 103), results([202], 104)], new Map())).toEqual([
+      { id: 201, title: "Card form rejects a valid card", state: "Resolved", stateCategory: "Resolved", severity: 2, assignedTo: { name: "Developer A" }, targetDate: "2026-12-08", caseIds: [101, 102, 103], under: null },
+      { id: 202, title: "Receipt prints twice", state: "Active", stateCategory: "InProgress", severity: null, assignedTo: null, targetDate: "2026-12-09", caseIds: [104], under: null },
     ])
   })
 
@@ -231,8 +231,36 @@ describe("Bugs", () => {
     const caseLinks = new Map([[211, [101]], [212, [102]], [213, [103]], [214, [104]], [216, [105]]])
     const found = [results([213], 106), results([215, 213], 107)]
     const ids = (bugs: Bug[]) => bugs.map(b => [b.id, b.caseIds])
-    expect(ids(bugsOf(items, new Set(["Bug"]), new Map(), caseLinks, found))).toEqual([[213, [103, 106, 107]], [215, [107]]])
-    expect(ids(underTestOf(items, new Set(["Bug"]), new Map(), caseLinks, found))).toEqual([[211, [101]], [212, [102]], [214, [104]]])
+    expect(ids(bugsOf(items, new Set(["Bug"]), new Map(), caseLinks, found, new Map()))).toEqual([[213, [103, 106, 107]], [215, [107]]])
+    expect(ids(underTestOf(items, new Set(["Bug"]), new Map(), caseLinks, found, new Map()))).toEqual([[211, [101]], [212, [102]], [214, [104]]])
+  })
+
+  it("finds each child of the work items linked to the plan, with the work item it sits under", () => {
+    const at = (id: number) => `https://example.test/org/_apis/wit/workItems/${id}`
+    expect([...childrenOf([
+      { id: 303, relations: [
+        { rel: "System.LinkTypes.Hierarchy-Forward", url: at(208) },
+        { rel: "System.LinkTypes.Hierarchy-Reverse", url: at(300) },
+        { rel: "System.LinkTypes.Related", url: at(210) },
+        { rel: "System.LinkTypes.Hierarchy-Forward", url: at(209) },
+      ] },
+      null,
+      { id: 304, relations: [{ rel: "System.LinkTypes.Hierarchy-Forward", url: at(208) }, { rel: "System.LinkTypes.Hierarchy-Forward", url: at(211) }] },
+      { id: 305 },
+    ])]).toEqual([[208, 303], [209, 303], [211, 304]])
+  })
+
+  it("holds a Bug whose parent is a work item linked to the plan, once, whether or not a case or a result names it", () => {
+    const bug = (id: number, type = "Bug") => ({ id, fields: { "System.WorkItemType": type, "System.Title": `Bug ${id}`, "System.State": "New", "Microsoft.VSTS.Common.Severity": "2 - High" } })
+    // A Bug a result found, one no case or result names, one a case tests, one a case tests under no
+    // linked work item, and a task under a linked work item.
+    const items = [bug(213), bug(217), bug(218), bug(219), bug(220, "Task")]
+    const under = new Map([[213, 303], [217, 303], [218, 304], [220, 303]])
+    const caseLinks = new Map([[213, [103]], [218, [101]], [219, [102]]])
+    const found = [results([213], 106)]
+    const rows = (bugs: Bug[]) => bugs.map(b => [b.id, b.caseIds, b.under])
+    expect(rows(bugsOf(items, new Set(["Bug"]), new Map(), caseLinks, found, under))).toEqual([[213, [103, 106], 303], [217, [], 303], [218, [101], 304]])
+    expect(rows(underTestOf(items, new Set(["Bug"]), new Map(), caseLinks, found, under))).toEqual([[219, [102], null]])
   })
 
   it("reads each Bug's state as it was, leaving out one that did not exist then", () => {

@@ -212,10 +212,27 @@ export function caseLinksOf(cases: readonly (WorkItemLike | null)[]): Map<number
   return links
 }
 
-// The work items that may be the plan's Bugs: those its cases link and those its results are
-// associated with, once each and in id order. bugsOf and underTestOf sort them.
-export function bugIdsOf(caseLinks: ReadonlyMap<number, number[]>, results: readonly Result[]): number[] {
-  return unique([...caseLinks.keys(), ...results.flatMap(r => r.bugIds)]).sort((a, b) => a - b)
+// The work items that may be the plan's Bugs: those its cases link, those its results are associated
+// with and the children of the work items linked to the plan, once each and in id order. bugsOf and
+// underTestOf sort them.
+export function bugIdsOf(caseLinks: ReadonlyMap<number, number[]>, results: readonly Result[], under: ReadonlyMap<number, number>): number[] {
+  return unique([...caseLinks.keys(), ...results.flatMap(r => r.bugIds), ...under.keys()]).sort((a, b) => a - b)
+}
+
+const CHILD = "System.LinkTypes.Hierarchy-Forward"
+
+// Each child of the work items linked to the plan, with the work item it is a child of. Read them with
+// their links.
+export function childrenOf(linked: readonly (WorkItemLike | null)[]): Map<number, number> {
+  const children = new Map<number, number>()
+  for (const item of linked) {
+    if (!item?.id) continue
+    for (const relation of item.relations ?? []) {
+      const child = relation.rel === CHILD ? workItemIdOf(relation.url) : null
+      if (child !== null && !children.has(child)) children.set(child, item.id)
+    }
+  }
+  return children
 }
 
 // The category of each state, by work item type and then by state name, as the project defines them.
@@ -242,19 +259,22 @@ type BugReader = (
   categories: StateCategories,
   caseLinks: ReadonlyMap<number, number[]>,
   results: readonly Result[],
+  under: ReadonlyMap<number, number>,
 ) => Bug[]
 
 // The Bugs among the work items, each with the cases of the plan linked to it: those that link it and
-// those whose results are associated with it. found says whether to keep the Bugs a result of this plan
-// is associated with or the others.
+// those whose results are associated with it. found says whether to keep the Bugs the plan found, those
+// a result of this plan is associated with or a work item linked to the plan is the parent of, or the
+// others.
 function bugsWhere(found: boolean): BugReader {
-  return (items, bugTypes, categories, caseLinks, results) => items.flatMap(item => {
+  return (items, bugTypes, categories, caseLinks, results, under) => items.flatMap(item => {
     const fields = item?.fields ?? {}
     const type = textField(fields["System.WorkItemType"])
     if (!item?.id || !bugTypes.has(type)) return []
     const id = item.id
     const fromResults = results.filter(r => r.bugIds.includes(id)).map(r => r.caseId)
-    if ((fromResults.length > 0) !== found) return []
+    const parent = under.get(id) ?? null
+    if ((fromResults.length > 0 || parent !== null) !== found) return []
     const state = textField(fields["System.State"])
     return [{
       id,
@@ -265,16 +285,19 @@ function bugsWhere(found: boolean): BugReader {
       assignedTo: personOf(fields["System.AssignedTo"]),
       targetDate: dayOf((fields["Microsoft.VSTS.Scheduling.TargetDate"] ?? fields["Microsoft.VSTS.Scheduling.DueDate"]) as When),
       caseIds: unique([...(caseLinks.get(id) ?? []), ...fromResults]).sort((a, b) => a - b),
+      under: parent,
     }]
   })
 }
 
-// The Bugs this plan found: those a result of this plan is associated with. They hold the go-live.
+// The Bugs this plan found: those a result of this plan is associated with, and those whose parent is
+// a work item linked to the plan. They hold the go-live.
 export const bugsOf: BugReader = bugsWhere(true)
 
-// The Bugs the plan's cases test or relate to that no result of this plan is associated with, such as
-// a fix delivered as a Bug, a defect found in production or one an earlier plan found. The plan tests
-// them rather than found them, so they do not hold the go-live.
+// The Bugs the plan's cases test or relate to that no result of this plan is associated with and no
+// work item linked to the plan is the parent of, such as a fix delivered as a Bug, a defect found in
+// production or one an earlier plan found. The plan tests them rather than found them, so they do not
+// hold the go-live.
 export const underTestOf: BugReader = bugsWhere(false)
 
 // Each work item's state as it was at an earlier time. One that did not exist then is left out.

@@ -10,7 +10,7 @@ import {
 import type { Bug, Counts } from "../src/model"
 
 const bug = (id: number, severity: number | null, state: string, stateCategory: Bug["stateCategory"]): Bug => ({
-  id, title: `Bug ${id}`, state, stateCategory, severity, assignedTo: { name: "Developer A" }, targetDate: null, caseIds: [],
+  id, title: `Bug ${id}`, state, stateCategory, severity, assignedTo: { name: "Developer A" }, targetDate: null, caseIds: [], under: null,
 })
 
 const counts = (c: Partial<Counts>): Counts => {
