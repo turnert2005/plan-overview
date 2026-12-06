@@ -31,6 +31,9 @@ export interface FormValues {
 export const MAX_CRITERIA = 50
 const MAX_STATE = 128
 
+// The first field a viewer can choose from or type in, past the hidden count, which the form opens on.
+export const FIRST_FIELD = 'select, input:not([type="hidden"])'
+
 const KINDS: Record<Criterion["kind"], { label: string; field: string; min: number; max?: number; step: string }> = {
   openBugs: { label: "Every Bug of severity 1 to N is Closed", field: "maxSeverity", min: 1, max: 4, step: "1" },
   passRate: { label: "At least N% of the points pass", field: "atLeast", min: 0, max: 100, step: "any" },

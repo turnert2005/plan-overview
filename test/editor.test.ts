@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { draftOf, editorHtml, readDraft, settingsOf, type CriteriaDraft } from "../src/editor"
+import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaDraft } from "../src/editor"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 
 const SETTINGS: PlanSettings = {
@@ -127,6 +127,14 @@ describe("the form", () => {
     const flagged = [...marked.matchAll(/name="([^"]+)"[^>]*aria-invalid="true" aria-describedby="po-editor-problems"/g)].map(m => m[1])
     expect(flagged).toEqual(["value-1", "ready"])
     expect(html).not.toContain("aria-invalid")
+  })
+
+  it("opens on the first criterion's kind, past the hidden count, or on the retest state when there is none", () => {
+    expect(FIRST_FIELD).toBe('select, input:not([type="hidden"])')
+    const first = (drawn: string) => drawn.match(/<(?:select|input)\b(?![^>]*type="hidden")[^>]*>/)![0]
+    expect(html.indexOf('type="hidden"')).toBeLessThan(html.indexOf("<select"))
+    expect(first(html)).toContain('name="kind-0"')
+    expect(first(editorHtml({ rows: [], readyForRetest: "" }, VIEW))).toContain('name="ready"')
   })
 
   it("names each N for a screen reader by its criterion, and says Escape cancels", () => {

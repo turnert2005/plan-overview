@@ -17,7 +17,7 @@ import {
   pointsOf, readLayout, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, underTestOf, type StateCategories,
 } from "./adapt"
 import { criteriaEntry, historyPatch, signoffEntry } from "./audit"
-import { draftOf, editorHtml, readDraft, settingsOf, type CriteriaDraft } from "./editor"
+import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaDraft } from "./editor"
 import { isConflict, isMissing, messageOf, readFailureWords } from "./errors"
 import { fitChart } from "./fit"
 import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "./gonogo"
@@ -447,7 +447,7 @@ function draw(focus?: string, keepPlace = false): void {
 
 // Draws the exit criteria form, and takes the viewer to the first field a problem is about, or else to
 // the field given.
-function drawEditor(draft: CriteriaDraft, problems: string[] = [], focus = "select, input", invalid: string[] = []): void {
+function drawEditor(draft: CriteriaDraft, problems: string[] = [], focus = FIRST_FIELD, invalid: string[] = []): void {
   if (!loaded) return
   root().classList.remove("po-busy")
   root().innerHTML = editorHtml(draft, { planName: loaded.facts.plan.name, states: loaded.states, problems, invalid })
@@ -702,9 +702,9 @@ function onSubmit(event: Event): void {
   else if (form.dataset.form === "signoff") void signOff(form)
 }
 
-// Escape closes the exit criteria form, as Cancel does, and takes the viewer back to its button. Enter
-// in the find box opens the one plan it found, or else takes the viewer to the picker. Arrow keys, Home
-// and End move between the tabs, as a tab list does.
+// Escape closes the exit criteria form, as Cancel does, wherever the focus is, and takes the viewer back
+// to its button. Enter in the find box opens the one plan it found, or else takes the viewer to the
+// picker. Arrow keys, Home and End move between the tabs, as a tab list does.
 function onKeyDown(event: KeyboardEvent): void {
   const target = event.target as HTMLElement
   if (event.key === "Enter" && target instanceof HTMLInputElement && target.hasAttribute("data-plan-find") && loaded) {
@@ -737,7 +737,7 @@ async function main(): Promise<void> {
   page.addEventListener("input", onInput)
   page.addEventListener("toggle", onToggle, true)
   page.addEventListener("submit", onSubmit)
-  page.addEventListener("keydown", onKeyDown)
+  document.addEventListener("keydown", onKeyDown)
   const [view, query] = await Promise.all([readView(), queryValues()])
   layout = view
   const first = load(planIdOf(query))
