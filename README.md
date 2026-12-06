@@ -59,6 +59,7 @@ It reads a bearer token from `ADO_TOKEN`, or a personal access token from `ADO_P
 
 `npm run publish:dev` publishes a private copy, with any extra tfx arguments after `--`, such as `--share-with <organization>`.
 The private copy has its own id, `plan-overview-dev`, and name, Plan Overview Dev, so it never reaches an organization that installed the public listing.
+`--dev-version <x.y.z>` gives the private copy its own version, so it can be published again to recheck a fix while the listing keeps the version in `vss-extension.json`.
 It goes public only with `--public`.
 It reads the publish token from `.env`, as `.env.example` shows.
 

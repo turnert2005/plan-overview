@@ -6,6 +6,8 @@
 //
 // A private copy goes out under its own id, plan-overview-dev, named Plan Overview Dev. The listing's
 // id is public, so a private publish under it would reach every organization that installed it.
+// --dev-version <x.y.z> gives the private copy its own version, so it can be republished to recheck a
+// fix while the listing keeps the version in vss-extension.json.
 //
 // The PAT is read from .env and passed to a directly spawned node process (no shell), so it does not
 // enter shell history or cmd.exe parsing; like any CLI argument it remains visible to local process
@@ -43,13 +45,24 @@ if (!env.PLANOVERVIEW_PUBLISH_PAT) {
   console.warn("WARN: falling back to PLANOVERVIEW_DEV_PAT, which is broadly scoped. Mint a Marketplace-publish-only PAT as PLANOVERVIEW_PUBLISH_PAT.");
 }
 
-const wantsPublic = process.argv.includes("--public");
-const extra = process.argv.slice(2).filter(arg => arg !== "--public");
+const args = process.argv.slice(2);
+const wantsPublic = args.includes("--public");
+const at = args.indexOf("--dev-version");
+const devVersion = at < 0 ? null : args[at + 1];
+if (at >= 0 && !/^\d+\.\d+\.\d+$/.test(devVersion ?? "")) {
+  console.error("--dev-version needs a version such as 1.1.1");
+  process.exit(1);
+}
+const extra = args.filter((arg, i) => arg !== "--public" && (at < 0 || (i !== at && i !== at + 1)));
 if (wantsPublic) {
+  if (devVersion) {
+    console.error("--dev-version is for the private copy; the listing takes its version from vss-extension.json.");
+    process.exit(1);
+  }
   console.warn("Publishing the PUBLIC listing.");
 } else {
-  extra.push("--override", JSON.stringify({ public: false, id: "plan-overview-dev", name: "Plan Overview Dev" }));
-  console.log("Publishing the private copy plan-overview-dev. Pass --public for the public listing.");
+  extra.push("--override", JSON.stringify({ public: false, id: "plan-overview-dev", name: "Plan Overview Dev", ...(devVersion ? { version: devVersion } : {}) }));
+  console.log(`Publishing the private copy plan-overview-dev${devVersion ? ` as ${devVersion}` : ""}. Pass --public for the public listing.`);
 }
 
 // Resolve the tfx entry point robustly; fall back to the known internal path.
