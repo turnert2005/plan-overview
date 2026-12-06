@@ -212,8 +212,8 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 19 | Tell Scott the public listing is live. | Done 2026-12-04. |
 | 20 | Act on the review of 2026-12-04: the default criteria, Azure DevOps Services only, and the record on the plan's work item, test-first. | Done 2026-12-04, and checked live on version 0.1.3. |
 | 21 | Act on the two enterprise-readiness reviews of 1.0.1, items 1 to 32, test-first. | Done 2026-12-05 in code, with the live check in task 23. |
-| 22 | Publish a private copy of 1.1.0 shared with the sandbox, on Scott's word. | Waits on Scott's word. |
-| 23 | A live check of 1.1.0 as the sandbox owner: the frame in a narrowed window, Escape, the find box, Try again, Refresh, the tab keys and the links. | Waits on task 22. |
+| 22 | Publish a private copy of 1.1.0 shared with the sandbox, on Scott's word. | Done 2026-12-05: the dev copy `plan-overview-dev` as 1.1.0, as 1.1.1 with the fixes and as 1.1.2 with the new name, shared only with the sandbox. |
+| 23 | A live check of 1.1.0 as the sandbox owner: the frame in a narrowed window, Escape, the find box, Try again, Refresh, the tab keys and the links. | Done 2026-12-05, with three defects fixed and checked again on 1.1.1, and the narrowed window, the find box and Try again left to the tests. |
 | 24 | Retake the listing's screenshots from the sandbox, since the Summary now leads with the verdict band. | Waits on task 22. |
 | 25 | Publish the public 1.1.0, on Scott's word. | Waits on tasks 23 and 24. |
 | 26 | Send the Claude session that asked for the page the version and the commit. | Waits on task 25. |
@@ -321,3 +321,11 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | Audits of the preview in Chrome from 1,280 to 768 px found every control named and every text at its contrast ratio. |
 | 2026-12-05 | Audits from 1,280 to 512 px found every control reached by Tab with a visible focus ring, and no sideways scroll on the page. |
 | 2026-12-05 | The listing's screenshots still show the layout of 1.0.1, so new ones wait on the sandbox copy. |
+| 2026-12-05 | The live check of the dev copy 1.1.0 passed the verdict band, the criteria, What is needed, About this plan, the tab keys, the Bugs badge, the trend's line names, the links, Refresh and Since yesterday. |
+| 2026-12-05 | It found three defects: the legend rounded a share up while the pass line rounded down, Escape did nothing on a form just opened, and As of and Since yesterday each took their own time. |
+| 2026-12-05 | The legend now rounds down as the pass line does, and a share below 1% reads "<1%" rather than "0%". |
+| 2026-12-05 | The criteria form now opens on its first field, and Escape closes it wherever the focus is. |
+| 2026-12-05 | One time now serves the whole read, so As of and the start of Since yesterday agree to the minute. |
+| 2026-12-05 | The narrowed window, the find box and Try again were not checked live, so the preview audits and the tests stand in for them. |
+| 2026-12-05 | All three fixes passed live on the dev copy 1.1.1. |
+| 2026-12-05 | Scott renamed the extension and its hub Test Plan Overview in decision 27, and the dev copy 1.1.2 shows the new name in the nav and the heading. |
