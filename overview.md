@@ -4,7 +4,7 @@ A test plan's Progress report says how many points passed.
 It does not say whether the plan can go live, or what it still needs before it can.
 Test Plan Overview adds a **Test Plan Overview** page to the Test Plans group that answers both for one plan at a time.
 
-![The go/no-go and the What is needed band of a sample plan, in the dark theme](images/screenshot-dark.png)
+![The Summary of a sample plan in the dark theme: the No go verdict band, the two unmet criteria and the What is needed band](images/screenshot-dark.png)
 
 ## What it shows
 
@@ -25,7 +25,7 @@ Then a **What is needed** band lists the Bugs that hold the go-live, the blocked
 - **Sign-off**, who signed off, when and on what counts, with a sheet to print.
 - **About this plan**, the plan's description with its headings, lists, tables and links, collapsed.
 
-![The Bugs section, with the three Bugs that hold the go-live first](images/screenshot-bugs-dark.png)
+![The Bugs the plan found, with the three that hold the go-live first, and a Bug its cases only test](images/screenshot-bugs-dark.png)
 
 ![The builds, the configurations and a No go sign-off](images/screenshot-signoff-dark.png)
 
