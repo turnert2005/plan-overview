@@ -31,6 +31,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Adapter | `src/adapt.ts` | Turns Azure DevOps answers into the plan's facts. |
 | Reads | `src/reads.ts` | Reads every list page by page, a few reads at once, while Azure DevOps keeps answering. |
 | Errors | `src/errors.ts` | Tells a document not saved yet from a lost save race and reads a message fit to show. |
+| Plan reads | `src/loading.ts` | Lets the read started last win, keeps the page when a read fails and offers Try again when the first read fails. |
 | Page | `src/hub.ts` | Reads the plan, draws it and saves settings and sign-offs. |
 | Preview | `src/preview.ts` | Draws the page with an invented plan, for a check on screen. |
 
@@ -71,6 +72,7 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 1.1.1 | 2026-12-05 | Keeps what the viewer typed to find a plan across a new drawing, never repeats a criterion's rule as its result, keeps room for a Bug's title on a narrow page, and tests Try again. |
 | 1.1.0 | 2026-12-05 | Leads the Summary with a verdict band and what is needed, links each unmet criterion to its cause, shows the description as safe HTML, finds and sorts the cases, links to Azure DevOps, names every time zone, keeps the page while it reads again, reads a large plan to the end, and passes keyboard, screen reader and narrow width checks. |
 | 1.0.1 | 2026-12-05 | Holds the go-live only on Bugs that the plan's tests found, lists apart the Bugs its cases test or relate to, and does not count a sign-off roll-up run again in the Builds table, each case's runs or since yesterday. |
 | 1.0.0 | 2026-12-04 | First public release: the go/no-go, what is needed and every section of one test plan, with exit criteria and sign-off. |
