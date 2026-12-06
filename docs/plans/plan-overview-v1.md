@@ -223,8 +223,8 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 29 | Publish the public 1.1.1, on Scott's word. | Done 2026-12-05: version 1.1.1 is public and validated, and the dev copy is uninstalled from the sandbox. |
 | 30 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-05: sent version 1.1.1 and commit `9e01352`, the commit it was built from. |
 | 31 | Count the outcomes that wait for review, as decision 28 rules, test-first. | Done 2026-12-05 in code, as version 1.2.0. |
-| 32 | Publish 1.2.0, on Scott's word. | Open. |
-| 33 | Send the Claude session that asked for the page the version and the commit. | Open. |
+| 32 | Publish 1.2.0, on Scott's word. | Done 2026-12-05: version 1.2.0 is public and validated, with no dev copy first, since the sandbox's plan has no comment that marks an outcome. |
+| 33 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-05: sent version 1.2.0 and commit `e9741d2`, the commit it was built from. |
 
 ## After 1.0.0
 
@@ -360,3 +360,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | The count reads each point's latest result without roll-up runs, so a roll-up with an empty comment does not hide the mark, and the blocked list now reads the same latest result. |
 | 2026-12-05 | The version is 1.2.0 rather than 1.1.2, since the count is a new feature. |
 | 2026-12-05 | The sandbox's plan has no comment that marks an outcome, so a live check there shows only that no line appears. |
+| 2026-12-05 | The public 1.2.0 was built from commit `e9741d2`, and the Marketplace validated it at 05:50:52 UTC on 2026-12-06 with the extension's flags Public and Validated. |
+| 2026-12-05 | The line has no live check yet, and the session that asked for the page checks it in its own organization, where outcomes do wait for review. |
