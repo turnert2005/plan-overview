@@ -51,6 +51,9 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 30 | Results by build | Scott, 2026-12-06, relayed by another Claude session: each build's row counts each point's latest result in that build, so a point run twice in one build counts once. |
 | 31 | The Builds tab | Scott, 2026-12-06, relayed by another Claude session: Builds and configurations is hidden when a plan has one build and one configuration. |
 | 32 | Bugs under the plan's linked work items | Scott, 2026-12-06, relayed by the Claude session that asked for the page: a Bug whose parent is a work item linked to the plan counts as found, so the exit criteria decide whether it holds. The page names the work item it sits under, and a Bug that also links a case or result counts once. A No go on a plan already released, a waiver per Bug and which sign-off is the one of record stay undecided, and none is built. |
+| 33 | Retest by result | Scott, 2026-12-06: the retest queue matches a Bug a test found only to the points whose results found it, and a Bug only linked to a case to every point of that case. |
+| 34 | Configurations in the Bugs view | Scott, 2026-12-06: when a plan has more than one configuration, the Bugs view names, case by case, the configurations where a test found each Bug. |
+| 35 | The review line | Scott, 2026-12-06: the band says "N of M outcomes are provisional until someone reviews them", by outcome, then that a result leaves this count when its comment says who decided it, and lists the waiting cases, linked, when there are ten or fewer, or past ten links to them under a new Waiting for review filter. |
 
 ## Layout
 
@@ -76,8 +79,8 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | 1 | Go/no-go | The verdict, the plan's dates, the pass line and the bar, then each exit criterion with its result, the unmet first and each linked to its cause. |
 | 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, and each case with its worst outcome and its pass rate across its runs, to find, filter and sort. |
 | 3 | Trend | Outcomes by day toward the end date, with a forecast. |
-| 4 | Bugs | Each Bug's severity, state, target date, whether it holds the go-live and the cases it fails, ranked by cases held. |
-| 5 | Retest queue | The cases whose Bug is in the state the team sets as ready for retest. |
+| 4 | Bugs | Each Bug's severity, state, target date, whether it holds the go-live and the cases it fails, with the configurations where a test found it when the plan has more than one, ranked by cases held. |
+| 5 | Retest queue | The cases whose Bug is in the state the team sets as ready for retest, on the configurations where a test found it. |
 | 6 | Blocked | Each blocked case, what it waits on and who owns that. |
 | 7 | Linked work items | The work items linked to the plan, of any type, with how many of each type. |
 | 8 | Since yesterday | The outcomes and Bug states that changed since the day before. |
@@ -120,7 +123,8 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - A run of only some of the points is never a roll-up, so a retest keeps its place in each case's runs.
 - Bugs rank by the number of cases they hold failed or blocked, then open before Closed, then by severity, then by id.
 - A Closed Bug holds no case, so it ranks below every open Bug that holds one.
-- The retest queue holds each failed or blocked point whose case links a Bug in the ready-for-retest state.
+- The retest queue holds each failed or blocked point whose Bug is in the ready-for-retest state: a Bug a test found matches only the points whose results found it, and a Bug linked to a case matches every point of that case.
+- The band lists the outcomes waiting for review when there are ten or fewer, and past ten a button shows their cases under the Waiting for review filter.
 - A blocked point waits on the open Bugs its case links, and each is owned by the Bug's assignee.
 - A blocked point with no open Bug waits on its latest result's comment, owned by its tester.
 - The forecast carries the average daily change in passed points over the last 7 days of the trend forward to the plan's end date.
@@ -237,6 +241,9 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 37 | Count each point's latest result in each build, hide Builds and configurations when a plan has one of each, and count a Bug under a work item linked to the plan as found, as decisions 30 to 32 rule. | Done 2026-12-06 in code, as version 1.4.0. |
 | 38 | Publish 1.4.0, on Scott's word. | Done 2026-12-06: version 1.4.0 is public and validated, with no dev copy first, since the sandbox has no Bug under a linked work item. |
 | 39 | Send the Claude sessions that asked for the change the version and the commit. | Done 2026-12-06: sent version 1.4.0 and commit `2472268`, the commit it was built from. |
+| 40 | Retest by result, name the configurations in the Bugs view and list the outcomes waiting for review, as decisions 33 to 35 rule. | Done 2026-12-06 in code, as version 1.5.0. |
+| 41 | Publish 1.5.0, on Scott's word. | Waits on Scott's word. |
+| 42 | Send the Claude sessions that asked for the change the version and the commit. | Waits on task 41. |
 
 ## After 1.0.0
 
@@ -251,7 +258,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 - A pipeline check that refuses to deploy on No go.
 - A forecast against the exit threshold, shown as a range, with the age of the Analytics data.
 - "Since your last visit" in place of "since yesterday".
-- A mark on each outcome that waits for review in the Outcomes tab, which decision 28 leaves to this work and 1.2.0 leaves out.
+- A mark on each outcome that waits for review in the Outcomes tab, which decision 28 leaves to this work, while decision 35 adds only a filter for their cases.
 
 ## Open questions that only a live test answers
 
@@ -395,3 +402,10 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | That plan's run count is a round number, so the session paged past it and found no more runs, and the read cuts nothing off. |
 | 2026-12-06 | Another Claude session checked 1.4.0 live in its own organization on a plan with one build and one configuration, where the tab list had no Builds and configurations tab. |
 | 2026-12-06 | On that plan no linked work item has a child Bug, so the Parent rule added nothing, left out the children of other types and showed no Under line, while the Bugs and the outcomes stayed as before. |
+| 2026-12-06 | The session that asked for the page found two gaps on an invented plan: the Bugs view named no configuration, and the retest queue listed every point of a Bug's case, which decisions 33 and 34 close. |
+| 2026-12-06 | The blocked list still matches an open Bug to every point of its case, so a blocked point can wait on a Bug that the retest queue no longer lists for it. |
+| 2026-12-06 | The sign-off form keeps the rule after the review line, while the sign-off sheet and the Discussion entry keep the line without it. |
+| 2026-12-06 | The sign-offs table shows only the number waiting, so a sign-off saved before 1.5.0 reads the same under the new words. |
+| 2026-12-06 | In the preview, the band lists the waiting cases at 360 and 1280 pixels wide with no overflow, and both page audits find no problems. |
+| 2026-12-06 | The sandbox's plan has two configurations, so the Bugs listing screenshot may show a configuration after each case once 1.5.0 is live and may need a retake. |
+| 2026-12-06 | None of the 1.5.0 changes has a live check yet. |
