@@ -218,7 +218,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 25 | Publish the public 1.1.0, on Scott's word. | Done 2026-12-05: version 1.1.0 is public and validated as Test Plan Overview, and the dev copy is uninstalled from the sandbox. |
 | 26 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-05: sent version 1.1.0 and commit `befe9af`, the commit it was built from. |
 | 27 | Act on the four findings of the review of 1.1.0: a test of Try again, a met criterion that repeats its rule, the Bug title on a narrow page and the find box losing its text, test-first. | Done 2026-12-05 in code, as version 1.1.1. |
-| 28 | A live check of 1.1.1 on the dev copy shared with the sandbox, on Scott's word. | Waits on Scott. |
+| 28 | A live check of 1.1.1 on the dev copy shared with the sandbox, on Scott's word. | Done 2026-12-05 on the dev copy 1.1.3: the first read, Refresh and the Bugs tables passed, while a plan switch, the find box and Try again were not checked live. |
 | 29 | Publish the public 1.1.1, on Scott's word. | Waits on Scott. |
 | 30 | Send the Claude session that asked for the page the version and the commit. | Waits on task 29. |
 
@@ -343,3 +343,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | The box that finds a plan lost its text at each new drawing, so the page now keeps the text, the count and the narrowed picker. |
 | 2026-12-05 | The read of a plan moved from the hub to `src/loading.ts`, so the tests now cover Try again, though the click that calls it still has no test, since the tests have no DOM. |
 | 2026-12-05 | A Bug's title now keeps 12em and its cases 10em, so at 800 px the title widens from 145 to 174 px with nothing scrolling, and at 640 px from 66 to 168 px with the table scrolling in its box. |
+| 2026-12-05 | The live check of the dev copy 1.1.3 passed the first read, Refresh and the Bugs tables, with no error in the host page's console. |
+| 2026-12-05 | With the hub near 775 and 630 px wide, a Bug's title kept about 170 and 165 px on two lines, and at 630 px the tables scrolled in their own boxes. |
+| 2026-12-05 | The sandbox holds one plan, so a plan switch and the find box, which shows from 8 plans, were not checked live, and the tests stand in for them. |
+| 2026-12-05 | Try again was not forced live, so the tests of `src/loading.ts` stand in for it. |
