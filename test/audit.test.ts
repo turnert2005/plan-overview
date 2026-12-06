@@ -27,10 +27,10 @@ describe("the entry for a sign-off", () => {
   it("says how many outcomes were waiting for review, only when some were", () => {
     expect(signoffEntry({ ...SIGNOFF, review: { waiting: 1, of: 10, passed: 0, failed: 1, blocked: 0 } })).toContain(
       "<p>9 of 10 applicable points pass (90%). Points: 9 passed, 1 failed, 0 blocked, 0 not run.</p>" +
-      "<p>1 of 10 outcomes is waiting for review: 1 failed.</p>" +
+      "<p>1 of 10 outcomes is provisional until someone reviews it: 1 failed.</p>" +
       "<p>Note: Ship after the fix.</p>",
     )
-    expect(signoffEntry({ ...SIGNOFF, review: { waiting: 0, of: 10, passed: 0, failed: 0, blocked: 0 } })).not.toContain("waiting for review")
+    expect(signoffEntry({ ...SIGNOFF, review: { waiting: 0, of: 10, passed: 0, failed: 0, blocked: 0 } })).not.toContain("provisional")
   })
 
   it("says No go, and leaves out an empty note", () => {

@@ -386,6 +386,20 @@ button[aria-disabled="true"] {
   margin: 0 0 12px;
 }
 
+/* Under the review line, each outcome waiting for review, one to a line, or past ten a button. */
+.po-waiting {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
+.po-waiting li + li {
+  margin-top: 2px;
+}
+
+.po-review-more {
+  margin: 4px 0 0;
+}
+
 /* Each criterion's result first, its rule under it, the unmet ones first. */
 .po-criteria {
   list-style: none;

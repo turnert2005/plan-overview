@@ -38,7 +38,16 @@ const count = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].len
 const withPlan = (plan: Partial<PlanFacts["plan"]>): PlanFacts => ({ ...samplePlan(), plan: { ...samplePlan().plan, ...plan } })
 // The sample plan with no comment on any result, so no outcome waits for review.
 const unreviewed = (): PlanFacts => ({ ...samplePlan(), results: samplePlan().results.map(r => ({ ...r, comment: "" })) })
-const REVIEW_WORDS = "3 of 12 outcomes are waiting for review: 2 passed and 1 failed."
+const REVIEW_WORDS = "3 of 12 outcomes are provisional until someone reviews them: 2 passed and 1 failed."
+const REVIEW_LINE = `${REVIEW_WORDS} A result leaves this count when its comment says who decided it.`
+// The sample plan with every result's comment marked, so each outcome with a result waits for review.
+const allPending = (): PlanFacts => ({ ...samplePlan(), results: samplePlan().results.map(r => ({ ...r, comment: "Pending my review." })) })
+// The sample plan on Chrome alone.
+const oneConfiguration = (): PlanFacts => {
+  const facts = samplePlan()
+  return { ...facts, points: facts.points.map(p => ({ ...p, configuration: "Chrome" })), results: facts.results.map(r => ({ ...r, configuration: "Chrome" })) }
+}
+const itemLink = (id: number, title: string) => `<a href="https://example.test/items/${id}" target="_blank" rel="noopener noreferrer">${title}</a>`
 
 describe("the one-page view", () => {
   it("shows the go/no-go, the band, the plan's description and then every section in the plan's order", () => {
@@ -163,12 +172,41 @@ describe("the go/no-go", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
 
-  it("says under the bar how many outcomes wait for review, and nothing when none does", () => {
-    const line = `<p class="po-review">${REVIEW_WORDS}</p>`
+  it("says under the bar how many outcomes wait for review and how one leaves the count, and nothing when none does", () => {
+    const line = `<p class="po-review">${REVIEW_LINE}</p>`
     expect(block).toContain(line)
     expect(block.indexOf(line)).toBeGreaterThan(block.indexOf('class="po-legend"'))
     expect(block.indexOf(line)).toBeLessThan(block.indexOf('class="po-criteria"'))
     expect(sectionOf(draw(unreviewed()), "gonogo")).not.toContain("po-review")
+  })
+
+  it("lists under the line each outcome waiting for review, its case linked, with its configuration when the plan has more than one", () => {
+    expect(block).toContain(`<p class="po-review">${REVIEW_LINE}</p><ul class="po-waiting">` +
+      `<li>${itemLink(101, "Sign in with email")} on Chrome, passed</li><li>${itemLink(102, "Reset a password")} on Chrome, failed</li>` +
+      `<li>${itemLink(110, "Expired saved card")} on Chrome, passed</li></ul>`)
+    const one = sectionOf(draw(oneConfiguration()), "gonogo")
+    expect(one).toContain(`<li>${itemLink(101, "Sign in with email")}, passed</li>`)
+    expect(one).not.toContain("</a> on ")
+    expect(sectionOf(draw(unreviewed()), "gonogo")).not.toContain("po-waiting")
+  })
+
+  it("lists up to ten outcomes waiting for review, and past ten gives a button that shows their cases", () => {
+    const button = '<p class="po-review-more"><button type="button" class="po-linkish" data-action="filter" data-outcome="waiting" ' +
+      'title="Show the cases with an outcome waiting for review">Show their cases</button></p>'
+    const all = allPending()
+    const waiting = overview(all, DEFAULT_SETTINGS, SAMPLE_SINCE).waiting
+    expect(waiting.length).toBeGreaterThan(11)
+    const keep = (n: number): PlanFacts => {
+      const pending = new Set(waiting.slice(0, n).map(w => w.pointId))
+      return { ...all, results: all.results.map(r => (r.pointId !== null && pending.has(r.pointId) ? r : { ...r, comment: "" })) }
+    }
+    const ten = sectionOf(draw(keep(10)), "gonogo")
+    expect(ten).toContain("10 of 12 outcomes are provisional")
+    expect(count(ten, /<li>[^<]*<a href/g)).toBe(10)
+    expect(ten).not.toContain("po-review-more")
+    const eleven = sectionOf(draw(keep(11)), "gonogo")
+    expect(eleven).toContain(`11 of 12 outcomes are provisional until someone reviews them: 5 passed, 3 failed and 3 blocked. A result leaves this count when its comment says who decided it.</p>${button}`)
+    expect(eleven).not.toContain("po-waiting")
   })
 
   it("says Go when every criterion is met", () => {
@@ -310,6 +348,7 @@ describe("the sections", () => {
     expect(ids({ text: "104" }).ids).toEqual([104])
     expect(ids({ outcome: "notRun" }).ids).toEqual([105])
     expect(ids({ outcome: "blocked" }).ids).toEqual([103, 104, 111])
+    expect(ids({ outcome: "waiting" }).ids).toEqual([102, 101, 110])
     const byTitle = ids({ sort: "title" })
     expect(byTitle.ids).toEqual([104, 110, 103, 109, 105, 111, 106, 108, 102, 107, 101])
     expect(byTitle.html).toContain('<th scope="col" aria-sort="ascending">Case</th>')
@@ -320,6 +359,14 @@ describe("the sections", () => {
     expect(none.words).toBe("Showing 0 of 11 cases.")
     expect(none.html).toContain("No case matches.")
     expect(caseTable(o, { ...ANY_CASE, text: "<b>" }, url).html).not.toContain("<b>")
+  })
+
+  it("offers the outcome Waiting for review only when an outcome waits, or when the viewer chose it", () => {
+    expect(sectionOf(page, "outcomes")).toContain('<option value="waiting">Waiting for review</option></select>')
+    expect(sectionOf(draw(unreviewed()), "outcomes")).not.toContain('value="waiting"')
+    const chosen = draw(unreviewed(), { cases: { ...ANY_CASE, outcome: "waiting" } })
+    expect(sectionOf(chosen, "outcomes")).toContain('<option value="waiting" selected>Waiting for review</option>')
+    expect(sectionOf(chosen, "outcomes")).toContain("Showing 0 of 11 cases.")
   })
 
   it("draws the trend with its forecast and table, or says why not", () => {
@@ -503,7 +550,7 @@ describe("the sections", () => {
 
   it("says above Sign off how many outcomes wait for review, which the sign-off records", () => {
     const signoff = sectionOf(page, "signoff")
-    const line = `<p class="po-review">${REVIEW_WORDS}</p>`
+    const line = `<p class="po-review">${REVIEW_LINE}</p>`
     expect(signoff).toContain("The sign-off records the verdict, No go, the counts and the outcomes waiting for review, as they stand now.")
     expect(signoff.indexOf(line)).toBeGreaterThan(signoff.indexOf("Sign off as Reviewer B"))
     expect(signoff.indexOf(line)).toBeLessThan(signoff.indexOf('type="submit"'))
@@ -668,7 +715,7 @@ describe("the sign-off sheet", () => {
     const sheet = page.slice(page.indexOf('<div class="po-print">'))
     expect(sheet).toContain(`(46%).</p><p>${REVIEW_WORDS}</p><h2>Bugs that hold the go-live</h2>`)
     const none = draw(unreviewed())
-    expect(none.slice(none.indexOf('<div class="po-print">'))).not.toContain("waiting for review")
+    expect(none.slice(none.indexOf('<div class="po-print">'))).not.toContain("provisional")
   })
 
   it("says when the numbers were read", () => {

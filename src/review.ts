@@ -6,6 +6,16 @@
 import { latestResult, resultsByPoint, type Point, type Result } from "./model"
 import { plural } from "./words"
 
+// One point whose latest result waits for review, with the outcome it has.
+export interface WaitingPoint {
+  pointId: number
+  suiteId: number
+  caseId: number
+  title: string
+  configuration: string
+  outcome: "passed" | "failed" | "blocked"
+}
+
 export interface Waiting {
   // The points whose latest result waits for review, and the points with an outcome to review.
   waiting: number
@@ -35,26 +45,39 @@ export function isPendingReview(comment: string): boolean {
   return text.toLowerCase().includes(MARK)
 }
 
-// The points that passed, failed or were blocked, and how many of them have a latest result whose
-// comment marks it as waiting for review. Give it the results without roll-ups, so a roll-up run
-// that records an outcome again does not hide the mark.
-export function waitingForReview(points: readonly Point[], results: readonly Result[]): Waiting {
+type Reviewable = Point & { outcome: WaitingPoint["outcome"] }
+
+const isReviewable = (p: Point): p is Reviewable => p.outcome === "passed" || p.outcome === "failed" || p.outcome === "blocked"
+
+// The points that passed, failed or were blocked whose latest result's comment marks the outcome as
+// waiting for review, in the plan's order. Give it the results without roll-ups, so a roll-up run that
+// records an outcome again does not hide the mark.
+export function waitingPoints(points: readonly Point[], results: readonly Result[]): WaitingPoint[] {
   const byPoint = resultsByPoint(points, results)
-  const counts: Waiting = { waiting: 0, of: 0, passed: 0, failed: 0, blocked: 0 }
-  for (const p of points) {
-    if (p.outcome !== "passed" && p.outcome !== "failed" && p.outcome !== "blocked") continue
-    counts.of++
-    if (!isPendingReview(latestResult(byPoint.get(p.id) ?? [])?.comment ?? "")) continue
+  return points.filter(isReviewable)
+    .filter(p => isPendingReview(latestResult(byPoint.get(p.id) ?? [])?.comment ?? ""))
+    .map(p => ({ pointId: p.id, suiteId: p.suiteId, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, outcome: p.outcome }))
+}
+
+// How many points passed, failed or were blocked, and how many of those wait for review, by outcome.
+export function waitingForReview(points: readonly Point[], results: readonly Result[]): Waiting {
+  const counts: Waiting = { waiting: 0, of: points.filter(isReviewable).length, passed: 0, failed: 0, blocked: 0 }
+  for (const p of waitingPoints(points, results)) {
     counts.waiting++
     counts[p.outcome]++
   }
   return counts
 }
 
-// "3 of 12 outcomes are waiting for review: 2 passed and 1 failed.", or nothing when none waits.
+// "3 of 12 outcomes are provisional until someone reviews them: 2 passed and 1 failed.", or nothing
+// when none waits.
 export function reviewWords(w: Waiting): string {
   if (w.waiting === 0) return ""
   const parts = (["passed", "failed", "blocked"] as const).filter(o => w[o] > 0).map(o => `${w[o]} ${o}`)
   const split = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0]
-  return `${w.waiting} of ${plural(w.of, "outcome")} ${w.waiting === 1 ? "is" : "are"} waiting for review: ${split}.`
+  const one = w.waiting === 1
+  return `${w.waiting} of ${plural(w.of, "outcome")} ${one ? "is" : "are"} provisional until someone reviews ${one ? "it" : "them"}: ${split}.`
 }
+
+// How an outcome leaves the count, said after the line on the page.
+export const REVIEW_RULE = "A result leaves this count when its comment says who decided it."

@@ -9,7 +9,7 @@ import { safeHtml } from "./html"
 import { suiteTotals, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo } from "./model"
 import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
-import { reviewWords } from "./review"
+import { REVIEW_RULE, reviewWords } from "./review"
 import type { Signoff } from "./signoff"
 import { daysBetween } from "./trend"
 import { configurationName, countsWords, dayWords, escapeHtml as esc, OUTCOME_WORDS, passWords, percentWords, plural, spanWords, timeWords } from "./words"
@@ -83,8 +83,8 @@ export type CaseSort = "worst" | "suite" | "title"
 export interface CaseFilter {
   // Words a case's title, id or suite must hold, in any case.
   text: string
-  // An outcome at least one of the case's points must have, or any.
-  outcome: Outcome | "any"
+  // An outcome at least one of the case's points must have, any, or an outcome waiting for review.
+  outcome: Outcome | "any" | "waiting"
   sort: CaseSort
 }
 
@@ -93,7 +93,7 @@ export const ANY_CASE: CaseFilter = { text: "", outcome: "any", sort: "worst" }
 export const isCaseSort = (value: unknown): value is CaseSort => value === "worst" || value === "suite" || value === "title"
 
 export const isCaseOutcome = (value: unknown): value is CaseFilter["outcome"] =>
-  value === "any" || (typeof value === "string" && Object.prototype.hasOwnProperty.call(OUTCOME_WORDS, value))
+  value === "any" || value === "waiting" || (typeof value === "string" && Object.prototype.hasOwnProperty.call(OUTCOME_WORDS, value))
 
 interface Draw {
   o: Overview
@@ -282,10 +282,25 @@ function criterionHtml(c: CriterionResult, d: Draw): string {
     `<div class="po-rule">${esc(c.rule)}</div></div></li>`
 }
 
-// How many outcomes wait for review, as a paragraph, or nothing when none does.
-function reviewHtml(o: Overview, className = ""): string {
+// How many outcomes wait for review, as a paragraph, with how one leaves the count unless the rule is
+// left out, or nothing when none does.
+function reviewHtml(o: Overview, className = "", rule = true): string {
   const words = reviewWords(o.review)
-  return words ? `<p${className ? ` class="${className}"` : ""}>${esc(words)}</p>` : ""
+  return words ? `<p${className ? ` class="${className}"` : ""}>${esc(words)}${rule ? ` ${REVIEW_RULE}` : ""}</p>` : ""
+}
+
+// The most outcomes waiting for review the band lists one by one.
+const WAITING_LISTED = 10
+
+// Under the line, each outcome waiting for review with its case linked, or past ten a button that
+// shows their cases.
+function waitingHtml(d: Draw): string {
+  const { o } = d
+  if (!o.waiting.length) return ""
+  if (o.waiting.length > WAITING_LISTED) return d.cases ? `<p class="po-review-more">${filterButton("waiting", "Show the cases with an outcome waiting for review", "Show their cases")}</p>` : ""
+  const many = o.configurations.length > 1
+  const items = o.waiting.map(w => `<li>${link(d.url(w.caseId), w.title)}${many ? ` on ${configuration(w.configuration)}` : ""}, ${OUTCOME_WORDS[w.outcome].toLowerCase()}</li>`)
+  return `<ul class="po-waiting">${items.join("")}</ul>`
 }
 
 // A band with the verdict, the plan's dates and a chip when its end has passed, beside the pass line,
@@ -301,7 +316,7 @@ function gonogoSection(d: Draw): string {
   const band = `<div class="po-band ${go ? "po-go" : "po-nogo"}">` +
     `<div class="po-decision"><p class="po-verdict">${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>${chip}</p>` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, true))}</p></div>` +
-    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}</div></div>`
+    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}${waitingHtml(d)}</div></div>`
   const untested = o.gonogo.untested
     ? `<li class="po-unmet">${icon(false)}<div class="po-criterion"><div class="po-actual"><span class="po-hidden">Not met: </span>${esc(o.gonogo.untested)}</div>` +
       `<div class="po-rule">${UNTESTED_RULE}</div></div></li>`
@@ -428,8 +443,11 @@ const worstOf = (c: Counts): Outcome => WORST_FIRST.find(o => c[o] > 0) ?? "notR
 export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => string, project?: string): { words: string; html: string } {
   const all = o.suites.flatMap(s => s.cases.map(c => ({ c, suite: s.name, suiteId: s.id, worst: worstOf(c.counts) })))
   const words = filter.text.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const shown = all.filter(({ c, suite }) => {
-    if (filter.outcome !== "any" && c.counts[filter.outcome] === 0) return false
+  const waiting = new Set(o.waiting.map(w => `${w.suiteId} ${w.caseId}`))
+  const shown = all.filter(({ c, suite, suiteId }) => {
+    if (filter.outcome === "waiting") {
+      if (!waiting.has(`${suiteId} ${c.caseId}`)) return false
+    } else if (filter.outcome !== "any" && c.counts[filter.outcome] === 0) return false
     const hay = `${c.title} ${c.caseId} ${suite}`.toLowerCase()
     return words.every(w => hay.includes(w))
   })
@@ -453,7 +471,8 @@ function casesHtml(d: Draw): string {
   const filter = d.v.cases ?? ANY_CASE
   const t = caseTable(d.o, filter, d.url, d.v.projectUrl)
   const option = (value: string, text: string, chosen: string) => `<option value="${value}"${value === chosen ? " selected" : ""}>${text}</option>`
-  const outcomes = option("any", "Any outcome", filter.outcome) + WORST_FIRST.map(o => option(o, OUTCOME_WORDS[o], filter.outcome)).join("")
+  const waiting = d.o.waiting.length || filter.outcome === "waiting" ? option("waiting", "Waiting for review", filter.outcome) : ""
+  const outcomes = option("any", "Any outcome", filter.outcome) + WORST_FIRST.map(o => option(o, OUTCOME_WORDS[o], filter.outcome)).join("") + waiting
   const sorts = option("worst", "Failed first", filter.sort) + option("suite", "Suite order", filter.sort) + option("title", "Title", filter.sort)
   const open = d.v.open?.includes("cases") ? " open" : ""
   return `<details class="po-details" data-keep="cases"${open}><summary>Show each case and its runs</summary>` +
@@ -693,7 +712,7 @@ function printHtml(d: Draw): string {
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
     `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale))}</p><p>Printed ${dayWords(v.today, locale)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
     `<h2>Verdict: ${verdictWords(o.gonogo.verdict)}.</h2><ul>${criteria}</ul>` +
-    `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o)}` +
+    `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +
     `<h2>Sign-offs recorded</h2>${signoffs}` +
     `<h2>Signatures</h2><table class="po-table po-sign"><thead><tr>${heads("Name", "Role", "Signature", "Date")}</tr></thead><tbody>${lines}</tbody></table></div>`

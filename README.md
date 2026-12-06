@@ -17,7 +17,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Facts and counts | `src/model.ts` | Sorts outcomes, counts each suite's points and counts each case's runs. |
 | Go/no-go | `src/gonogo.ts` | Finds the Bugs that hold the go-live, checks each exit criterion and reads a team's saved settings. |
 | What is needed | `src/needs.ts` | Ranks the Bugs by cases blocked and lists the retest queue and the blocked cases. |
-| Review | `src/review.ts` | Counts the outcomes whose latest result's comment says they wait for review, by outcome. |
+| Review | `src/review.ts` | Finds and counts the outcomes whose latest result's comment says they wait for review, by outcome. |
 | Trend | `src/trend.ts` | Reads the Analytics trend and forecasts the points that pass by the end date. |
 | Changes | `src/changes.ts` | Finds what changed since yesterday and counts each point's latest outcome by build and by configuration. |
 | Sign-off | `src/signoff.ts` | Makes, reads and adds sign-offs, each with the outcomes waiting for review when it was made. |

@@ -5,7 +5,7 @@ import { bugChanges, buildRows, configurationRows, outcomeChanges, runsSince, ty
 import { goNoGo, holdingSeverity, type GoNoGo, type PlanSettings } from "./gonogo"
 import { countOutcomes, passPercent, suiteRows, withoutRollUps, type Bug, type Counts, type LinkedItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
 import { blockedList, rankBugs, retestQueue, type BlockedRow, type BugRow, type RetestRow } from "./needs"
-import { waitingForReview, type Waiting } from "./review"
+import { waitingForReview, waitingPoints, type Waiting, type WaitingPoint } from "./review"
 import type { Signoff } from "./signoff"
 import { forecast, type Forecast, type TrendDay } from "./trend"
 
@@ -31,8 +31,9 @@ export interface Overview {
   settings: PlanSettings
   counts: Counts
   passPercent: number
-  // The outcomes whose latest result's comment says they wait for review.
+  // The outcomes whose latest result's comment says they wait for review, counted and one by one.
   review: Waiting
+  waiting: WaitingPoint[]
   gonogo: GoNoGo
   suites: SuiteRow[]
   // Every Bug the plan found, ranked by the cases it holds.
@@ -69,6 +70,7 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
     counts,
     passPercent: passPercent(counts),
     review: waitingForReview(facts.points, ran),
+    waiting: waitingPoints(facts.points, ran),
     gonogo: goNoGo(settings, counts, facts.bugs),
     suites: suiteRows(facts.suites, facts.points, ran),
     bugs,

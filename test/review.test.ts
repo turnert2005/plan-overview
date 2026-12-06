@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { Outcome, Point, Result } from "../src/model"
-import { isPendingReview, reviewWords, waitingForReview } from "../src/review"
+import { isPendingReview, reviewWords, waitingForReview, waitingPoints } from "../src/review"
 
 describe("a comment that marks its outcome as waiting for review", () => {
   it("names a verdict in its first sentence and says it is pending my review", () => {
@@ -94,6 +94,15 @@ describe("the outcomes waiting for review", () => {
     expect(waitingForReview(points, results)).toEqual({ waiting: 1, of: 1, passed: 1, failed: 0, blocked: 0 })
   })
 
+  it("gives each point waiting with its case, configuration and outcome, in the plan's order", () => {
+    const points = [point(3, "blocked"), point(1, "passed"), point(2, "failed")]
+    const results = [result(11, 1, "passed", LATE, PENDING), result(12, 2, "failed", LATE, "Checked by hand."), result(13, 3, "blocked", LATE, PENDING)]
+    expect(waitingPoints(points, results)).toEqual([
+      { pointId: 3, suiteId: 1, caseId: 103, title: "Case 3", configuration: "Chrome", outcome: "blocked" },
+      { pointId: 1, suiteId: 1, caseId: 101, title: "Case 1", configuration: "Chrome", outcome: "passed" },
+    ])
+  })
+
   it("counts none for a point with no result", () => {
     expect(waitingForReview([point(1, "passed")], [])).toEqual({ waiting: 0, of: 1, passed: 0, failed: 0, blocked: 0 })
   })
@@ -103,14 +112,14 @@ describe("the line that says how many outcomes wait for review", () => {
   const waiting = (passed: number, failed: number, blocked: number, of: number) => ({ waiting: passed + failed + blocked, of, passed, failed, blocked })
 
   it("gives the count of the outcomes and splits it by outcome", () => {
-    expect(reviewWords(waiting(2, 1, 0, 12))).toBe("3 of 12 outcomes are waiting for review: 2 passed and 1 failed.")
-    expect(reviewWords(waiting(4, 2, 1, 12))).toBe("7 of 12 outcomes are waiting for review: 4 passed, 2 failed and 1 blocked.")
-    expect(reviewWords(waiting(0, 0, 2, 9))).toBe("2 of 9 outcomes are waiting for review: 2 blocked.")
+    expect(reviewWords(waiting(2, 1, 0, 12))).toBe("3 of 12 outcomes are provisional until someone reviews them: 2 passed and 1 failed.")
+    expect(reviewWords(waiting(4, 2, 1, 12))).toBe("7 of 12 outcomes are provisional until someone reviews them: 4 passed, 2 failed and 1 blocked.")
+    expect(reviewWords(waiting(0, 0, 2, 9))).toBe("2 of 9 outcomes are provisional until someone reviews them: 2 blocked.")
   })
 
   it("agrees with one outcome", () => {
-    expect(reviewWords(waiting(1, 0, 0, 12))).toBe("1 of 12 outcomes is waiting for review: 1 passed.")
-    expect(reviewWords(waiting(0, 1, 0, 1))).toBe("1 of 1 outcome is waiting for review: 1 failed.")
+    expect(reviewWords(waiting(1, 0, 0, 12))).toBe("1 of 12 outcomes is provisional until someone reviews it: 1 passed.")
+    expect(reviewWords(waiting(0, 1, 0, 1))).toBe("1 of 1 outcome is provisional until someone reviews it: 1 failed.")
   })
 
   it("is empty when no outcome waits", () => {
