@@ -217,6 +217,10 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 24 | Retake the listing's screenshots from the sandbox, since the Summary now leads with the verdict band. | Done 2026-12-05: the Summary and the Bugs retaken from the dev copy 1.1.2 at 1,180 px, with the sign-off and criteria screenshots kept, since neither shows the name. |
 | 25 | Publish the public 1.1.0, on Scott's word. | Done 2026-12-05: version 1.1.0 is public and validated as Test Plan Overview, and the dev copy is uninstalled from the sandbox. |
 | 26 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-05: sent version 1.1.0 and commit `befe9af`, the commit it was built from. |
+| 27 | Act on the four findings of the review of 1.1.0: a test of Try again, a met criterion that repeats its rule, the Bug title on a narrow page and the find box losing its text, test-first. | Done 2026-12-05 in code, as version 1.1.1. |
+| 28 | A live check of 1.1.1 on the dev copy shared with the sandbox, on Scott's word. | Waits on Scott. |
+| 29 | Publish the public 1.1.1, on Scott's word. | Waits on Scott. |
+| 30 | Send the Claude session that asked for the page the version and the commit. | Waits on task 29. |
 
 ## After 1.0.0
 
@@ -334,3 +338,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | The public 1.1.0 was built from commit `befe9af`, and the Marketplace validated it at 04:06:08 UTC on 2026-12-06 with the extension's flags Public and Validated. |
 | 2026-12-05 | The sandbox took 1.1.0 as an update with the same three scopes as 1.0.1, and its hub draws the sample plan under the new name. |
 | 2026-12-05 | The dev copy is uninstalled from the sandbox, so its nav shows one Test Plan Overview. |
+| 2026-12-05 | The Claude session that asked for the page sent four findings on 1.1.0, and all four ship in 1.1.1. |
+| 2026-12-05 | A criterion met at none repeated its rule as its result, as in "Every point has run." twice, so the result now says how many points apply, and the same held for failed and blocked points. |
+| 2026-12-05 | The box that finds a plan lost its text at each new drawing, so the page now keeps the text, the count and the narrowed picker. |
+| 2026-12-05 | The read of a plan moved from the hub to `src/loading.ts`, so the tests now cover Try again, though the click that calls it still has no test, since the tests have no DOM. |
+| 2026-12-05 | A Bug's title now keeps 12em and its cases 10em, so at 800 px the title widens from 145 to 174 px with nothing scrolling, and at 640 px from 66 to 168 px with the table scrolling in its box. |
