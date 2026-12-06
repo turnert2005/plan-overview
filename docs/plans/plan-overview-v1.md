@@ -47,6 +47,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 26 | The private copy's id | Scott, 2026-12-05: a private copy is the extension `plan-overview-dev`, named Plan Overview Dev, since a private publish under the public id would update every organization that installed it. Decision 27 renames it Test Plan Overview Dev. |
 | 27 | The name | Scott, 2026-12-05: the extension and its hub are named Test Plan Overview, since Plan Overview reads as generic for a page about one test plan. The id stays `plan-overview`, so the new name reaches every organization that installed it as an update. |
 | 28 | Outcomes that wait for review | Scott, 2026-12-05, relayed by the Claude session that asked for the page: the pass line and its rate stay as Azure DevOps counts them, and under the pass bar one line says how many outcomes wait for review, by outcome, with no line when none does. The mark lives only in the comment of each point's latest result, and the words stay generic. |
+| 29 | Outcomes waiting for review at sign-off | Scott, 2026-12-06: the sign-off form shows the line above Sign off, each new sign-off saves the count, and its Discussion entry and the sign-offs table say it. Sign-offs saved before stay readable and show no count. |
 
 ## Layout
 
@@ -225,6 +226,9 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 31 | Count the outcomes that wait for review, as decision 28 rules, test-first. | Done 2026-12-05 in code, as version 1.2.0. |
 | 32 | Publish 1.2.0, on Scott's word. | Done 2026-12-05: version 1.2.0 is public and validated, with no dev copy first, since the sandbox's plan has no comment that marks an outcome. |
 | 33 | Send the Claude session that asked for the page the version and the commit. | Done 2026-12-05: sent version 1.2.0 and commit `e9741d2`, the commit it was built from. |
+| 34 | Show and record the outcomes waiting for review at sign-off, as decision 29 rules, test-first. | Done 2026-12-06 in code, as version 1.3.0. |
+| 35 | Publish 1.3.0, on Scott's word. | Open. |
+| 36 | Send the Claude session that asked for the page the version and the commit. | Open. |
 
 ## After 1.0.0
 
@@ -362,3 +366,9 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | The sandbox's plan has no comment that marks an outcome, so a live check there shows only that no line appears. |
 | 2026-12-05 | The public 1.2.0 was built from commit `e9741d2`, and the Marketplace validated it at 05:50:52 UTC on 2026-12-06 with the extension's flags Public and Validated. |
 | 2026-12-05 | The line has no live check yet, and the session that asked for the page checks it in its own organization, where outcomes do wait for review. |
+| 2026-12-06 | The session that asked for the page checked 1.2.0 live in its own organization on two plans, where the line matched its own count and the pass line stayed as before, while the print sheet was not checked. |
+| 2026-12-06 | That check found the gap decision 29 closes: a sign-off recorded the verdict and the counts, but not the outcomes waiting for review. |
+| 2026-12-06 | The verdict reads only the plan's criteria, so neither the count nor a sign-off changes it. |
+| 2026-12-06 | The table shows its Waiting for review column only when a sign-off recorded an outcome waiting, and a sign-off saved before 1.3.0 reads Not recorded there. |
+| 2026-12-06 | Adding a sign-off keeps each saved one as it was stored, so a page older than 1.3.0 that adds one does not drop the count from the others. |
+| 2026-12-06 | The sandbox's sign-offs were all saved before 1.3.0 and none of its outcomes waits for review, so its page shows no new column and the listing screenshots stay true. |
