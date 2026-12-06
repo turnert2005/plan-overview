@@ -2,7 +2,7 @@
 // cases, each with who owns the next step. Pure: no SDK, no DOM, no clock.
 
 import { holdsGoLive, isClosed } from "./gonogo"
-import { latestResult, resultsByPoint, type Bug, type Outcome, type Person, type Point, type Result } from "./model"
+import { latestResult, pushTo, resultsByPoint, type Bug, type Outcome, type Person, type Point, type Result } from "./model"
 
 export interface BugRow {
   bug: Bug
@@ -19,7 +19,7 @@ export interface RetestRow {
   title: string
   configuration: string
   outcome: Outcome
-  // The case's Bugs in the ready-for-retest state.
+  // The point's Bugs in the ready-for-retest state.
   bugs: Bug[]
   owner: Person | null
 }
@@ -63,12 +63,39 @@ export function rankBugs(bugs: readonly Bug[], points: readonly Point[], maxSeve
 
 const sameState = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
-// Each failed or blocked point whose case links a Bug in the ready-for-retest state, owned by the
+// The points whose results are associated with each Bug, by the Bug's id and then by case.
+export type BugPoints = Map<number, Map<number, Point[]>>
+
+export function bugPoints(points: readonly Point[], results: readonly Result[]): BugPoints {
+  const byPoint = resultsByPoint(points, results)
+  const map: BugPoints = new Map()
+  const seen = new Set<number>()
+  for (const p of points) {
+    if (seen.has(p.id)) continue
+    seen.add(p.id)
+    for (const id of new Set((byPoint.get(p.id) ?? []).flatMap(r => r.bugIds))) {
+      let cases = map.get(id)
+      if (!cases) map.set(id, (cases = new Map()))
+      pushTo(cases, p.caseId, p)
+    }
+  }
+  return map
+}
+
+// Whether a Bug belongs to a point: a result of the point is associated with it, or no result of the
+// point's case is and the Bug is linked to the case.
+function isPointsBug(bug: Bug, p: Point, pinned: BugPoints): boolean {
+  const ofCase = pinned.get(bug.id)?.get(p.caseId)
+  return ofCase ? ofCase.some(q => q.id === p.id) : bug.caseIds.includes(p.caseId)
+}
+
+// Each failed or blocked point with a Bug of its own in the ready-for-retest state, owned by the
 // point's tester, in the plan's order.
-export function retestQueue(points: readonly Point[], bugs: readonly Bug[], readyForRetest: string): RetestRow[] {
+export function retestQueue(points: readonly Point[], bugs: readonly Bug[], readyForRetest: string, results: readonly Result[]): RetestRow[] {
+  const pinned = bugPoints(points, results)
   const rows: RetestRow[] = []
   for (const p of points.filter(isHeld)) {
-    const ready = bugs.filter(b => b.caseIds.includes(p.caseId) && sameState(b.state, readyForRetest))
+    const ready = bugs.filter(b => sameState(b.state, readyForRetest) && isPointsBug(b, p, pinned))
     if (ready.length) rows.push({ caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, outcome: p.outcome, bugs: ready, owner: p.tester })
   }
   return rows

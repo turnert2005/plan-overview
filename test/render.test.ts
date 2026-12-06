@@ -252,7 +252,7 @@ describe("the What is needed band", () => {
   it("lists the Bugs that hold the go-live, the blocked cases and the retest queue, in that order", () => {
     const headings = [...band.matchAll(/<h3>([^<]+)</g)].map(m => m[1].trim())
     expect(headings).toEqual(["Bugs that hold the go-live", "Blocked cases", "Retest queue"])
-    expect(count(band, /<li>/g)).toBe(3 + 3 + 3)
+    expect(count(band, /<li>/g)).toBe(3 + 3 + 2)
   })
 
   it("says which linked work item a Bug that holds is under", () => {
@@ -265,7 +265,7 @@ describe("the What is needed band", () => {
     expect(band).toContain("Gift card service times out")
     expect(band).toContain("Waiting for a test voucher from the payments team")
     expect(count(band, /<span class="po-who"><span class="po-hidden">Owner: <\/span>Developer A<\/span>/g)).toBe(2)
-    expect(count(band, /<span class="po-who"><span class="po-hidden">Owner: <\/span>Tester A<\/span>/g)).toBe(4)
+    expect(count(band, /<span class="po-who"><span class="po-hidden">Owner: <\/span>Tester A<\/span>/g)).toBe(3)
   })
 
   it("says so when a list is empty", () => {
@@ -405,8 +405,8 @@ describe("the sections", () => {
 
   it("lists the retest queue with the state that fills it", () => {
     const retest = sectionOf(page, "retest")
-    expect(retest).toContain("Failed or blocked cases whose Bug is Resolved, ready for a retest.")
-    expect(count(retest, /<tr><td>/g)).toBe(3)
+    expect(retest).toContain("Failed or blocked cases whose Bug is Resolved, ready for a retest. A Bug a test found is retested only on the configurations where it was found.")
+    expect(count(retest, /<tr><td>/g)).toBe(2)
   })
 
   it("lists each blocked case, what it waits on and who owns that", () => {
@@ -580,7 +580,7 @@ describe("the tab view", () => {
     const bugs = "5 open Bugs found by this plan. 3 hold the go-live."
     expect(html).toContain(`>Bugs <span class="po-badge po-badge-alert" title="${bugs}" aria-hidden="true"><svg class="po-badge-icon" `)
     expect(html).toContain(`</svg>5</span><span class="po-hidden">, ${bugs}</span></button>`)
-    expect(html).toContain('>Retest queue <span class="po-badge" title="3 points wait for a retest." aria-hidden="true">3</span><span class="po-hidden">, 3 points wait for a retest.</span></button>')
+    expect(html).toContain('>Retest queue <span class="po-badge" title="2 points wait for a retest." aria-hidden="true">2</span><span class="po-hidden">, 2 points wait for a retest.</span></button>')
     expect(html).toContain('>Blocked <span class="po-badge" title="3 points are blocked." aria-hidden="true">3</span>')
     const calm = draw(samplePlan(), { layout: "tabs" }, { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Resolved" })
     expect(calm).toContain('>Bugs <span class="po-badge" title="5 open Bugs found by this plan. None holds the go-live." aria-hidden="true">5</span>')

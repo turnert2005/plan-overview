@@ -14,8 +14,8 @@ const bug = (id: number, severity: number | null, state: string, stateCategory: 
   id, title: `Bug ${id}`, state, stateCategory, severity, assignedTo: { name: assignee }, targetDate: null, caseIds, under: null,
 })
 
-const result = (id: number, pointId: number | null, caseId: number, outcome: Result["outcome"], completed: string, comment = ""): Result => ({
-  id, runId: 1, pointId, caseId, outcome, completed, configuration: "Chrome", build: null, comment, bugIds: [],
+const result = (id: number, pointId: number | null, caseId: number, outcome: Result["outcome"], completed: string, comment = "", bugIds: number[] = []): Result => ({
+  id, runId: 1, pointId, caseId, outcome, completed, configuration: "Chrome", build: null, comment, bugIds,
 })
 
 const POINTS = [
@@ -70,7 +70,7 @@ describe("the retest queue", () => {
   ]
 
   it("holds each failed or blocked point whose case links a Bug in the ready-for-retest state, owned by its tester", () => {
-    const queue = retestQueue(POINTS, bugs, "Resolved")
+    const queue = retestQueue(POINTS, bugs, "Resolved", [])
     expect(queue.map(r => [r.caseId, r.configuration, r.outcome, r.bugs.map(b => b.id), r.owner?.name])).toEqual([
       [101, "Chrome", "failed", [21], "Tester A"],
       [101, "Edge", "blocked", [21], "Tester A"],
@@ -79,12 +79,46 @@ describe("the retest queue", () => {
   })
 
   it("leaves out a passed point, and matches the state with any case and spacing", () => {
-    expect(retestQueue(POINTS, bugs, "  RESOLVED ").map(r => r.caseId)).toEqual([101, 101, 104])
+    expect(retestQueue(POINTS, bugs, "  RESOLVED ", []).map(r => r.caseId)).toEqual([101, 101, 104])
   })
 
   it("follows the team's own ready-for-retest state", () => {
-    expect(retestQueue(POINTS, [bug(25, 2, "Ready to test", "Resolved", [102])], "Ready to test").map(r => r.caseId)).toEqual([102])
-    expect(retestQueue(POINTS, bugs, "Ready to test")).toEqual([])
+    expect(retestQueue(POINTS, [bug(25, 2, "Ready to test", "Resolved", [102])], "Ready to test", []).map(r => r.caseId)).toEqual([102])
+    expect(retestQueue(POINTS, bugs, "Ready to test", [])).toEqual([])
+  })
+
+  // One case on three configurations: two passed, and the third failed with a Bug on its result.
+  const one = [point(41, 107, "passed", "Config A"), point(42, 107, "passed", "Config B"), point(43, 107, "failed", "Config C")]
+  const found = (outcome: Result["outcome"], pointId: number, bugIds: number[] = []) => result(pointId + 100, pointId, 107, outcome, "2026-12-02T10:00:00Z", "", bugIds)
+
+  it("holds only the point whose result found the Bug, on its configuration", () => {
+    const queue = retestQueue(one, [bug(26, 2, "Resolved", "Resolved", [107])], "Resolved", [found("passed", 41), found("passed", 42), found("failed", 43, [26])])
+    expect(queue.map(r => [r.caseId, r.configuration, r.outcome, r.bugs.map(b => b.id)])).toEqual([[107, "Config C", "failed", [26]]])
+  })
+
+  it("leaves out another failed point of the case whose results are not associated with the Bug", () => {
+    const points = [point(41, 107, "failed", "Config A"), point(42, 107, "passed", "Config B"), point(43, 107, "failed", "Config C")]
+    const queue = retestQueue(points, [bug(26, 2, "Resolved", "Resolved", [107])], "Resolved", [found("failed", 41), found("passed", 42), found("failed", 43, [26])])
+    expect(queue.map(r => r.configuration)).toEqual(["Config C"])
+  })
+
+  it("holds the point when any of its results found the Bug, not only its latest", () => {
+    const earlier = result(150, 43, 107, "failed", "2026-12-01T10:00:00Z", "", [26])
+    const queue = retestQueue(one, [bug(26, 2, "Resolved", "Resolved", [107])], "Resolved", [earlier, found("failed", 43)])
+    expect(queue.map(r => r.configuration)).toEqual(["Config C"])
+  })
+
+  it("matches a result with no point by its case and configuration", () => {
+    const points = [point(44, 108, "failed", "Chrome"), point(45, 108, "failed", "Edge")]
+    const queue = retestQueue(points, [bug(27, 2, "Resolved", "Resolved", [108])], "Resolved", [result(160, null, 108, "failed", "2026-12-02T10:00:00Z", "", [27])])
+    expect(queue.map(r => r.configuration)).toEqual(["Chrome"])
+  })
+
+  it("holds every failed or blocked point of a case the Bug is only linked to", () => {
+    const points = [point(41, 107, "failed", "Config A"), point(43, 107, "blocked", "Config C"), point(46, 109, "failed", "Config A")]
+    const linked = bug(28, 2, "Resolved", "Resolved", [107, 109])
+    const queue = retestQueue(points, [linked], "Resolved", [result(170, 46, 109, "failed", "2026-12-02T10:00:00Z", "", [28])])
+    expect(queue.map(r => [r.caseId, r.configuration])).toEqual([[107, "Config A"], [107, "Config C"], [109, "Config A"]])
   })
 })
 

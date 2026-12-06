@@ -74,7 +74,7 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
     bugs,
     holding: bugs.filter(b => b.holds),
     underTest: rankBugs(facts.underTest, facts.points, null),
-    retest: retestQueue(facts.points, facts.bugs, settings.readyForRetest),
+    retest: retestQueue(facts.points, facts.bugs, settings.readyForRetest, facts.results),
     blocked: blockedList(facts.points, facts.bugs, ran),
     forecast: facts.trend ? forecast(facts.trend, facts.plan.endDate) : null,
     since,

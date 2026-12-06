@@ -527,7 +527,7 @@ function bugsBody(d: Draw): string {
 
 function retestBody(d: Draw): string {
   const { o } = d
-  const intro = `<p class="po-intro">Failed or blocked cases whose Bug is ${esc(o.settings.readyForRetest)}, ready for a retest.</p>`
+  const intro = `<p class="po-intro">Failed or blocked cases whose Bug is ${esc(o.settings.readyForRetest)}, ready for a retest. A Bug a test found is retested only on the configurations where it was found.</p>`
   if (!o.retest.length) return intro + empty("No case waits for a retest.")
   const rows = o.retest.map(r =>
     `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${configuration(r.configuration)}</td><td>${outcomeTag(r.outcome)}</td>` +
