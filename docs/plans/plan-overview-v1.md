@@ -349,3 +349,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-05 | Try again was not forced live, so the tests of `src/loading.ts` stand in for it. |
 | 2026-12-05 | The public 1.1.1 was built from commit `9e01352`, and the Marketplace validated it at 04:54:14 UTC on 2026-12-06 with the extension's flags Public and Validated. |
 | 2026-12-05 | The sandbox took 1.1.1 as an update with the same three scopes, its hub draws the sample plan, and the dev copy is uninstalled, so its nav shows one Test Plan Overview. |
+| 2026-12-05 | The session that asked for the page checked 1.1.1 live in its own organization, where a plan switch, the find box through a new drawing and Refresh, a criterion met at none and the Bugs table at 640 px all passed. |
+| 2026-12-05 | Try again still has no live check, since no read has failed. |
