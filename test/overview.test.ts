@@ -30,10 +30,11 @@ describe("the overview of the sample plan", () => {
 
   it("ranks every Bug and fills what is needed", () => {
     expect(o.bugs.map(b => b.bug.id)).toEqual([201, 203, 202, 208, 205, 204])
-    // Bug 201 was found on Chrome only, so the blocked Edge point of case 103 waits for no retest.
+    // Bug 201 was found on Chrome only, so the blocked Edge point of case 103 neither waits for a
+    // retest nor waits on it, and with no comment its tester owns finding out what it waits on.
     expect(o.retest.map(r => [r.caseId, r.configuration])).toEqual([[103, "Chrome"], [109, "Chrome"]])
     expect(o.blocked.map(b => [b.caseId, b.waitsOn[0].kind, b.waitsOn[0].owner?.name])).toEqual([
-      [103, "bug", "Developer A"],
+      [103, "unknown", "Tester A"],
       [104, "bug", "Developer B"],
       [111, "note", "Tester A"],
     ])

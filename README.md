@@ -74,7 +74,7 @@ An independent implementation by Scott Turner, MIT license.
 
 | Version | Date | Description |
 |---------|------|-------------|
-| 1.5.0 | 2026-12-06 | Retests a Bug only on the configurations where a test found it, names those configurations in the Bugs view, and says how many outcomes are provisional until someone reviews them, listing their cases or, past ten, filtering to them. |
+| 1.5.0 | 2026-12-06 | Retests a Bug, and has a blocked case wait on it, only on the configurations where a test found it, names those configurations in the Bugs view, and says how many outcomes are provisional until someone reviews them, listing their cases or, past ten, filtering to them. |
 | 1.4.0 | 2026-12-06 | Counts as found a Bug whose parent is a work item linked to the plan and names that work item, counts each point's latest result in each build, and hides Builds and configurations when a plan has one build and one configuration. |
 | 1.3.0 | 2026-12-06 | Says above Sign off how many outcomes wait for review, and saves that count with each new sign-off, in its Discussion entry and in the sign-offs table. |
 | 1.2.0 | 2026-12-05 | Says under the pass bar and on the sign-off sheet how many outcomes wait for review, by outcome, when a result's comment marks its outcome as pending review. |

@@ -105,13 +105,16 @@ export function retestQueue(points: readonly Point[], bugs: readonly Bug[], read
   return rows
 }
 
-// Each blocked point and what it waits on: its case's open Bugs, each owned by the Bug's assignee, or
-// with none, the comment of its latest result, owned by its tester.
-export function blockedList(points: readonly Point[], bugs: readonly Bug[], results: readonly Result[]): BlockedRow[] {
+// Each blocked point and what it waits on: its open Bugs, each owned by the Bug's assignee, or with
+// none, the comment of its latest result, owned by its tester. A Bug is the point's as the retest queue
+// has it. The comments come from the results given; when those leave out roll-up runs, give every
+// result as bugResults, since the Bugs come from every result.
+export function blockedList(points: readonly Point[], bugs: readonly Bug[], results: readonly Result[], bugResults: readonly Result[] = results): BlockedRow[] {
   const blocked = points.filter(p => p.outcome === "blocked")
   const byPoint = resultsByPoint(blocked, results)
+  const pinned = bugPoints(points, bugResults)
   return blocked.map(p => {
-    const open = bugs.filter(b => b.caseIds.includes(p.caseId) && !isClosed(b))
+    const open = bugs.filter(b => !isClosed(b) && isPointsBug(b, p, pinned))
     let waitsOn: WaitsOn[]
     if (open.length) {
       waitsOn = open.map(bug => ({ kind: "bug", bug, owner: bug.assignedTo }))

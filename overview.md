@@ -20,7 +20,7 @@ Then a **What is needed** band lists the Bugs that hold the go-live, the blocked
 - **Trend**, the plan's outcomes day by day from Analytics, with a forecast of the points that pass by the plan's end date.
 - **Bugs** that the plan's tests found or that sit under a work item linked to the plan, ranked by cases blocked, and apart from them the Bugs its cases only test, each with severity, state, target date and cases, and when a plan has more than one configuration, the configurations where a test found the Bug.
 - **Retest queue**, the cases whose Bugs are ready for a retest, on the configurations where a test found those Bugs.
-- **Blocked**, what each blocked case waits on and who owns it.
+- **Blocked**, what each blocked case waits on and who owns it, where a case blocked on one configuration does not wait on a Bug a test found on another.
 - **Linked work items**, the work items linked to the plan, of any type, with how many of each.
 - **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours.
 - **Builds and configurations**, when a plan has more than one build or configuration, each point's latest outcome in each build and on each configuration, where a roll-up run that records results again for a sign-off does not count them twice.

@@ -302,8 +302,9 @@ describe("the What is needed band", () => {
     expect(band).toContain("Card payment declined for a valid card")
     expect(band).toContain("Gift card service times out")
     expect(band).toContain("Waiting for a test voucher from the payments team")
-    expect(count(band, /<span class="po-who"><span class="po-hidden">Owner: <\/span>Developer A<\/span>/g)).toBe(2)
-    expect(count(band, /<span class="po-who"><span class="po-hidden">Owner: <\/span>Tester A<\/span>/g)).toBe(3)
+    expect(band).toContain("No open Bug or comment says what it waits on")
+    expect(count(band, /<span class="po-who"><span class="po-hidden">Owner: <\/span>Developer A<\/span>/g)).toBe(1)
+    expect(count(band, /<span class="po-who"><span class="po-hidden">Owner: <\/span>Tester A<\/span>/g)).toBe(4)
   })
 
   it("says so when a list is empty", () => {

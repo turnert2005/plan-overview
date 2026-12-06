@@ -150,6 +150,37 @@ describe("the blocked cases", () => {
     ])
   })
 
+  it("waits only on the open Bugs a result of the point found, when a result of its case found them", () => {
+    const found = bug(34, 2, "Active", "InProgress", [101])
+    const linked = bug(35, 3, "Active", "InProgress", [101])
+    const results = [
+      result(6, 1, 101, "failed", "2026-12-01T10:00:00Z", "", [34]),
+      result(7, 2, 101, "blocked", "2026-12-02T10:00:00Z", "Login page will not load"),
+    ]
+    const row = blockedList(POINTS, [found, linked], results).find(b => b.caseId === 101)!
+    expect(row.waitsOn).toEqual([{ kind: "bug", bug: linked, owner: { name: "Developer A" } }])
+    const own = blockedList(POINTS, [found], [...results, result(8, 2, 101, "blocked", "2026-12-03T10:00:00Z", "", [34])]).find(b => b.caseId === 101)!
+    expect(own.waitsOn).toEqual([{ kind: "bug", bug: found, owner: { name: "Developer A" } }])
+  })
+
+  it("with only another point's Bug, waits on the comment of its latest result", () => {
+    const found = bug(34, 2, "Active", "InProgress", [101])
+    const results = [
+      result(6, 1, 101, "failed", "2026-12-01T10:00:00Z", "", [34]),
+      result(7, 2, 101, "blocked", "2026-12-02T10:00:00Z", "Login page will not load"),
+    ]
+    const row = blockedList(POINTS, [found], results).find(b => b.caseId === 101)!
+    expect(row.waitsOn).toEqual([{ kind: "note", text: "Login page will not load", owner: { name: "Tester A" } }])
+  })
+
+  it("finds the Bugs in every result while it takes the comment from the results it is given", () => {
+    const found = bug(34, 2, "Active", "InProgress", [101])
+    const ran = [result(7, 2, 101, "blocked", "2026-12-02T10:00:00Z", "Login page will not load")]
+    const every = [...ran, result(9, 1, 101, "failed", "2026-12-01T10:00:00Z", "", [34])]
+    const row = blockedList(POINTS, [found], ran, every).find(b => b.caseId === 101)!
+    expect(row.waitsOn).toEqual([{ kind: "note", text: "Login page will not load", owner: { name: "Tester A" } }])
+  })
+
   it("with no open Bug, waits on the comment of the point's latest result, owned by the tester", () => {
     const results = [
       result(1, 5, 104, "blocked", "2026-12-01T10:00:00Z", "Waiting for a test account"),
