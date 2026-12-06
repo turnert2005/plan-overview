@@ -7,11 +7,11 @@ lastUpdated: 2026-12-05
 owner: Scott Turner
 ---
 
-# Plan: Plan Overview v1
+# Plan: Test Plan Overview v1
 
 ## Summary
 
-Scott asked on 2026-12-03 for a page in Azure DevOps that shows the reality of one test plan and what it still needs. The built-in Progress report shows a pass rate, but not whether the plan can go live, which Bugs hold it, or who owes the next step. Plan Overview is a public extension that adds a hub to the Test Plans group for any plan in any organization.
+Scott asked on 2026-12-03 for a page in Azure DevOps that shows the reality of one test plan and what it still needs. The built-in Progress report shows a pass rate, but not whether the plan can go live, which Bugs hold it, or who owes the next step. Test Plan Overview is a public extension that adds a hub to the Test Plans group for any plan in any organization.
 
 The page reads Azure DevOps live with the viewer's own access, through the REST clients of the extension SDK and through Analytics. It needs no outside service. A team saves its exit criteria and its sign-offs once per plan in the extension's own data storage.
 
@@ -19,7 +19,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 
 | # | Decision | Ruling |
 | --- | --- | --- |
-| 1 | Name and place | Scott, 2026-12-04: a hub named Plan Overview in the Test Plans group, with no promise of its place in that group. |
+| 1 | Name and place | Scott, 2026-12-04: a hub named Plan Overview in the Test Plans group, with no promise of its place in that group. Decision 27 renames it Test Plan Overview. |
 | 2 | Who can install it | Scott, 2026-12-03: a public listing under the publisher `scott-turner`, as Sprint Timeline and Tall Text are. |
 | 3 | Views | Scott, 2026-12-03: a toggle between one scrolling page and tabs, opening in the one-page view. |
 | 4 | Where the view choice lives | Scott, 2026-12-03: in extension data storage, scoped to the user. |
@@ -44,7 +44,8 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 23 | Enterprise readiness | Scott, 2026-12-05, relayed by the Claude session that asked for the page: all 32 items of its two reviews of 1.0.1 stand, and they ship as 1.1.0. |
 | 24 | The plan's description | Scott, 2026-12-05, relayed the same way: a description holds only context that does not change from day to day, so the page shows it whole and collapsed under "About this plan". |
 | 25 | A case left out by decision | Scott, 2026-12-05, relayed the same way: the team marks its points Not applicable in Azure DevOps, which counts toward no criterion and no pass rate. |
-| 26 | The private copy's id | Scott, 2026-12-05: a private copy is the extension `plan-overview-dev`, named Plan Overview Dev, since a private publish under the public id would update every organization that installed it. |
+| 26 | The private copy's id | Scott, 2026-12-05: a private copy is the extension `plan-overview-dev`, named Plan Overview Dev, since a private publish under the public id would update every organization that installed it. Decision 27 renames it Test Plan Overview Dev. |
+| 27 | The name | Scott, 2026-12-05: the extension and its hub are named Test Plan Overview, since Plan Overview reads as generic for a page about one test plan. The id stays `plan-overview`, so the new name reaches every organization that installed it as an update. |
 
 ## Layout
 

@@ -1,8 +1,8 @@
-# Plan Overview
+# Test Plan Overview
 
 A test plan's Progress report says how many points passed.
 It does not say whether the plan can go live, or what it still needs before it can.
-Plan Overview adds a **Plan Overview** page to the Test Plans group that answers both for one plan at a time.
+Test Plan Overview adds a **Test Plan Overview** page to the Test Plans group that answers both for one plan at a time.
 
 ![The go/no-go and the What is needed band of a sample plan, in the dark theme](images/screenshot-dark.png)
 

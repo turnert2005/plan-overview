@@ -1,4 +1,4 @@
-/* Plan Overview. Text, surfaces and lines come from the theme variables Azure DevOps injects, so the
+/* Test Plan Overview. Text, surfaces and lines come from the theme variables Azure DevOps injects, so the
    page matches light and dark. The outcome colors are fixed steps, checked for color vision deficiency
    against both surfaces; the hub puts po-dark on its container when the theme is dark. Passed is blue,
    never green beside red. */

@@ -17,7 +17,7 @@ const SIGNOFF: Signoff = {
 describe("the entry for a sign-off", () => {
   it("names the verdict, the signer and role, the counts and the note", () => {
     expect(signoffEntry(SIGNOFF)).toBe(
-      "<p><b>Plan Overview sign-off: Go.</b></p>" +
+      "<p><b>Test Plan Overview sign-off: Go.</b></p>" +
       "<p>Reviewer A signed off as Test lead.</p>" +
       "<p>9 of 10 applicable points pass (90%). Points: 9 passed, 1 failed, 0 blocked, 0 not run.</p>" +
       "<p>Note: Ship after the fix.</p>",
@@ -26,7 +26,7 @@ describe("the entry for a sign-off", () => {
 
   it("says No go, and leaves out an empty note", () => {
     const entry = signoffEntry({ ...SIGNOFF, verdict: "noGo", note: "" })
-    expect(entry).toContain("<b>Plan Overview sign-off: No go.</b>")
+    expect(entry).toContain("<b>Test Plan Overview sign-off: No go.</b>")
     expect(entry).not.toContain("Note:")
   })
 
@@ -41,7 +41,7 @@ describe("the entry for a sign-off", () => {
 describe("the entry for a change to the exit criteria", () => {
   it("lists each criterion in the page's words and the ready-for-retest state", () => {
     expect(criteriaEntry(DEFAULT_SETTINGS)).toBe(
-      "<p><b>Plan Overview exit criteria changed.</b></p>" +
+      "<p><b>Test Plan Overview exit criteria changed.</b></p>" +
       "<p>The plan is a Go when every criterion is met:</p>" +
       "<ul><li>Every Bug of severity 1 to 2 is Closed.</li><li>Every point has run.</li></ul>" +
       "<p>A Bug in Resolved puts its failed or blocked cases in the retest queue.</p>",

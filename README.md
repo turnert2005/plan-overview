@@ -1,13 +1,13 @@
-# Plan Overview
+# Test Plan Overview
 
-An Azure DevOps extension that adds a **Plan Overview** page to the Test Plans group.
+An Azure DevOps extension that adds a **Test Plan Overview** page to the Test Plans group.
 It shows one test plan at a time: whether it can go live, and what it still needs before it can.
 
 ## Status
 
 Public on the Visual Studio Marketplace since 2026-12-04, after a live check in a sandbox organization.
 The version history at the end names each release.
-Install it from the Marketplace listing "Plan Overview" by Scott Turner.
+Install it from the Marketplace listing "Test Plan Overview" by Scott Turner.
 See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 
 ## How it works
@@ -58,7 +58,7 @@ It reads a bearer token from `ADO_TOKEN`, or a personal access token from `ADO_P
 `npm run preview` uses the installed Google Chrome through Playwright, headless.
 
 `npm run publish:dev` publishes a private copy, with any extra tfx arguments after `--`, such as `--share-with <organization>`.
-The private copy has its own id, `plan-overview-dev`, and name, Plan Overview Dev, so it never reaches an organization that installed the public listing.
+The private copy has its own id, `plan-overview-dev`, and name, Test Plan Overview Dev, so it never reaches an organization that installed the public listing.
 `--dev-version <x.y.z>` gives the private copy its own version, so it can be published again to recheck a fix while the listing keeps the version in `vss-extension.json`.
 It goes public only with `--public`.
 It reads the publish token from `.env`, as `.env.example` shows.

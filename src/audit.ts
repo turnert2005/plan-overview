@@ -16,7 +16,7 @@ const typed = (text: string) => esc(text).replace(/\r?\n/g, "<br>")
 
 export function signoffEntry(s: Signoff): string {
   const note = s.note ? `<p>Note: ${typed(s.note)}</p>` : ""
-  return `<p><b>Plan Overview sign-off: ${s.verdict === "go" ? "Go" : "No go"}.</b></p>` +
+  return `<p><b>Test Plan Overview sign-off: ${s.verdict === "go" ? "Go" : "No go"}.</b></p>` +
     `<p>${typed(s.name)} signed off as ${typed(s.role)}.</p>` +
     `<p>${passWords(s.counts, s.passPercent)} Points: ${countsWords(s.counts)}.</p>` +
     note
@@ -25,7 +25,7 @@ export function signoffEntry(s: Signoff): string {
 export function criteriaEntry(settings: PlanSettings): string {
   // A rule's words do not depend on the counts, so the page's own words are read from an empty plan.
   const rules = goNoGo(settings, NO_POINTS, []).criteria.map(c => `<li>${c.rule}</li>`).join("")
-  return "<p><b>Plan Overview exit criteria changed.</b></p>" +
+  return "<p><b>Test Plan Overview exit criteria changed.</b></p>" +
     `<p>The plan is a Go when every criterion is met:</p><ul>${rules}</ul>` +
     `<p>A Bug in ${typed(settings.readyForRetest)} puts its failed or blocked cases in the retest queue.</p>`
 }

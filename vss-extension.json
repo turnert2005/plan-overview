@@ -3,8 +3,8 @@
   "id": "plan-overview",
   "publisher": "scott-turner",
   "version": "1.1.0",
-  "name": "Plan Overview",
-  "description": "See whether a test plan can go live and what it still needs: the go/no-go, the Bugs that hold it, the blocked cases and the retest queue, on a Plan Overview page in Test Plans.",
+  "name": "Test Plan Overview",
+  "description": "See whether a test plan can go live and what it still needs: the go/no-go, the Bugs that hold it, the blocked cases and the retest queue, on a Test Plan Overview page in Test Plans.",
   "categories": ["Azure Test Plans"],
   "targets": [{ "id": "Microsoft.VisualStudio.Services.Cloud" }],
   "scopes": ["vso.test", "vso.work_write", "vso.analytics"],
@@ -33,10 +33,10 @@
     {
       "id": "plan-overview-hub",
       "type": "ms.vss-web.hub",
-      "description": "A Plan Overview page in the Test Plans group.",
+      "description": "A Test Plan Overview page in the Test Plans group.",
       "targets": ["ms.vss-test-web.test-hub-group"],
       "properties": {
-        "name": "Plan Overview",
+        "name": "Test Plan Overview",
         "uri": "static/hub.html",
         "iconName": "TestPlan",
         "order": 67.5

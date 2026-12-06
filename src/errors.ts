@@ -67,7 +67,7 @@ const asSentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
 // it, or else what Azure DevOps said.
 export function readFailureWords(error: unknown, what: "the plan" | "the plan again" | "the plan you chose"): string {
   if (isDenied(error)) {
-    return `Plan Overview could not read ${what}, because your account does not have permission to read all of it. Ask a project administrator for access to Test Plans in this project.`
+    return `Test Plan Overview could not read ${what}, because your account does not have permission to read all of it. Ask a project administrator for access to Test Plans in this project.`
   }
-  return `Plan Overview could not read ${what}: ${asSentence(messageOf(error))}`
+  return `Test Plan Overview could not read ${what}: ${asSentence(messageOf(error))}`
 }

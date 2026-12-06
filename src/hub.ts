@@ -1,4 +1,4 @@
-// Plan Overview: a page in the Test Plans group that shows one test plan, whether it can go live and
+// Test Plan Overview: a page in the Test Plans group that shows one test plan, whether it can go live and
 // what it still needs. It reads the plan live with the viewer's own access, draws it with
 // src/render.ts, and keeps each plan's exit criteria and sign-offs in the extension's data storage,
 // after recording each change in the Discussion of the plan's work item, which keeps who and when.
@@ -187,7 +187,7 @@ async function keepPlanInUrl(planId: number): Promise<void> {
   try {
     ;(await navigation()).setQueryParams({ planId: String(planId) })
   } catch (error) {
-    console.warn("Plan Overview could not put the plan in the URL.", error)
+    console.warn("Test Plan Overview could not put the plan in the URL.", error)
   }
 }
 
@@ -202,7 +202,7 @@ async function collectionUrl(): Promise<string> {
     const url = await (await SDK.getService<ILocationService>(CommonServiceIds.LocationService)).getServiceLocation()
     if (url) return url.endsWith("/") ? url : `${url}/`
   } catch (error) {
-    console.warn("Plan Overview could not read the collection's address.", error)
+    console.warn("Test Plan Overview could not read the collection's address.", error)
   }
   return `https://dev.azure.com/${encodeURIComponent(SDK.getHost().name)}/`
 }
@@ -223,7 +223,7 @@ async function optional<T>(read: () => Promise<T>, fallback: T, note: string, no
   try {
     return await read()
   } catch (error) {
-    console.warn(`Plan Overview: ${note}`, error)
+    console.warn(`Test Plan Overview: ${note}`, error)
     notes.push(note)
     return fallback
   }
@@ -256,7 +256,7 @@ async function readBugTypes(project: string): Promise<{ types: Set<string>; cate
       categories.set(type, new Map(list.map(s => [s.name, s.category])))
       for (const s of list) if (!states.includes(s.name)) states.push(s.name)
     } catch (error) {
-      console.warn(`Plan Overview could not read the states of ${type}.`, error)
+      console.warn(`Test Plan Overview could not read the states of ${type}.`, error)
     }
   }))
   return { types: new Set(types), categories, states }
@@ -292,7 +292,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
     try {
       plan = await testPlans.getTestPlanById(project, requested)
     } catch (error) {
-      console.warn("Plan Overview could not open the plan in the link.", error)
+      console.warn("Test Plan Overview could not open the plan in the link.", error)
     }
     if (!plan?.id) {
       notes.reads.push(`Plan ${requested} from the link could not be opened in this project, so the plan changed last opens instead. It may have been deleted, or your account may not have permission to read it.`)
@@ -386,7 +386,7 @@ async function load(requested: number | null, focus?: string): Promise<void> {
     draw(focus, again)
   } catch (error) {
     if (mine !== loads) return
-    console.error("Plan Overview could not read the plan.", error)
+    console.error("Test Plan Overview could not read the plan.", error)
     if (!loaded) {
       retryPlan = requested
       return showMessage(readFailureWords(error, "the plan"), true, true)
@@ -574,7 +574,7 @@ async function saveView(value: Layout): Promise<void> {
   try {
     await (await dataManager()).setValue(VIEW_KEY, value, { scopeType: "User" })
   } catch (error) {
-    console.warn("Plan Overview could not save your choice of view.", error)
+    console.warn("Test Plan Overview could not save your choice of view.", error)
   }
 }
 
@@ -750,6 +750,6 @@ async function main(): Promise<void> {
 
 void main().catch(async (error: unknown) => {
   const text = messageOf(error)
-  showMessage(`Plan Overview could not load: ${text}`, true)
+  showMessage(`Test Plan Overview could not load: ${text}`, true)
   await SDK.notifyLoadFailed(text)
 })

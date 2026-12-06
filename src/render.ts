@@ -216,7 +216,7 @@ function headerHtml(d: Draw): string {
       `<span class="po-hidden" id="po-plan-count" role="status"></span>`
     : ""
   const layout = (value: string, label: string) => `<button type="button" data-layout="${value}" aria-pressed="${v.layout === value}">${label}</button>`
-  return `<header class="po-header"><h1 class="po-title">Plan Overview</h1>` +
+  return `<header class="po-header"><h1 class="po-title">Test Plan Overview</h1>` +
     `${find}<select id="po-plan" data-plan aria-label="Test plan">${planOptionsHtml(v.plans, plan)}</select>` +
     (v.projectUrl ? link(`${v.projectUrl}${PATHS.plan(plan.id)}`, "Open in Test Plans") : "") +
     `<div class="po-toggle" role="group" aria-label="Layout">${layout("page", "One page")}${layout("tabs", "Tabs")}</div>` +

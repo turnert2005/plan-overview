@@ -1,4 +1,4 @@
-// Reads one test plan by REST, read-only, and prints what Plan Overview counts for it, through the
+// Reads one test plan by REST, read-only, and prints what Test Plan Overview counts for it, through the
 // page's own adapters and go/no-go: the Bugs the plan found and those it tests, under the 1.0.0 rule
 // and under the current rule, the outcomes, the go/no-go, the runs that only record again what other
 // runs recorded and the Builds table. It sends only GET requests, and it prints ids, counts and

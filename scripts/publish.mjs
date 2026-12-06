@@ -4,7 +4,7 @@
 // script adds the override {"public": false}, which tfx applies after the manifest and which removes
 // the Public flag. A galleryFlags override cannot do that, because tfx adds it to the manifest's list.
 //
-// A private copy goes out under its own id, plan-overview-dev, named Plan Overview Dev. The listing's
+// A private copy goes out under its own id, plan-overview-dev, named Test Plan Overview Dev. The listing's
 // id is public, so a private publish under it would reach every organization that installed it.
 // --dev-version <x.y.z> gives the private copy its own version, so it can be republished to recheck a
 // fix while the listing keeps the version in vss-extension.json.
@@ -61,7 +61,7 @@ if (wantsPublic) {
   }
   console.warn("Publishing the PUBLIC listing.");
 } else {
-  extra.push("--override", JSON.stringify({ public: false, id: "plan-overview-dev", name: "Plan Overview Dev", ...(devVersion ? { version: devVersion } : {}) }));
+  extra.push("--override", JSON.stringify({ public: false, id: "plan-overview-dev", name: "Test Plan Overview Dev", ...(devVersion ? { version: devVersion } : {}) }));
   console.log(`Publishing the private copy plan-overview-dev${devVersion ? ` as ${devVersion}` : ""}. Pass --public for the public listing.`);
 }
 

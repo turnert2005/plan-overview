@@ -94,13 +94,13 @@ describe("a read the account may not make", () => {
 describe("the words for a failed read of the plan", () => {
   it("says what to ask for when the account may not read the plan", () => {
     expect(readFailureWords(restError(403, "", "Forbidden"), "the plan")).toBe(
-      "Plan Overview could not read the plan, because your account does not have permission to read all of it. Ask a project administrator for access to Test Plans in this project.",
+      "Test Plan Overview could not read the plan, because your account does not have permission to read all of it. Ask a project administrator for access to Test Plans in this project.",
     )
   })
 
   it("says what Azure DevOps said otherwise, as a sentence", () => {
-    expect(readFailureWords(new Error("Azure DevOps has not answered for 60 seconds."), "the plan again")).toBe("Plan Overview could not read the plan again: Azure DevOps has not answered for 60 seconds.")
-    expect(readFailureWords(restError(500, "", "Internal error"), "the plan you chose")).toBe("Plan Overview could not read the plan you chose: Internal error.")
+    expect(readFailureWords(new Error("Azure DevOps has not answered for 60 seconds."), "the plan again")).toBe("Test Plan Overview could not read the plan again: Azure DevOps has not answered for 60 seconds.")
+    expect(readFailureWords(restError(500, "", "Internal error"), "the plan you chose")).toBe("Test Plan Overview could not read the plan you chose: Internal error.")
   })
 })
 

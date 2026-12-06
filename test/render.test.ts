@@ -122,8 +122,8 @@ describe("the header", () => {
   })
 
   it("shows a failed read again first, above the notes, as an alert", () => {
-    const html = draw(samplePlan(), { alert: "Plan Overview could not read the plan again: <timeout>.", notes: ["A note."] })
-    expect(html).toContain('<p class="po-errors" role="alert">Plan Overview could not read the plan again: &lt;timeout&gt;.</p>')
+    const html = draw(samplePlan(), { alert: "Test Plan Overview could not read the plan again: <timeout>.", notes: ["A note."] })
+    expect(html).toContain('<p class="po-errors" role="alert">Test Plan Overview could not read the plan again: &lt;timeout&gt;.</p>')
     expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf("po-notes"))
     expect(page).not.toContain('role="alert"')
   })
