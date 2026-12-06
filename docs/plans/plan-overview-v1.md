@@ -44,6 +44,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 23 | Enterprise readiness | Scott, 2026-12-05, relayed by the Claude session that asked for the page: all 32 items of its two reviews of 1.0.1 stand, and they ship as 1.1.0. |
 | 24 | The plan's description | Scott, 2026-12-05, relayed the same way: a description holds only context that does not change from day to day, so the page shows it whole and collapsed under "About this plan". |
 | 25 | A case left out by decision | Scott, 2026-12-05, relayed the same way: the team marks its points Not applicable in Azure DevOps, which counts toward no criterion and no pass rate. |
+| 26 | The private copy's id | Scott, 2026-12-05: a private copy is the extension `plan-overview-dev`, named Plan Overview Dev, since a private publish under the public id would update every organization that installed it. |
 
 ## Layout
 

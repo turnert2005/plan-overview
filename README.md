@@ -58,6 +58,7 @@ It reads a bearer token from `ADO_TOKEN`, or a personal access token from `ADO_P
 `npm run preview` uses the installed Google Chrome through Playwright, headless.
 
 `npm run publish:dev` publishes a private copy, with any extra tfx arguments after `--`, such as `--share-with <organization>`.
+The private copy has its own id, `plan-overview-dev`, and name, Plan Overview Dev, so it never reaches an organization that installed the public listing.
 It goes public only with `--public`.
 It reads the publish token from `.env`, as `.env.example` shows.
 
