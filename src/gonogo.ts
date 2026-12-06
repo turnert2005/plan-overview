@@ -106,21 +106,32 @@ function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[]): C
       }
     }
     case "failed":
-      return limit(criterion, counts.failed, "No point fails.", n => (n === 1 ? "1 point fails." : `${n} points fail.`))
+      return limit(criterion, counts, counts.failed, "No point fails.",
+        n => (n === 1 ? "The one point does not fail." : `None of the ${n} points fails.`),
+        n => (n === 1 ? "1 point fails." : `${n} points fail.`))
     case "blocked":
-      return limit(criterion, counts.blocked, "No point is blocked.", n => (n === 1 ? "1 point is blocked." : `${n} points are blocked.`))
+      return limit(criterion, counts, counts.blocked, "No point is blocked.",
+        n => (n === 1 ? "The one point is not blocked." : `None of the ${n} points is blocked.`),
+        n => (n === 1 ? "1 point is blocked." : `${n} points are blocked.`))
     case "notRun":
-      return limit(criterion, counts.notRun, "Every point has run.", n => (n === 1 ? "1 point is not run." : `${n} points are not run.`))
+      return limit(criterion, counts, counts.notRun, "Every point has run.",
+        n => (n === 1 ? "The one point has run." : `All ${n} points have run.`),
+        n => (n === 1 ? "1 point is not run." : `${n} points are not run.`))
   }
 }
 
-// A criterion that allows at most so many points: the rule and the count read in the same words.
-function limit(criterion: Criterion & { atMost: number }, count: number, none: string, some: (n: number) => string): CriterionResult {
+// A criterion that allows at most so many points: the rule and the count read in the same words. A
+// count of none says how many points apply, so it never repeats a rule of none.
+function limit(
+  criterion: Criterion & { atMost: number }, counts: Counts, count: number,
+  rule: string, none: (applicable: number) => string, some: (n: number) => string,
+): CriterionResult {
+  const applicable = counts.total - counts.notApplicable
   return {
     criterion,
     met: count <= criterion.atMost,
-    rule: criterion.atMost === 0 ? none : `At most ${some(criterion.atMost)}`,
-    actual: count === 0 ? none : some(count),
+    rule: criterion.atMost === 0 ? rule : `At most ${some(criterion.atMost)}`,
+    actual: count > 0 ? some(count) : applicable > 0 ? none(applicable) : "No point applies.",
   }
 }
 

@@ -78,7 +78,7 @@ describe("the go/no-go", () => {
     expect(result.verdict).toBe("noGo")
     expect(result.criteria).toEqual([
       { criterion: { kind: "openBugs", maxSeverity: 2 }, met: false, rule: "Every Bug of severity 1 to 2 is Closed.", actual: "1 Bug holds the go-live." },
-      { criterion: { kind: "notRun", atMost: 0 }, met: true, rule: "Every point has run.", actual: "Every point has run." },
+      { criterion: { kind: "notRun", atMost: 0 }, met: true, rule: "Every point has run.", actual: "All 10 points have run." },
     ])
   })
 
@@ -117,10 +117,30 @@ describe("the go/no-go", () => {
   it("words a count of one, of many and of none", () => {
     const words = (c: Partial<Counts>, criterion: Criterion) => goNoGo(settings([criterion]), counts(c), []).criteria[0]
     expect(words({ failed: 1 }, { kind: "failed", atMost: 3 })).toMatchObject({ rule: "At most 3 points fail.", actual: "1 point fails." })
-    expect(words({}, { kind: "failed", atMost: 1 })).toMatchObject({ rule: "At most 1 point fails.", actual: "No point fails." })
+    expect(words({ passed: 3 }, { kind: "failed", atMost: 1 })).toMatchObject({ rule: "At most 1 point fails.", actual: "None of the 3 points fails." })
     expect(words({ blocked: 2 }, { kind: "blocked", atMost: 0 })).toMatchObject({ rule: "No point is blocked.", actual: "2 points are blocked." })
     expect(words({ notRun: 3 }, { kind: "notRun", atMost: 5 })).toMatchObject({ rule: "At most 5 points are not run.", actual: "3 points are not run." })
-    expect(words({}, { kind: "notRun", atMost: 0 })).toMatchObject({ actual: "Every point has run.", met: true })
+    expect(words({ passed: 1 }, { kind: "notRun", atMost: 0 })).toMatchObject({ actual: "The one point has run.", met: true })
+  })
+
+  it("never repeats its rule when met at none, and says how many points apply instead", () => {
+    const words = (c: Partial<Counts>, criterion: Criterion) => goNoGo(settings([criterion]), counts(c), []).criteria[0]
+    const plan = { passed: 12, notRun: 0, notApplicable: 4 }
+    expect(words(plan, { kind: "notRun", atMost: 0 })).toMatchObject({ rule: "Every point has run.", actual: "All 12 points have run.", met: true })
+    expect(words(plan, { kind: "failed", atMost: 0 })).toMatchObject({ rule: "No point fails.", actual: "None of the 12 points fails.", met: true })
+    expect(words(plan, { kind: "blocked", atMost: 0 })).toMatchObject({ rule: "No point is blocked.", actual: "None of the 12 points is blocked.", met: true })
+    expect(words({ failed: 1 }, { kind: "blocked", atMost: 0 })).toMatchObject({ actual: "The one point is not blocked." })
+    expect(words({ passed: 1 }, { kind: "failed", atMost: 0 })).toMatchObject({ actual: "The one point does not fail." })
+    for (const kind of ["failed", "blocked", "notRun"] as const) {
+      const result = words(plan, { kind, atMost: 0 })
+      expect(result.actual).not.toBe(result.rule)
+    }
+  })
+
+  it("says no point applies when the plan has none, beside the untested line", () => {
+    const result = goNoGo(DEFAULT_SETTINGS, counts({ notApplicable: 3 }), [])
+    expect(result.untested).toBe("Every point of the plan is not applicable.")
+    expect(result.criteria[1]).toMatchObject({ rule: "Every point has run.", actual: "No point applies.", met: true })
   })
 
   it("counts two Bugs that hold in the plural", () => {
