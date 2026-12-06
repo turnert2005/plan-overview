@@ -433,11 +433,25 @@ describe("the sections", () => {
 
   it("shows the builds, latest first, and the configurations when there is more than one", () => {
     const builds = sectionOf(page, "builds")
+    expect(builds).toContain("The latest result of each point in each build, the build with the latest result first.")
     expect(builds).toContain("A run that only records again what other runs recorded, such as a roll-up for a sign-off, is left out.")
+    expect(builds).not.toContain("earlier result")
     expect(builds.indexOf("4.2.3")).toBeLessThan(builds.indexOf("4.2.2"))
     expect(builds).toContain("<h3>Configurations</h3>")
     const chromeOnly = { ...samplePlan(), points: samplePlan().points.filter(p => p.configuration === "Chrome") }
     expect(sectionOf(draw(chromeOnly), "builds")).toContain("Every point runs on Chrome.")
+  })
+
+  it("says under the builds how many earlier results of a point in the same row it leaves out", () => {
+    const plan = samplePlan()
+    const built = plan.results.find(r => r.build !== null && r.pointId !== null)!
+    const before = (r: typeof built, hours: number) => ({ ...r, id: 90000 + hours, outcome: "failed" as const, completed: new Date(Date.parse(r.completed) - hours * 3600000).toISOString() })
+    const once = sectionOf(draw({ ...plan, results: [...plan.results, before(built, 1)] }), "builds")
+    expect(once).toContain('<p class="po-muted">The counts leave out 1 earlier result, replaced by a later result of the same point in the same row.</p>')
+    const twice = sectionOf(draw({ ...plan, results: [...plan.results, before(built, 1), before(built, 2)] }), "builds")
+    expect(twice).toContain("The counts leave out 2 earlier results, each replaced by a later result of the same point in the same row.")
+    expect(twice.indexOf("earlier results")).toBeGreaterThan(twice.indexOf("</table>"))
+    expect(twice.indexOf("earlier results")).toBeLessThan(twice.indexOf("<h3>Configurations</h3>"))
   })
 
   it("shows the sign-offs and a form to sign off as the viewer", () => {

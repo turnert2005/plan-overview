@@ -22,7 +22,7 @@ Then a **What is needed** band lists the Bugs that hold the go-live, the blocked
 - **Blocked**, what each blocked case waits on and who owns it.
 - **Linked work items**, the work items linked to the plan, of any type, with how many of each.
 - **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours.
-- **Builds and configurations**, the outcomes on each, where a roll-up run that records results again for a sign-off does not count them twice.
+- **Builds and configurations**, each point's latest outcome in each build and on each configuration, where a roll-up run that records results again for a sign-off does not count them twice.
 - **Sign-off**, who signed off, when, on what counts and with how many outcomes waiting for review, with a sheet to print.
 - **About this plan**, the plan's description with its headings, lists, tables and links, collapsed.
 

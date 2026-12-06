@@ -1,7 +1,7 @@
 // What changed since yesterday, and the plan by build and by configuration. Pure: no SDK, no DOM,
 // no clock; the caller says when yesterday began.
 
-import { countOutcomes, pushTo, resultsByPoint, type Bug, type Counts, type Outcome, type Point, type Result } from "./model"
+import { countOutcomes, latestResult, pushTo, resultsByPoint, type Bug, type Counts, type Outcome, type Point, type Result } from "./model"
 
 export interface OutcomeChange {
   pointId: number
@@ -27,7 +27,10 @@ export interface BugChange {
 
 export interface BuildRow {
   build: { id: number; number: string } | null
+  // The latest result of each point in the build.
   counts: Counts
+  // The results left out, each replaced by a later result of the same point in the build.
+  earlier: number
   // When its latest result was completed.
   last: string
 }
@@ -67,14 +70,20 @@ export function bugChanges(bugs: readonly Bug[], statesBefore: ReadonlyMap<numbe
     .sort((a, b) => Number(a.from !== null) - Number(b.from !== null) || a.bug.id - b.bug.id)
 }
 
-// The results of each build, the build with the latest result first, and the results of no build last.
+// The latest result of each point in each build, the build with the latest result first, and the
+// results of no build last. A result with no point is the point of its case and configuration.
 export function buildRows(results: readonly Result[]): BuildRow[] {
   const groups = new Map<string, Result[]>()
   for (const r of results) {
     const key = r.build ? `${r.build.id}` : ""
     pushTo(groups, key, r)
   }
-  const rows = [...groups.values()].map(own => ({ build: own[0].build, counts: countOutcomes(own), last: latest(own)!.completed }))
+  const rows = [...groups.values()].map(own => {
+    const byPoint = new Map<string, Result[]>()
+    for (const r of own) pushTo(byPoint, r.pointId === null ? `${r.caseId} ${r.configuration}` : `${r.pointId}`, r)
+    const kept = [...byPoint.values()].map(list => latestResult(list)!)
+    return { build: own[0].build, counts: countOutcomes(kept), earlier: own.length - kept.length, last: latest(own)!.completed }
+  })
   return rows.sort((a, b) => Number(a.build === null) - Number(b.build === null) || (a.last > b.last ? -1 : a.last < b.last ? 1 : 0))
 }
 

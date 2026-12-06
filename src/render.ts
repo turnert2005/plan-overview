@@ -566,10 +566,14 @@ function sinceBody(d: Draw): string {
 
 function buildsBody(d: Draw): string {
   const { o, v, locale } = d
+  const earlier = o.builds.reduce((n, b) => n + b.earlier, 0)
   const builds = o.builds.length
-    ? `<p class="po-intro">The results of each build, the build with the latest result first. A run that only records again what other runs recorded, such as a roll-up for a sign-off, is left out.</p>` +
+    ? `<p class="po-intro">The latest result of each point in each build, the build with the latest result first. A run that only records again what other runs recorded, such as a roll-up for a sign-off, is left out.</p>` +
       table(`<th scope="col">Build</th>${COUNT_HEADS}<th scope="col">Latest result</th>`, o.builds.map(b =>
-        `<tr><td>${b.build ? projectLink(v.projectUrl, PATHS.build(b.build.id), b.build.number) : `<span class="po-muted">No build</span>`}</td>${countCells(b.counts)}<td>${esc(timeWords(b.last, locale, v.timeZone))}</td></tr>`))
+        `<tr><td>${b.build ? projectLink(v.projectUrl, PATHS.build(b.build.id), b.build.number) : `<span class="po-muted">No build</span>`}</td>${countCells(b.counts)}<td>${esc(timeWords(b.last, locale, v.timeZone))}</td></tr>`)) +
+      (earlier === 0 ? ""
+        : earlier === 1 ? `<p class="po-muted">The counts leave out 1 earlier result, replaced by a later result of the same point in the same row.</p>`
+          : `<p class="po-muted">The counts leave out ${earlier} earlier results, each replaced by a later result of the same point in the same row.</p>`)
     : empty("No result is recorded yet.")
   const configs = o.configurations
   const configurations = configs.length === 0

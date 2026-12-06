@@ -92,6 +92,23 @@ describe("builds", () => {
       [null, 0, 0, 1, 1, "2026-11-30T10:00:00.000Z"],
     ])
   })
+
+  it("counts each point once in each build, at its latest result there, and how many earlier results it leaves out", () => {
+    const rows = buildRows([
+      result(1, 1, 101, "failed", "2026-12-01T10:00:00.000Z", "1.0.1"),
+      result(2, 1, 101, "passed", "2026-12-01T12:00:00.000Z", "1.0.1"),
+      result(3, 2, 102, "failed", "2026-12-01T11:00:00.000Z", "1.0.1"),
+      result(4, 1, 101, "passed", "2026-12-02T10:00:00.000Z", "1.0.2"),
+      result(5, null, 103, "notRun", "2026-11-29T10:00:00.000Z"),
+      result(6, null, 103, "blocked", "2026-11-30T10:00:00.000Z"),
+      result(7, null, 103, "passed", "2026-11-30T11:00:00.000Z", null, "Edge"),
+    ])
+    expect(rows.map(r => [r.build?.number ?? null, r.counts.passed, r.counts.failed, r.counts.blocked, r.counts.notRun, r.counts.total, r.earlier, r.last])).toEqual([
+      ["1.0.2", 1, 0, 0, 0, 1, 0, "2026-12-02T10:00:00.000Z"],
+      ["1.0.1", 1, 1, 0, 0, 2, 1, "2026-12-01T12:00:00.000Z"],
+      [null, 1, 0, 1, 0, 2, 1, "2026-11-30T11:00:00.000Z"],
+    ])
+  })
 })
 
 describe("configurations", () => {

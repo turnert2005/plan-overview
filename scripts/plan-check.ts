@@ -14,9 +14,9 @@ import {
   bugIdsOf, bugsOf, caseLinksOf, chunks, mapLimit, planInfoOf, pointsOf, resultsOf, suitesOf, underTestOf,
   type PlanLike, type PointLike, type ResultLike, type SuiteLike, type WorkItemLike,
 } from "../src/adapt"
-import { buildRows, runsSince } from "../src/changes"
+import { runsSince } from "../src/changes"
 import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "../src/gonogo"
-import { caseRuns, rollUpRuns, type Bug, type Result } from "../src/model"
+import { caseRuns, countOutcomes, pushTo, rollUpRuns, type Bug, type Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; exitCode?: number }
@@ -213,10 +213,12 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
   console.log(`  Results counted: 1.0.0 ${results.length}, now ${counted.length}, in ${runs.length - aside.size} of ${runs.length} runs.`)
   console.log(`  Case runs counted: 1.0.0 ${ofRuns(results)}, now ${ofRuns(counted)}.`)
   console.log(`  Results since yesterday: 1.0.0 ${runsSince(results, since)}, now ${now.runsSince}, and ${now.rolledUpSince} left out.`)
-  console.log("  Builds table, 1.0.0, which counted every result:")
-  for (const row of buildRows(results)) console.log(`    ${row.build ? `Build ${row.build.number}` : "No build"}: ${outcomeLine(row.counts)}.`)
-  console.log("  Builds table, now:")
-  for (const row of now.builds) console.log(`    ${row.build ? `Build ${row.build.number}` : "No build"}: ${outcomeLine(row.counts)}.`)
+  const everyResult = new Map<string, Result[]>()
+  for (const r of results) pushTo(everyResult, r.build?.number ?? "", r)
+  console.log("  Builds table, 1.0.0 to 1.3.0, which counted every result:")
+  for (const [number, own] of everyResult) console.log(`    ${number ? `Build ${number}` : "No build"}: ${outcomeLine(countOutcomes(own))}.`)
+  console.log("  Builds table, now, each point's latest result in each build:")
+  for (const row of now.builds) console.log(`    ${row.build ? `Build ${row.build.number}` : "No build"}: ${outcomeLine(row.counts)}, and ${row.earlier} earlier left out.`)
 }
 
 async function main(): Promise<void> {
