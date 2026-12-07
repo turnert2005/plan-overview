@@ -421,5 +421,10 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | The public 1.5.0 was built from commit `81cbd60`, and the Marketplace validated it at 01:48:52 UTC on 2026-12-07 with the extension's flags Public and Validated. |
 | 2026-12-06 | Chrome's shared token store kept serving the work account in the sandbox, so the Bugs screenshot came from a throwaway Chrome window with its own empty profile, deleted after. |
 | 2026-12-06 | The retaken Bugs screenshot shows each case with the configuration it ran on, Sandbox Owner as the assignee and only the sandbox's sample data. |
-| 2026-12-06 | The dev copy of 1.5.0 is still installed in the sandbox, so its nav shows two Test Plan Overview hubs until it is uninstalled. |
-| 2026-12-06 | The 1.5.0 changes have no live check in an organization with real plans yet, and the session that asked for the page checks them in its own. |
+| 2026-12-06 | The dev copy is uninstalled from the sandbox, whose public copy took 1.5.0 at 7:48 PM CST, so its nav shows one Test Plan Overview. |
+| 2026-12-06 | The session that asked for the page checked 1.5.0 live in its own organization, read only, after the organization had taken the update on its own. |
+| 2026-12-06 | There the Bugs view named a case's configuration on a plan with several configurations and not on a plan with one, as `src/render.ts` intends. |
+| 2026-12-06 | The review line's count matched the cases that the Outcomes filter Waiting for review shows, and plans with no outcome waiting showed no line, as `src/review.ts` intends. |
+| 2026-12-06 | A plan set Inactive showed Closed with its end date, and an active plan past its end kept its verdict with the days past end. |
+| 2026-12-06 | The retest queue's match and the blocked list's rule have no live check, since no Bug there was Resolved and no point was blocked. |
+| 2026-12-06 | Loading two of its plans logged two 404 errors each for a resource that check did not name, so whether the page or Azure DevOps asked for it is still open. |
