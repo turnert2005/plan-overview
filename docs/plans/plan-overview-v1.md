@@ -428,3 +428,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | A plan set Inactive showed Closed with its end date, and an active plan past its end kept its verdict with the days past end. |
 | 2026-12-06 | The retest queue's match and the blocked list's rule have no live check, since no Bug there was Resolved and no point was blocked. |
 | 2026-12-06 | Loading two of its plans logged two 404 errors each for a resource that check did not name, so whether the page or Azure DevOps asked for it is still open. |
+| 2026-12-06 | Each load reads two saved documents for the plan, its exit criteria in `plan-settings` and its sign-offs in `plan-signoffs`, and `src/hub.ts` reads a 404 for either as nothing saved yet. |
+| 2026-12-06 | A plan with neither document saved would log one 404 for each read, two in all, so that is the probable cause, which the failing address would confirm, and the page needs no change for it. |
