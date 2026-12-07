@@ -244,10 +244,10 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 38 | Publish 1.4.0, on Scott's word. | Done 2026-12-06: version 1.4.0 is public and validated, with no dev copy first, since the sandbox has no Bug under a linked work item. |
 | 39 | Send the Claude sessions that asked for the change the version and the commit. | Done 2026-12-06: sent version 1.4.0 and commit `2472268`, the commit it was built from. |
 | 40 | Retest by result, name the configurations in the Bugs view and list the outcomes waiting for review, as decisions 33 to 35 rule. | Done 2026-12-06 in code, as version 1.5.0. |
-| 41 | Publish 1.5.0, on Scott's word. | Scott gave the word 2026-12-06, with a dev copy first so the Bugs listing screenshot can be retaken. |
-| 42 | Send the Claude sessions that asked for the change the version and the commit. | Waits on task 41. |
+| 41 | Publish 1.5.0, on Scott's word. | Done 2026-12-06: the public 1.5.0 was built from commit `81cbd60`. |
+| 42 | Send the Claude sessions that asked for the change the version and the commit. | Done 2026-12-06 for the session that asked for the page, since the other session that asked was no longer running. |
 | 43 | Apply the retest rule to the blocked list and show a plan set Inactive as Closed, as decisions 36 and 37 rule. | Done 2026-12-06 in code, as version 1.5.0. |
-| 44 | Publish a dev copy of 1.5.0 to the sandbox and retake the Bugs listing screenshot from it. | Waits on a Chrome profile signed in only as the sandbox owner. |
+| 44 | Publish a dev copy of 1.5.0 to the sandbox and retake the Bugs listing screenshot from it. | Done 2026-12-06 in commit `81cbd60`. |
 
 ## After 1.0.0
 
@@ -418,3 +418,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | The sign-off form still records the computed verdict for a closed plan, since which sign-off is the one of record stays undecided. |
 | 2026-12-06 | In the preview, a closed sample plan draws its band in gray at 360 and 1280 pixels wide in both themes, and both page audits find no problems on the open sample. |
 | 2026-12-06 | 324 tests pass. |
+| 2026-12-06 | The public 1.5.0 was built from commit `81cbd60`, and the Marketplace validated it at 01:48:52 UTC on 2026-12-07 with the extension's flags Public and Validated. |
+| 2026-12-06 | Chrome's shared token store kept serving the work account in the sandbox, so the Bugs screenshot came from a throwaway Chrome window with its own empty profile, deleted after. |
+| 2026-12-06 | The retaken Bugs screenshot shows each case with the configuration it ran on, Sandbox Owner as the assignee and only the sandbox's sample data. |
+| 2026-12-06 | The dev copy of 1.5.0 is still installed in the sandbox, so its nav shows two Test Plan Overview hubs until it is uninstalled. |
+| 2026-12-06 | The 1.5.0 changes have no live check in an organization with real plans yet, and the session that asked for the page checks them in its own. |
