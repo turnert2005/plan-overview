@@ -55,7 +55,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 34 | Configurations in the Bugs view | Scott, 2026-12-06: when a plan has more than one configuration, the Bugs view names, case by case, the configurations where a test found each Bug. |
 | 35 | The review line | Scott, 2026-12-06: the band says "N of M outcomes are provisional until someone reviews them", by outcome, then that a result leaves this count when its comment says who decided it, and lists the waiting cases, linked, when there are ten or fewer, or past ten links to them under a new Waiting for review filter. |
 | 36 | Blocked by configuration | Scott, 2026-12-06: the blocked list takes decision 33's rule, so a blocked point waits only on the open Bugs a result of that point found, or on an open Bug only linked to its case. |
-| 37 | A closed plan | Scott, 2026-12-06: when a plan's state is Inactive, the band says "Closed" and the end date in place of Go or No go, with the criteria still listed as they stood. This settles the No go on a plan already released that decision 32 left open, while a waiver per Bug and which sign-off is the one of record stay undecided and unbuilt. Decision 40 rules on the waiver per Bug. |
+| 37 | A closed plan | Scott, 2026-12-06: when a plan's state is Inactive, the band says "Closed" and the end date in place of Go or No go, with the criteria still listed as they stood. This settles the No go on a plan already released that decision 32 left open, while a waiver per Bug and which sign-off is the one of record stay undecided and unbuilt. Decision 40 rules on the waiver per Bug, and decision 38 rules on the record. |
 | 38 | The record | Scott, 2026-12-07, choosing "Discussion is the record": the Discussion entries on the plan's work item are the record of its criteria and sign-offs, and extension storage becomes a cache, which replaces decision 20 and the Storage section. |
 | 39 | The default exit criteria | Scott, 2026-12-07, choosing "Fail-closed defaults": a plan with no saved criteria needs every Bug of severity 1 to 2 Closed, with a Bug of no severity holding, no point not run, failed or blocked, and no outcome waiting for review, which replaces decision 5 and rule 113. |
 | 40 | Locks, waivers and linked Bugs | Scott, 2026-12-07, choosing all three of "Org defaults with a lock", "Waiver for unfixed Bugs" and "Warn on linked Bugs", which replaces decision 13 and decision 11 and settles the waiver that decision 37 and rule 110 left open. |
@@ -143,6 +143,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - A Bug is one the plan found when one of the plan's results is associated with it, or when its parent is a work item linked to the plan, and only such a Bug can hold the go-live.
 - A Bug that a case links by Tests, Tested By or Related, with no result of the plan associated with it and no parent among the work items linked to the plan, is listed under test and does not hold the go-live.
 - A Bug is Closed when its state is in the Completed or Removed category of its type, so a Resolved Bug still holds until it is Closed.
+- Decision 40 keeps a Bug closed without a fix holding until a waiver is on the record, once built.
 - A Bug's severity is the number at the start of its Severity value, so `2 - High` is 2.
 - A Bug holds the go-live when its severity is at or above the criterion's level and it is not Closed.
 - A Bug with no Severity value does not hold the go-live.
@@ -197,7 +198,7 @@ The default criteria are `{ kind: "openBugs", maxSeverity: 2 }` and `{ kind: "no
 
 The page records a sign-off or a change to the criteria on the plan's work item before it saves it in storage. A person who cannot edit that work item can therefore neither sign off nor change the criteria. When the record is made but the save then fails, the page says so.
 
-A saved document can be old or edited by hand, so the page checks it and names each problem in one sentence. A document it cannot read shows the default, with the problems above it.
+A saved document can be old or edited by hand, so the page checks it and names each problem in one sentence. A document it cannot read shows the default, with the problems above it. Decision 38 replaces this section once built.
 
 ## Scopes
 
@@ -283,6 +284,23 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 42 | Send the Claude sessions that asked for the change the version and the commit. | Done 2026-12-06 for the session that asked for the page, since the other session that asked was no longer running. |
 | 43 | Apply the retest rule to the blocked list and show a plan set Inactive as Closed, as decisions 36 and 37 rule. | Done 2026-12-06 in code, as version 1.5.0. |
 | 44 | Publish a dev copy of 1.5.0 to the sandbox and retake the Bugs listing screenshot from it. | Done 2026-12-06 in commit `81cbd60`. |
+| 45 | Make the default exit criteria fail closed and let a Bug with no severity hold, as decision 39 rules, for P3-1. | In progress. |
+| 46 | Keep each change to the criteria and each sign-off on the record of the plan's work item, with storage as a cache that never decides the verdict, as decision 38 rules, for P5-1, P5-2, P5-5 and P5-8. | Open. |
+| 47 | Prove live that no stored document holds a name, a role or a note, by one read of each collection with the sandbox owner account, for P5-2. | Open. |
+| 48 | Add a criterion that no outcome waits for review and put it in the defaults, as decision 39 rules, for P3-2. | Open. |
+| 49 | Mark an outcome that waits for review with a fixed marker in place of a match on free text, for P3-3. | Open, waiting on Scott's choice of marker and the answer of both sessions that write it. |
+| 50 | Ask for confirmation before a sign-off, and let a later entry on the record supersede or withdraw a sign-off, for P5-3. | Open, with the new entry forms sent to both sessions that read them before any publish. |
+| 51 | Release 1, with tasks 45 to 50: a dev copy, each repro of the review run again on the same sandbox items, release notes that name which plans may change verdict, then the public version, each publish on Scott's word. | Open. |
+| 52 | Show each date in the viewer's own time zone, as rule 136 says, for P3-4. | Open. |
+| 53 | Retry a read that Azure DevOps throttles, as its Retry-After header asks, and bound the reads of results with a notice, for P4-1. | Open. |
+| 54 | Cap each long list on the page, with a link to the rest, for P4-2. | Open. |
+| 55 | Pick the ready-for-retest state from the project's Bug states, default it from the Resolved category, and warn when a saved state matches none, for P2-1 and P3-7. | Open. |
+| 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Open. |
+| 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | Open, with where an organization default lives waiting on Scott. |
+| 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | Open. |
+| 59 | Propose to Scott how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Open. |
+| 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | Open. |
+| 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which Scott runs. | Open. |
 
 ## After 1.0.0
 
@@ -465,3 +483,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | Loading two of its plans logged two 404 errors each for a resource that check did not name, so whether the page or Azure DevOps asked for it is still open. |
 | 2026-12-06 | Each load reads two saved documents for the plan, its exit criteria in `plan-settings` and its sign-offs in `plan-signoffs`, and `src/hub.ts` reads a 404 for either as nothing saved yet. |
 | 2026-12-06 | A plan with neither document saved would log one 404 for each read, two in all, so that is the probable cause, which the failing address would confirm, and the page needs no change for it. |
+| 2026-12-07 | Tasks 45 to 61 act on each finding of the review of 2026-12-07, in two releases, with each fix proven by a unit test and a live check in the sandbox. |
+| 2026-12-07 | A finding Scott accepts in place of a fix is recorded here in Scott's own words. |
