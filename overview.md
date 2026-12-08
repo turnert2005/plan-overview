@@ -41,6 +41,7 @@ The line beside **Refresh** says when the plan was read.
 Refresh keeps the page on screen, where it was, while it reads the plan again.
 
 Select **Tabs** for a Summary tab with the verdict and what is needed, and one tab per section.
+The Bugs tab counts the Bugs that hold the go-live, with a warning sign, and counts the open Bugs found when none holds.
 The page remembers each viewer's choice of view.
 The link keeps the plan and the tab, so a shared link opens the same plan on the same tab.
 Back and forward in the browser step through the tabs a viewer picked.

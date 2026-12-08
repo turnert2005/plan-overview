@@ -904,6 +904,13 @@ const WARNING = `<svg class="po-badge-icon" viewBox="0 0 16 16" aria-hidden="tru
 const badgeHtml = (n: number, words: string, alert = false) =>
   n ? ` <span class="po-badge${alert ? " po-badge-alert" : ""}" title="${words}" aria-hidden="true">${alert ? WARNING : ""}${n}</span><span class="po-hidden">, ${words}</span>` : ""
 
+// The Bugs tab counts the Bugs that hold the go-live when any does, since its warning sign says so,
+// and names the open Bugs found beside them.
+function holdingBadgeWords(holding: number, open: number): string {
+  if (holding < open) return `${holding} of the ${open} open Bugs found by this plan ${holding === 1 ? "holds" : "hold"} the go-live.`
+  return holding === 1 ? "The 1 open Bug found by this plan holds the go-live." : `All ${holding} open Bugs found by this plan hold the go-live.`
+}
+
 function tabsHtml(d: Draw): string {
   const { o, v } = d
   const open = o.bugs.filter(r => !isClosed(r.bug)).length
@@ -911,7 +918,7 @@ function tabsHtml(d: Draw): string {
   const retest = o.retest.length
   const blocked = o.blocked.length
   const badges: Partial<Record<TabId, string>> = {
-    bugs: badgeHtml(open, `${plural(open, "open Bug")} found by this plan. ${holding === 0 ? "None holds" : `${holding} ${holding === 1 ? "holds" : "hold"}`} the go-live.`, holding > 0),
+    bugs: holding ? badgeHtml(holding, holdingBadgeWords(holding, open), true) : badgeHtml(open, `${plural(open, "open Bug")} found by this plan. None holds the go-live.`),
     retest: badgeHtml(retest, `${plural(retest, "point")} ${retest === 1 ? "waits" : "wait"} for a retest.`),
     blocked: badgeHtml(blocked, `${blocked === 1 ? "1 point is" : `${blocked} points are`} blocked.`),
   }

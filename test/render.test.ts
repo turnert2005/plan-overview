@@ -877,15 +877,23 @@ describe("the tab view", () => {
     expect([...bugs.matchAll(/<h2 id="po-h-([a-z]+)"/g)].map(m => m[1])).toEqual(["bugs"])
   })
 
-  it("counts the open Bugs found, the retest queue and the blocked points on their tabs, each badge naming what it counts, with a warning sign when a Bug holds the go-live", () => {
+  it("counts the Bugs that hold the go-live, the retest queue and the blocked points on their tabs, each badge naming what it counts, with a warning sign when a Bug holds the go-live", () => {
     const html = draw(samplePlan(), { layout: "tabs" })
-    const bugs = "5 open Bugs found by this plan. 4 hold the go-live."
+    const bugs = "4 of the 5 open Bugs found by this plan hold the go-live."
     expect(html).toContain(`>Bugs <span class="po-badge po-badge-alert" title="${bugs}" aria-hidden="true"><svg class="po-badge-icon" `)
-    expect(html).toContain(`</svg>5</span><span class="po-hidden">, ${bugs}</span></button>`)
+    expect(html).toContain(`</svg>4</span><span class="po-hidden">, ${bugs}</span></button>`)
     expect(html).toContain('>Retest queue <span class="po-badge" title="2 points wait for a retest." aria-hidden="true">2</span><span class="po-hidden">, 2 points wait for a retest.</span></button>')
     expect(html).toContain('>Blocked <span class="po-badge" title="3 points are blocked." aria-hidden="true">3</span>')
     const calm = draw(samplePlan(), { layout: "tabs" }, { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Resolved" })
     expect(calm).toContain('>Bugs <span class="po-badge" title="5 open Bugs found by this plan. None holds the go-live." aria-hidden="true">5</span>')
+  })
+
+  it("says so when every open Bug found holds the go-live", () => {
+    const facts = samplePlan()
+    const one = { ...facts, bugs: facts.bugs.filter(b => b.id === 203) }
+    expect(draw(one, { layout: "tabs" })).toContain('title="The 1 open Bug found by this plan holds the go-live." aria-hidden="true"><svg')
+    const two = { ...facts, bugs: facts.bugs.filter(b => b.id === 203 || b.id === 208) }
+    expect(draw(two, { layout: "tabs" })).toContain('title="All 2 open Bugs found by this plan hold the go-live." aria-hidden="true"><svg')
   })
 })
 
