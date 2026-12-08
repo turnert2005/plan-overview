@@ -204,6 +204,8 @@ The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: t
 
 The latest criteria entry on the record decides the plan's criteria, and each sign-off entry shows with the account that made it and the time Azure DevOps gave it. An entry the page cannot read is left out with a note, and when the latest criteria entry is one, the defaults apply. A person who cannot edit the plan's work item can therefore neither sign off nor change the criteria.
 
+Sign off shows what the entry will record and waits for Record the sign-off. A later sign-off entry replaces the earlier one of the same account that stands, and a withdrawal entry, which opens "Test Plan Overview sign-off withdrawn.", withdraws it with a reason. Both go by the account id Azure DevOps writes on the revision, never by the name typed in the entry, and each sign-off stays on the list with whether it stands. The printed sheet lists only the sign-offs that stand and counts the rest.
+
 A criteria save reads the record again first, and stops when someone else changed the criteria meanwhile. It sends the revision it read, so Azure DevOps refuses the entry when the work item changed after that read. The page writes nothing to extension storage for a plan, and names a stored document that no entry backs as not on the record and ignores it.
 
 ## Scopes
@@ -295,7 +297,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 47 | Prove live that no stored document holds a name, a role or a note, by one read of each collection with the sandbox owner account, for P5-2. | Open. |
 | 48 | Add a criterion that no outcome waits for review and put it in the defaults, as decision 39 rules, for P3-2. | Done 2026-12-08 in code, with its live check waiting on the release 1 dev copy. |
 | 49 | Mark an outcome that waits for review with a fixed marker in place of a match on free text, for P3-3. | In progress: since 2026-12-08 the phrase counts only in its exact sentence forms, and the fixed marker waits on Scott's choice and the answer of both sessions that write it. |
-| 50 | Ask for confirmation before a sign-off, and let a later entry on the record supersede or withdraw a sign-off, for P5-3. | Open, with the new entry forms sent to both sessions that read them before any publish. |
+| 50 | Ask for confirmation before a sign-off, and let a later entry on the record supersede or withdraw a sign-off, for P5-3. | Done 2026-12-08 in code, with the withdrawal form to reach both sessions that read entries before any publish and its live check on plan 79 waiting on the release 1 dev copy. |
 | 51 | Release 1, with tasks 45 to 50: a dev copy, each repro of the review run again on the same sandbox items, release notes that name which plans may change verdict, then the public version, each publish on Scott's word. | Open. |
 | 52 | Show each date in the viewer's own time zone, as rule 136 says, for P3-4. | Done 2026-12-08 in code, with its live check of Bug 83, plan 119 and a plan whose dates were picked in its form waiting on the release 1 dev copy. |
 | 53 | Retry a read that Azure DevOps throttles, as its Retry-After header asks, and bound the reads of results with a notice, for P4-1. | Done 2026-12-08 in code, with no bound by Scott's ruling and its live check of plan 119 and of the headers a throttled answer carries waiting on the next dev copy. |
@@ -522,3 +524,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | Scott ruled that the page keeps the viewer's zone, and the dev copy compares one such Bug with its work item form under a Central profile, so a form that shows another day comes back to Scott. |
 | 2026-12-08 | A plan with hundreds of Bugs, blocked cases or changes drew every one in the band, in Since yesterday and on the printed sheet. |
 | 2026-12-08 | The band now shows 10 of each list with a button to the section that has them all, Since yesterday shows 100 rows of each table with a button for the rest, and the sheet lists 20 Bugs and counts the others. |
+| 2026-12-08 | Task 50 is built: Sign off shows what its entry will record before it records it, and each person can withdraw their own sign-off with a reason. |
+| 2026-12-08 | A sign-off or a withdrawal changes only the sign-off that stands for the account id Azure DevOps wrote on its revision. |
+| 2026-12-08 | A withdrawal entry never matches the opening of a sign-off entry, so a reader that looks for a Go never takes it for one. |
+| 2026-12-08 | For L2, each sign-off keeps its account's id and sign-in name, and the table shows the sign-in name under a name two accounts share. |
+| 2026-12-08 | For L4, the page reads each entry from the revision that added it, and the live check on plan 79 tests that a later edit or delete of the comment leaves the record as it was. |

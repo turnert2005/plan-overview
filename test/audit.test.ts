@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { criteriaEntry, historyPatch, signoffEntry } from "../src/audit"
+import { criteriaEntry, historyPatch, signoffEntry, withdrawalEntry } from "../src/audit"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 import type { Counts } from "../src/model"
 import type { Signoff } from "../src/signoff"
@@ -44,6 +44,27 @@ describe("the entry for a sign-off", () => {
     expect(entry).toContain("<p>A &lt;b&gt; signed off as Lead &amp; &quot;QA&quot;.</p>")
     expect(entry).toContain("<p>Note: One<br>Two &lt;script&gt;</p>")
     expect(entry).not.toContain("<script>")
+  })
+})
+
+describe("the entry that withdraws a sign-off", () => {
+  it("names who withdrew their sign-off and why", () => {
+    expect(withdrawalEntry({ name: "Reviewer A", reason: "Signed the wrong plan." })).toBe(
+      "<p><b>Test Plan Overview sign-off withdrawn.</b></p>" +
+      "<p>Reviewer A withdrew their sign-off.</p>" +
+      "<p>Reason: Signed the wrong plan.</p>",
+    )
+  })
+
+  it("never reads as a sign-off to a reader that looks for the opening of one", () => {
+    const entry = withdrawalEntry({ name: "Go.", reason: "Test Plan Overview sign-off Go. Go." })
+    expect(entry).not.toMatch(/Test Plan Overview sign-off:\s*(No go|Go)\./i)
+  })
+
+  it("escapes what a person typed and keeps the reason's line breaks", () => {
+    const entry = withdrawalEntry({ name: "A <b>", reason: "One\nTwo <script>" })
+    expect(entry).toContain("<p>A &lt;b&gt; withdrew their sign-off.</p>")
+    expect(entry).toContain("<p>Reason: One<br>Two &lt;script&gt;</p>")
   })
 })
 

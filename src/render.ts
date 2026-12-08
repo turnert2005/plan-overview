@@ -10,7 +10,7 @@ import { suiteTotals, type Counts, type Outcome, type Person, type PlanChoice, t
 import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
-import type { Signoff } from "./signoff"
+import { madeBy, type Signoff, type Standing } from "./signoff"
 import { daysBetween } from "./trend"
 import { configurationName, countsWords, escapeHtml as esc, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords, zonedSpanWords } from "./words"
 
@@ -61,12 +61,19 @@ export interface PageView {
   projectUrl?: string
   // The viewer's display name, or empty when the page cannot tell.
   viewer: string
+  // The id and sign-in name of the viewer's account, which tell the page which sign-offs are theirs.
+  viewerId?: string
+  viewerLogin?: string
   // Today, as yyyy-mm-dd.
   today: string
   locale?: string
   timeZone?: string
-  // What the viewer typed in the sign-off form, kept when it had problems.
-  signoff?: { role: string; note: string; problems: string[] }
+  // What the viewer typed in the sign-off form, kept when it had problems, and whether the viewer is
+  // checking it before it is recorded.
+  signoff?: { role: string; note: string; problems: string[]; confirm?: boolean }
+  // The viewer's sign-off they are withdrawing, by the revision that holds it, with the reason typed so
+  // far and its problems.
+  withdraw?: { rev: number; reason: string; problems: string[] }
   // How the viewer finds and sorts the cases.
   cases?: CaseFilter
   // The keys of the parts the viewer opened, such as "cases", so a new drawing keeps them open.
@@ -674,34 +681,98 @@ function buildsBody(d: Draw): string {
 // Whether any sign-off recorded an outcome waiting for review, so the table says how many for each.
 const anyReview = (signoffs: readonly Signoff[]) => signoffs.some(s => (s.review?.waiting ?? 0) > 0)
 
-function signoffRows(signoffs: readonly Signoff[], d: Draw): string[] {
-  const review = anyReview(signoffs)
-  return signoffs.map(s =>
-    `<tr><td>${esc(s.name)}</td><td>${esc(s.role)}</td><td>${esc(timeWords(s.at, d.locale, d.v.timeZone))}</td><td>${verdictWords(s.verdict)}</td>` +
-    `<td class="po-num">${esc(percentWords(s.passPercent, s.counts.passed))}</td>` +
-    (review ? `<td class="po-num">${s.review ? s.review.waiting : "Not recorded"}</td>` : "") +
-    `<td>${esc(s.note)}</td></tr>`)
+type ShownSignoff = Signoff & Standing
+
+const stands = (s: ShownSignoff) => !s.replaced && !s.withdrawn
+
+// Text a person typed, safe in HTML, with each line break kept.
+const typedHtml = (text: string) => esc(text).replace(/\r?\n/g, "<br>")
+
+const problemsHtml = (problems: readonly string[]) =>
+  problems.length ? `<ul class="po-errors" role="alert">${problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""
+
+// The viewer's latest sign-off that stands, or undefined.
+const ownStanding = (d: Draw): ShownSignoff | undefined =>
+  d.o.facts.signoffs.filter(s => stands(s) && s.rev !== undefined && madeBy(s, d.v.viewerId, d.v.viewerLogin)).pop()
+
+// The name of who made a sign-off, with the sign-in name of their account when someone else who signed
+// off has the same name, so the two can be told apart.
+function signerHtml(s: ShownSignoff, all: readonly ShownSignoff[]): string {
+  const twin = all.some(t => t !== s && t.name.trim() === s.name.trim() && t.byId !== s.byId)
+  return esc(s.name) + (twin && s.byLogin ? `<br><span class="po-muted">${esc(s.byLogin)}</span>` : "")
 }
 
-const signoffHeads = (signoffs: readonly Signoff[]) =>
+// Whether a sign-off stands, or when it was replaced or withdrawn and why, with a button to withdraw the
+// viewer's own.
+function statusHtml(s: ShownSignoff, d: Draw): string {
+  const when = (at: string) => { const words = timeWords(at, d.locale, d.v.timeZone); return words ? ` ${esc(words)}` : "" }
+  if (s.withdrawn) return `Withdrawn${when(s.withdrawn.at)}<br>Reason: ${typedHtml(s.withdrawn.reason)}`
+  if (s.replaced) return `Replaced${when(s.replaced.at)}`
+  const own = s.rev !== undefined && madeBy(s, d.v.viewerId, d.v.viewerLogin)
+  return "Stands" + (own ? ` <button type="button" class="po-linkish" data-action="withdraw" data-rev="${s.rev}">Withdraw</button>` : "")
+}
+
+function signoffRows(signoffs: readonly ShownSignoff[], d: Draw, status: boolean): string[] {
+  const review = anyReview(signoffs)
+  const all = d.o.facts.signoffs
+  return signoffs.map(s =>
+    `<tr><td>${signerHtml(s, all)}</td><td>${esc(s.role)}</td><td>${esc(timeWords(s.at, d.locale, d.v.timeZone))}</td><td>${verdictWords(s.verdict)}</td>` +
+    `<td class="po-num">${esc(percentWords(s.passPercent, s.counts.passed))}</td>` +
+    (review ? `<td class="po-num">${s.review ? s.review.waiting : "Not recorded"}</td>` : "") +
+    `<td>${esc(s.note)}</td>` + (status ? `<td>${statusHtml(s, d)}</td>` : "") + "</tr>")
+}
+
+const signoffHeads = (signoffs: readonly Signoff[], status: boolean) =>
   heads("Name", "Role", "When", "Verdict") + `<th scope="col" class="po-num">Passing</th>` +
-  (anyReview(signoffs) ? `<th scope="col" class="po-num">Waiting for review</th>` : "") + heads("Note")
+  (anyReview(signoffs) ? `<th scope="col" class="po-num">Waiting for review</th>` : "") + heads("Note") + (status ? heads("Status") : "")
+
+// What the viewer is about to record, to check before the page records it.
+function confirmHtml(d: Draw, draft: { role: string; note: string; problems: string[] }, viewer: string): string {
+  const { o } = d
+  const replaces = ownStanding(d)
+  const replacedWhen = replaces ? timeWords(replaces.at, d.locale, d.v.timeZone) : ""
+  return `<form class="po-form" data-form="signoff-confirm" novalidate><h3>Check the sign-off before it is recorded</h3>${problemsHtml(draft.problems)}` +
+    `<p>Verdict: ${verdictWords(o.gonogo.verdict)}.</p>` +
+    `<p>${esc(viewer)} signs off as ${esc(draft.role)}.</p>` +
+    `<p>${passWords(o.counts, o.passPercent)} Points: ${countsWords(o.counts)}.</p>` +
+    (o.review.waiting ? `<p>${reviewWords(o.review)}</p>` : "") +
+    (draft.note ? `<p>Note: ${typedHtml(draft.note)}</p>` : "") +
+    (replaces ? `<p>It replaces your sign-off${replacedWhen ? ` of ${esc(replacedWhen)}` : ""}.</p>` : "") +
+    `<p class="po-muted">The Discussion of the plan's work item keeps it, and you can withdraw it later.</p>` +
+    `<div class="po-actions"><button type="submit" class="po-primary">Record the sign-off</button>` +
+    `<button type="button" data-action="signoff-back">Change it</button></div></form>`
+}
+
+// The form that withdraws the viewer's sign-off, with the reason it asks for.
+function withdrawHtml(d: Draw, s: ShownSignoff, w: { reason: string; problems: string[] }): string {
+  const when = timeWords(s.at, d.locale, d.v.timeZone)
+  return `<form class="po-form" data-form="withdraw" novalidate><h3>Withdraw your sign-off${when ? ` of ${esc(when)}` : ""}</h3>${problemsHtml(w.problems)}` +
+    `<p class="po-muted">The Discussion of the plan's work item keeps the sign-off and records that you withdrew it, and why.</p>` +
+    `<label class="po-field"><span>Reason</span><textarea name="reason" maxlength="1000" rows="3">${esc(w.reason)}</textarea></label>` +
+    `<div class="po-actions"><button type="submit" class="po-primary">Withdraw the sign-off</button>` +
+    `<button type="button" data-action="withdraw-cancel">Keep it</button></div></form>`
+}
 
 function signoffBody(d: Draw): string {
   const { o, v } = d
   const signoffs = o.facts.signoffs
-  const list = signoffs.length ? table(signoffHeads(signoffs), signoffRows(signoffs, d), "po-signoffs-table") : empty("No one has signed off on this plan yet.")
+  const list = signoffs.length ? table(signoffHeads(signoffs, true), signoffRows(signoffs, d, true), "po-signoffs-table") : empty("No one has signed off on this plan yet.")
   const draft = v.signoff ?? { role: "", note: "", problems: [] }
-  const problems = draft.problems.length ? `<ul class="po-errors" role="alert">${draft.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""
-  const form = v.viewer.trim()
-    ? `<form class="po-form" data-form="signoff" novalidate><h3>Sign off as ${esc(v.viewer.trim())}</h3>${problems}` +
-      `<p class="po-muted">The sign-off records the verdict, ${verdictWords(o.gonogo.verdict)}, ${o.review.waiting ? "the counts and the outcomes waiting for review, as they stand now" : "and the counts as they stand now"}.</p>` +
-      reviewHtml(o, "po-review") + uncountedHtml(o, "po-review") +
-      `<label class="po-field"><span>Role</span><input name="role" type="text" maxlength="100" autocomplete="organization-title" value="${esc(draft.role)}"></label>` +
-      `<label class="po-field"><span>Note</span><textarea name="note" maxlength="1000" rows="3">${esc(draft.note)}</textarea></label>` +
-      `<div class="po-actions"><button type="submit" class="po-primary">Sign off</button></div></form>`
-    : empty("The page could not tell who you are, so it cannot record a sign-off.")
-  return `<p class="po-intro">Who signed off on the plan, at what verdict and pass rate. A sign-off is saved with the plan and cannot be changed here. ` +
+  const viewer = v.viewer.trim()
+  const own = ownStanding(d)
+  const form = !viewer
+    ? empty("The page could not tell who you are, so it cannot record a sign-off.")
+    : v.withdraw && own && own.rev === v.withdraw.rev
+      ? withdrawHtml(d, own, v.withdraw)
+      : draft.confirm
+        ? confirmHtml(d, draft, viewer)
+        : `<form class="po-form" data-form="signoff" novalidate><h3>Sign off as ${esc(viewer)}</h3>${problemsHtml(draft.problems)}` +
+          `<p class="po-muted">The sign-off records the verdict, ${verdictWords(o.gonogo.verdict)}, ${o.review.waiting ? "the counts and the outcomes waiting for review, as they stand now" : "and the counts as they stand now"}.</p>` +
+          reviewHtml(o, "po-review") + uncountedHtml(o, "po-review") +
+          `<label class="po-field"><span>Role</span><input name="role" type="text" maxlength="100" autocomplete="organization-title" value="${esc(draft.role)}"></label>` +
+          `<label class="po-field"><span>Note</span><textarea name="note" maxlength="1000" rows="3">${esc(draft.note)}</textarea></label>` +
+          `<div class="po-actions"><button type="submit" class="po-primary">Sign off</button></div></form>`
+  return `<p class="po-intro">Who signed off on the plan, at what verdict and pass rate. A later sign-off replaces the same person's earlier one, and each person can withdraw their own. ` +
     `Each sign-off is also recorded in the Discussion of the plan's work item, which keeps who made it and when.</p>` +
     `${list}${form}<div class="po-actions"><button type="button" data-action="print">Print the sign-off sheet</button></div>`
 }
@@ -757,9 +828,15 @@ function printHtml(d: Draw): string {
         : unlisted === 1 ? "<p>1 more Bug holds the go-live, and the Bugs section of the page lists it.</p>"
           : `<p>${unlisted} more Bugs hold the go-live, and the Bugs section of the page lists them.</p>`)
     : "<p>No Bug holds the go-live.</p>"
-  const signoffs = o.facts.signoffs.length
-    ? `<table class="po-table"><thead><tr>${signoffHeads(o.facts.signoffs)}</tr></thead><tbody>${signoffRows(o.facts.signoffs, d).join("")}</tbody></table>`
-    : "<p>No one has signed off on this plan yet.</p>"
+  // The sheet lists the sign-offs that stand and counts the rest, which the page lists.
+  const standing = o.facts.signoffs.filter(stands)
+  const gone = o.facts.signoffs.length - standing.length
+  const signoffs = !o.facts.signoffs.length ? "<p>No one has signed off on this plan yet.</p>"
+    : !standing.length ? "<p>No sign-off stands.</p>"
+      : `<table class="po-table"><thead><tr>${signoffHeads(standing, false)}</tr></thead><tbody>${signoffRows(standing, d, false).join("")}</tbody></table>` +
+        (gone === 0 ? ""
+          : gone === 1 ? "<p>1 more was replaced or withdrawn, and the Sign-off section of the page lists it.</p>"
+            : `<p>${gone} more were replaced or withdrawn, and the Sign-off section of the page lists them.</p>`)
   const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
     `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale, v.timeZone))}</p><p>Printed ${zonedDayWords(v.today, locale, v.timeZone)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +

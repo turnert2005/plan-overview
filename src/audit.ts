@@ -4,7 +4,7 @@
 
 import { ruleWords, type PlanSettings } from "./gonogo"
 import { reviewWords } from "./review"
-import type { Signoff } from "./signoff"
+import type { Signoff, Withdrawal } from "./signoff"
 import { countsWords, escapeHtml as esc, passWords } from "./words"
 
 // The numbers of the REST client's Operation.Add, which the service took live in place of "add", and
@@ -23,6 +23,14 @@ export function signoffEntry(s: Signoff): string {
     `<p>${passWords(s.counts, s.passPercent)} Points: ${countsWords(s.counts)}.</p>` +
     (review ? `<p>${review}</p>` : "") +
     note
+}
+
+// The entry that withdraws the author's sign-off. Its opening differs from a sign-off's, so a reader that
+// looks for "Test Plan Overview sign-off: Go." never takes it for one.
+export function withdrawalEntry(w: Withdrawal): string {
+  return "<p><b>Test Plan Overview sign-off withdrawn.</b></p>" +
+    `<p>${typed(w.name)} withdrew their sign-off.</p>` +
+    `<p>Reason: ${typed(w.reason)}</p>`
 }
 
 export function criteriaEntry(settings: PlanSettings): string {

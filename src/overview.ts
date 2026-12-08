@@ -6,7 +6,7 @@ import { goNoGo, holdingRule, type GoNoGo, type PlanSettings } from "./gonogo"
 import { countOutcomes, passPercent, suiteRows, withoutRollUps, type Bug, type Counts, type LinkedItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
 import { blockedList, rankBugs, retestQueue, type BlockedRow, type BugRow, type RetestRow } from "./needs"
 import { uncountedMentions, waitingForReview, waitingPoints, type Waiting, type WaitingPoint } from "./review"
-import type { Signoff } from "./signoff"
+import type { Signoff, Standing } from "./signoff"
 import { forecast, type Forecast, type TrendDay } from "./trend"
 
 export interface PlanFacts {
@@ -23,7 +23,8 @@ export interface PlanFacts {
   // The plan's outcomes by day, or null when Analytics could not be read.
   trend: TrendDay[] | null
   tasks: LinkedItem[]
-  signoffs: Signoff[]
+  // Every sign-off on the record, oldest first, with whether each stands.
+  signoffs: (Signoff & Standing)[]
 }
 
 export interface Overview {

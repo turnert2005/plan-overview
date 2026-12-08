@@ -6,7 +6,7 @@
 import { DEFAULT_SETTINGS, readCriterion, readPlanSettings, ruleWords, type Criterion, type PlanSettings } from "./gonogo"
 import { passPercent, type Counts } from "./model"
 import { reviewWords, type Waiting } from "./review"
-import { readSignoffs, type Signoff } from "./signoff"
+import { readSignoffs, type Signoff, type Standing } from "./signoff"
 import { countsWords, passWords } from "./words"
 
 // One revision of the plan's work item that added a comment to its Discussion.
@@ -14,8 +14,11 @@ export interface RecordEntry {
   rev: number
   // When Azure DevOps made the revision, as an ISO 8601 time.
   at: string
-  // Who made it, as Azure DevOps names them.
+  // Who made it, as Azure DevOps names them, with the id and sign-in name of their account when it
+  // gives them.
   by: string
+  byId?: string
+  byLogin?: string
   html: string
 }
 
@@ -30,8 +33,15 @@ export interface SignoffEntry {
   note: string
 }
 
-// A sign-off on the record, named and timed by the revision that holds it.
-export type RecordSignoff = Signoff & { rev: number; typedName: string }
+// What a withdrawal entry says. The name is the one typed in it, which the page does not trust.
+export interface WithdrawalEntry {
+  typedName: string
+  reason: string
+}
+
+// A sign-off on the record, named and timed by the revision that holds it, with the later revision that
+// replaced or withdrew it, if any.
+export type RecordSignoff = Signoff & Standing & { rev: number; typedName: string }
 
 export interface PlanRecord {
   // The criteria of the latest change, or the defaults when there is none or it cannot be read.
@@ -40,7 +50,7 @@ export interface PlanRecord {
   criteriaRev: number | null
   // Every change to the criteria the page can read, oldest first.
   history: PlanSettings[]
-  // Every sign-off the page can read, oldest first.
+  // Every sign-off the page can read, oldest first, including those replaced or withdrawn.
   signoffs: RecordSignoff[]
   // Each thing on the record the page cannot read, as one sentence.
   problems: string[]
@@ -48,6 +58,7 @@ export interface PlanRecord {
 
 const CRITERIA_OPENING = /^(?:Test )?Plan Overview exit criteria changed\.$/
 const SIGNOFF_OPENING = /^(?:Test )?Plan Overview sign-off: (Go|No go)\.$/
+const WITHDRAWAL_OPENING = "Test Plan Overview sign-off withdrawn."
 const INTRO = "The plan is a Go when every criterion is met:"
 const RETEST = /^A Bug in (.+) puts its failed or blocked cases in the retest queue\.$/s
 
@@ -154,10 +165,26 @@ export function readSignoffEntry(blocks: readonly string[]): SignoffEntry | null
   }
 }
 
+// ---- An entry that withdraws a sign-off ----
+
+// What a withdrawal entry says, or null when it is not one or the page cannot read it.
+export function readWithdrawalEntry(blocks: readonly string[]): WithdrawalEntry | null {
+  const who = /^(.+?) withdrew their sign-off\.$/s.exec(blocks[1] ?? "")
+  const reason = blocks[2]?.startsWith("Reason: ") ? blocks[2].slice("Reason: ".length) : null
+  if (blocks[0] !== WITHDRAWAL_OPENING || !who || reason === null || blocks.length > 3) return null
+  return { typedName: who[1], reason }
+}
+
 // ---- The record ----
 
+// The sign-off of this account that stands: made before, and neither replaced nor withdrawn since.
+const standingOf = (signoffs: RecordSignoff[], byId: string | undefined) =>
+  byId ? signoffs.filter(s => s.byId === byId && !s.replaced && !s.withdrawn) : []
+
 // The criteria and sign-offs on the record. The latest change to the criteria decides them, and when
-// it cannot be read the defaults apply, since an earlier change may be the one it undid.
+// it cannot be read the defaults apply, since an earlier change may be the one it undid. A sign-off
+// replaces the earlier one of the same account that stands, and a withdrawal withdraws it, as told by
+// the account id Azure DevOps writes on each revision, never by the name typed in the entry.
 export function readRecord(entries: readonly RecordEntry[]): PlanRecord {
   const history: PlanSettings[] = []
   const signoffs: RecordSignoff[] = []
@@ -171,11 +198,22 @@ export function readRecord(entries: readonly RecordEntry[]): PlanRecord {
       latest = { rev: e.rev, settings }
     } else if (SIGNOFF_OPENING.test(blocks[0] ?? "")) {
       const s = readSignoffEntry(blocks)
-      if (!s) problems.push(`The sign-off in revision ${e.rev} of the plan's work item cannot be read, so it is left out.`)
-      else signoffs.push({
+      if (!s) {
+        problems.push(`The sign-off in revision ${e.rev} of the plan's work item cannot be read, so it is left out.`)
+        continue
+      }
+      for (const earlier of standingOf(signoffs, e.byId)) earlier.replaced = { rev: e.rev, at: e.at }
+      signoffs.push({
         name: e.by, role: s.role, at: e.at, verdict: s.verdict, counts: s.counts, passPercent: s.passPercent,
         ...(s.review ? { review: s.review } : {}), note: s.note, rev: e.rev, typedName: s.typedName,
+        ...(e.byId ? { byId: e.byId } : {}), ...(e.byLogin ? { byLogin: e.byLogin } : {}),
       })
+    } else if (blocks[0] === WITHDRAWAL_OPENING) {
+      const w = readWithdrawalEntry(blocks)
+      const standing = standingOf(signoffs, e.byId)
+      if (!w) problems.push(`The withdrawal in revision ${e.rev} of the plan's work item cannot be read, so it is left out.`)
+      else if (!standing.length) problems.push(`The withdrawal in revision ${e.rev} of the plan's work item is by someone with no sign-off that stands, so it changes nothing.`)
+      else for (const s of standing) s.withdrawn = { rev: e.rev, at: e.at, reason: w.reason }
     }
   }
   if (latest && !latest.settings) problems.unshift("The latest change to the exit criteria on the plan's work item cannot be read, so the default criteria apply.")
@@ -190,11 +228,24 @@ function timeOf(value: unknown): string | null {
   return time && !Number.isNaN(time.getTime()) && time.getUTCFullYear() < 9999 ? time.toISOString() : null
 }
 
-// A person's name from an identity, or from "Name <address>".
-function nameOf(value: unknown): string | null {
-  if (typeof value === "string") return value.replace(/\s*<[^>]*>\s*$/, "").trim() || null
-  const name = value && typeof value === "object" ? (value as { displayName?: unknown }).displayName : null
-  return typeof name === "string" && name.trim() ? name.trim() : null
+type Who = { by: string; byId?: string; byLogin?: string }
+
+// A person from an identity, or from "Name <address>": their name, and the id and sign-in name of their
+// account when the value gives them; or null with no name.
+function whoOf(value: unknown): Who | null {
+  if (typeof value === "string") {
+    const name = value.replace(/\s*<[^>]*>\s*$/, "").trim()
+    const login = /<([^<>]+)>\s*$/.exec(value)?.[1].trim()
+    return name ? { by: name, ...(login ? { byLogin: login } : {}) } : null
+  }
+  if (!value || typeof value !== "object") return null
+  const { displayName, id, uniqueName } = value as { displayName?: unknown; id?: unknown; uniqueName?: unknown }
+  if (typeof displayName !== "string" || !displayName.trim()) return null
+  return {
+    by: displayName.trim(),
+    ...(typeof id === "string" && id.trim() ? { byId: id.trim() } : {}),
+    ...(typeof uniqueName === "string" && uniqueName.trim() ? { byLogin: uniqueName.trim() } : {}),
+  }
 }
 
 // The entries among the updates of a plan's work item: each revision that added a comment, with the
@@ -211,7 +262,8 @@ export function entriesOf(updates: readonly unknown[]): RecordEntry[] {
       // The time of the change. An update's revisedDate is when a later revision replaced it, so it is
       // never the time an entry was made, and with no time of the change the entry shows none.
       at: timeOf(update.fields?.["System.ChangedDate"]?.newValue) ?? "",
-      by: nameOf(update.revisedBy) ?? nameOf(update.fields?.["System.ChangedBy"]?.newValue) ?? "",
+      // Who made it, all from one source, so the name and the account are the same person's.
+      ...(whoOf(update.revisedBy) ?? whoOf(update.fields?.["System.ChangedBy"]?.newValue) ?? { by: "" }),
       html,
     })
   }
@@ -228,7 +280,7 @@ export function writtenEntry(item: unknown, sent: string): RecordEntry | null {
   return {
     rev,
     at: timeOf(fields?.["System.ChangedDate"]) ?? "",
-    by: nameOf(fields?.["System.ChangedBy"]) ?? "",
+    ...(whoOf(fields?.["System.ChangedBy"]) ?? { by: "" }),
     html: typeof kept === "string" && kept.trim() ? kept : sent,
   }
 }

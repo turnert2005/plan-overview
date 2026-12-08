@@ -43,6 +43,43 @@ export function makeSignoff(
   return { signoff: { name, role, at, verdict, counts: { ...counts }, passPercent: passPercent(counts), review: { ...review }, note }, problems }
 }
 
+// Who withdraws their sign-off, and why.
+export interface Withdrawal {
+  name: string
+  reason: string
+}
+
+// A withdrawal from the form, or the problems that stop it.
+export function makeWithdrawal(input: { name: string; reason: string }): { withdrawal: Withdrawal | null; problems: string[] } {
+  const name = input.name.trim()
+  const reason = input.reason.trim()
+  const problems: string[] = []
+  if (!name) problems.push("The page could not tell who you are, so it cannot withdraw a sign-off.")
+  if (!reason) problems.push("Say why you withdraw it.")
+  if (reason.length > MAX_NOTE) problems.push(`Keep the reason to ${MAX_NOTE} characters.`)
+  if (problems.length) return { withdrawal: null, problems }
+  return { withdrawal: { name, reason }, problems }
+}
+
+// Where a sign-off read from the plan's work item stands: the revision that holds it, the account that
+// made it, and the later revision that replaced or withdrew it, if any. Sign-offs kept by versions
+// before 2.0 have none of these.
+export interface Standing {
+  rev?: number
+  // The id and the sign-in name of the account that made it, as Azure DevOps recorded them.
+  byId?: string
+  byLogin?: string
+  replaced?: { rev: number; at: string }
+  withdrawn?: { rev: number; at: string; reason: string }
+}
+
+// Whether the viewer made this sign-off: the same account id, or the same sign-in name. It only decides
+// what the page offers; the record decides by the ids Azure DevOps writes on each revision.
+export function madeBy(s: Standing, viewerId?: string, viewerLogin?: string): boolean {
+  if (s.byId && viewerId && s.byId === viewerId) return true
+  return !!s.byLogin && !!viewerLogin && s.byLogin.toLowerCase() === viewerLogin.toLowerCase()
+}
+
 const COUNT_KEYS = ["passed", "failed", "blocked", "notRun", "notApplicable", "total"] as const
 
 const isCount = (n: unknown) => typeof n === "number" && Number.isInteger(n) && n >= 0

@@ -28,7 +28,7 @@ Each list shows its first 10 and its count, with a button to the section that ha
 - **Linked work items**, the work items linked to the plan, of any type, with how many of each.
 - **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours, 100 rows to a table until you ask for every change.
 - **Builds and configurations**, when a plan has more than one build or configuration, each point's latest outcome in each build and on each configuration, where a roll-up run that records results again for a sign-off does not count them twice.
-- **Sign-off**, who signed off, when, on what counts and with how many outcomes waiting for review, with a sheet to print that lists up to 20 Bugs that hold the go-live and counts the rest.
+- **Sign-off**, who signed off, when, on what counts, with how many outcomes waiting for review and whether each still stands, with a sheet to print that lists the sign-offs that stand and up to 20 Bugs that hold the go-live, counting the rest.
 - **About this plan**, the plan's description with its headings, lists, tables and links, collapsed.
 
 ![The Bugs the plan found, with the three that hold the go-live first, and a Bug its cases only test](images/screenshot-bugs-dark.png)
@@ -90,6 +90,8 @@ The page follows your Azure DevOps theme.
 - It records each sign-off and each change to the exit criteria in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.
 - It reads each plan's exit criteria and sign-offs back from those entries, and stores neither anywhere else.
 - Signing off and changing the exit criteria need permission to edit the plan's work item.
+- Before it records a sign-off, it shows you what the entry will say.
+- Your later sign-off replaces your earlier one, and you can withdraw your own with a reason, which the Discussion also keeps.
 - It stores your choice of view for you alone.
 - It sends no data anywhere else, and it has no telemetry.
 - It needs the scopes **Test management (read)**, **Work items (read and write)** and **Analytics (read)**.

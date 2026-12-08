@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { makeSignoff, readSignoffs, type Signoff } from "../src/signoff"
+import { makeSignoff, makeWithdrawal, readSignoffs, type Signoff } from "../src/signoff"
 import type { Counts } from "../src/model"
 import type { Waiting } from "../src/review"
 
@@ -17,6 +17,20 @@ const REVIEW: Waiting = { waiting: 2, of: 10, passed: 1, failed: 1, blocked: 0 }
 
 // A sign-off that recorded how many outcomes were waiting for review, as every sign-off since 1.3.0 does.
 const REVIEWED: Signoff = { ...SIGNOFF, review: REVIEW }
+
+describe("withdrawing a sign-off", () => {
+  it("records who withdrew it and why", () => {
+    expect(makeWithdrawal({ name: " Reviewer A ", reason: " Signed the wrong plan. " })).toEqual({
+      withdrawal: { name: "Reviewer A", reason: "Signed the wrong plan." }, problems: [],
+    })
+  })
+
+  it("needs a reason, kept short, and the name of who withdraws it", () => {
+    expect(makeWithdrawal({ name: "Reviewer A", reason: " " })).toEqual({ withdrawal: null, problems: ["Say why you withdraw it."] })
+    expect(makeWithdrawal({ name: "Reviewer A", reason: "y".repeat(1001) }).problems).toEqual(["Keep the reason to 1000 characters."])
+    expect(makeWithdrawal({ name: "", reason: "Wrong plan." }).problems).toEqual(["The page could not tell who you are, so it cannot withdraw a sign-off."])
+  })
+})
 
 describe("making a sign-off", () => {
   it("records the signer, the role, the time, the verdict, the counts and the outcomes waiting for review it was made on", () => {

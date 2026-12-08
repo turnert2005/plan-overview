@@ -5,10 +5,10 @@
 
 import { describe, expect, it } from "vitest"
 
-import { criteriaEntry, signoffEntry } from "../src/audit"
+import { criteriaEntry, signoffEntry, withdrawalEntry } from "../src/audit"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 import type { Counts } from "../src/model"
-import { entriesOf, entryBlocks, readCriteriaEntry, readRecord, readSignoffEntry, storedNotices, writtenEntry, type RecordEntry } from "../src/record"
+import { entriesOf, entryBlocks, readCriteriaEntry, readRecord, readSignoffEntry, readWithdrawalEntry, storedNotices, writtenEntry, type RecordEntry } from "../src/record"
 import type { Signoff } from "../src/signoff"
 
 const COUNTS: Counts = { passed: 9, failed: 1, blocked: 0, notRun: 0, notApplicable: 0, total: 10 }
@@ -165,6 +165,81 @@ describe("the record of a plan", () => {
   })
 })
 
+describe("an entry that withdraws a sign-off", () => {
+  it("reads back the name typed and the reason, with its line breaks", () => {
+    expect(readWithdrawalEntry(blocks(withdrawalEntry({ name: "Reviewer A", reason: "Wrong plan.\nSee the other one." })))).toEqual({
+      typedName: "Reviewer A", reason: "Wrong plan.\nSee the other one.",
+    })
+  })
+
+  it("cannot read an entry that is not worded as the page words one", () => {
+    const entry = withdrawalEntry({ name: "Reviewer A", reason: "Wrong plan." })
+    expect(readWithdrawalEntry(blocks(entry.replace("withdrew their sign-off", "took back the sign-off")))).toBeNull()
+    expect(readWithdrawalEntry(blocks(entry + "<p>More.</p>"))).toBeNull()
+    expect(readWithdrawalEntry(blocks(signoffEntry(SIGNOFF)))).toBeNull()
+  })
+})
+
+describe("a sign-off replaced or withdrawn", () => {
+  // An entry by a person Azure DevOps names by an id and a sign-in name.
+  const by = (rev: number, html: string, who: string): RecordEntry => ({
+    ...entry(rev, html, who), byId: `id-${who}`, byLogin: `${who.toLowerCase().replace(/ /g, ".")}@example.test`,
+  })
+  const withdrawal = withdrawalEntry({ name: "Reviewer A", reason: "Signed the wrong plan." })
+  const nothing = (rev: number) => `The withdrawal in revision ${rev} of the plan's work item is by someone with no sign-off that stands, so it changes nothing.`
+
+  it("lets a later sign-off by the same person replace their earlier one, and keeps both", () => {
+    const record = readRecord([
+      by(2, signoffEntry(SIGNOFF), "Reviewer A"), by(3, signoffEntry(SIGNOFF), "Reviewer B"), by(5, signoffEntry({ ...SIGNOFF, verdict: "noGo" }), "Reviewer A"),
+    ])
+    expect(record.signoffs.map(s => [s.rev, s.replaced ?? null])).toEqual([[2, { rev: 5, at: "2026-12-05T16:00:30.000Z" }], [3, null], [5, null]])
+    expect(record.problems).toEqual([])
+  })
+
+  it("keeps who made each sign-off as Azure DevOps names them, so two people with one name each keep their own", () => {
+    const twin: RecordEntry = { ...by(4, signoffEntry(SIGNOFF), "Reviewer A"), byId: "id-other", byLogin: "other@example.test" }
+    const record = readRecord([by(2, signoffEntry(SIGNOFF), "Reviewer A"), twin])
+    expect(record.signoffs.map(s => [s.byId, s.byLogin, s.replaced ?? null])).toEqual([
+      ["id-Reviewer A", "reviewer.a@example.test", null],
+      ["id-other", "other@example.test", null],
+    ])
+  })
+
+  it("replaces nothing when Azure DevOps does not say who made a sign-off by id", () => {
+    const record = readRecord([entry(2, signoffEntry(SIGNOFF)), entry(4, signoffEntry(SIGNOFF))])
+    expect(record.signoffs.map(s => s.replaced ?? null)).toEqual([null, null])
+  })
+
+  it("withdraws its author's sign-off that stands, with the reason, and keeps it on the list", () => {
+    const record = readRecord([by(2, signoffEntry(SIGNOFF), "Reviewer A"), by(5, signoffEntry(SIGNOFF), "Reviewer A"), by(7, withdrawal, "Reviewer A")])
+    expect(record.signoffs.map(s => [s.rev, s.replaced?.rev ?? null, s.withdrawn ?? null])).toEqual([
+      [2, 5, null],
+      [5, null, { rev: 7, at: "2026-12-07T16:00:30.000Z", reason: "Signed the wrong plan." }],
+    ])
+    expect(record.problems).toEqual([])
+  })
+
+  it("changes only its own author's sign-off, made before it, and says when it changes nothing", () => {
+    const record = readRecord([
+      by(1, withdrawal, "Reviewer A"), by(2, signoffEntry(SIGNOFF), "Reviewer A"), by(4, withdrawal, "Reviewer B"), by(6, withdrawal, "Reviewer A"), by(8, withdrawal, "Reviewer A"),
+    ])
+    expect(record.signoffs.map(s => s.withdrawn?.rev)).toEqual([6])
+    expect(record.problems).toEqual([nothing(1), nothing(4), nothing(8)])
+  })
+
+  it("withdraws nothing when Azure DevOps does not say who made it by id", () => {
+    const record = readRecord([entry(2, signoffEntry(SIGNOFF)), entry(4, withdrawal)])
+    expect(record.signoffs[0].withdrawn).toBeUndefined()
+    expect(record.problems).toEqual([nothing(4)])
+  })
+
+  it("leaves out a withdrawal it cannot read, with a problem", () => {
+    const record = readRecord([by(2, signoffEntry(SIGNOFF), "Reviewer A"), by(4, withdrawal.replace("Reason:", "Why:"), "Reviewer A")])
+    expect(record.signoffs[0].withdrawn).toBeUndefined()
+    expect(record.problems).toEqual(["The withdrawal in revision 4 of the plan's work item cannot be read, so it is left out."])
+  })
+})
+
 describe("the entries of a plan's work item", () => {
   it("keeps each revision that added a comment, with the time it was made and who made it", () => {
     const updates = [
@@ -178,8 +253,13 @@ describe("the entries of a plan's work item", () => {
     ]
     expect(entriesOf(updates)).toEqual([
       { rev: 2, at: "2026-12-02T15:30:00.123Z", by: "Reviewer B", html: "<p>Hello.</p>" },
-      { rev: 3, at: "2026-12-03T08:00:00.000Z", by: "Reviewer C", html: "<p>Again.</p>" },
+      { rev: 3, at: "2026-12-03T08:00:00.000Z", by: "Reviewer C", byLogin: "c@example.com", html: "<p>Again.</p>" },
     ])
+  })
+
+  it("keeps the id and sign-in name Azure DevOps gives for who made each entry", () => {
+    const update = { id: 5, rev: 5, revisedBy: { displayName: "Reviewer B", id: "id-b", uniqueName: "b@example.test" }, fields: { "System.History": { newValue: "<p>Mine.</p>" } } }
+    expect(entriesOf([update])).toEqual([{ rev: 5, at: "", by: "Reviewer B", byId: "id-b", byLogin: "b@example.test", html: "<p>Mine.</p>" }])
   })
 
   it("gives no time to a revision with no time of its change, since the time it was replaced is not when it was made", () => {
@@ -196,7 +276,9 @@ describe("the entry a save just wrote", () => {
 
   it("keeps the entry sent when the work item returned has no comment, and is null with no revision", () => {
     expect(writtenEntry({ rev: 3, fields: { "System.ChangedDate": "2026-12-07T18:00:00Z", "System.ChangedBy": "Reviewer C <c@example.com>" } }, "<p>Sent.</p>"))
-      .toEqual({ rev: 3, at: "2026-12-07T18:00:00.000Z", by: "Reviewer C", html: "<p>Sent.</p>" })
+      .toEqual({ rev: 3, at: "2026-12-07T18:00:00.000Z", by: "Reviewer C", byLogin: "c@example.com", html: "<p>Sent.</p>" })
+    const item = { rev: 4, fields: { "System.ChangedBy": { displayName: "Reviewer B", id: "id-b", uniqueName: "b@example.test" }, "System.History": "<p>Kept.</p>" } }
+    expect(writtenEntry(item, "<p>Sent.</p>")).toEqual({ rev: 4, at: "", by: "Reviewer B", byId: "id-b", byLogin: "b@example.test", html: "<p>Kept.</p>" })
     expect(writtenEntry({ fields: {} }, "<p>Sent.</p>")).toBeNull()
     expect(writtenEntry(null, "<p>Sent.</p>")).toBeNull()
   })

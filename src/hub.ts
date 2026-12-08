@@ -18,7 +18,7 @@ import {
   analyticsBase, bugIdsOf, bugsOf, caseLinksOf, childrenOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, planChoices, planIdOf, planInfoOf,
   pointsOf, readLayout, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, underTestOf, type StateCategories,
 } from "./adapt"
-import { criteriaEntry, historyPatch, signoffEntry } from "./audit"
+import { criteriaEntry, historyPatch, signoffEntry, withdrawalEntry } from "./audit"
 import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaDraft } from "./editor"
 import { isMissing, messageOf } from "./errors"
 import { fitChart } from "./fit"
@@ -32,7 +32,7 @@ import {
   type PageView, type SectionId, type TabId,
 } from "./render"
 import { entriesOf, readRecord, storedNotices, writtenEntry, type PlanRecord, type RecordEntry } from "./record"
-import { makeSignoff } from "./signoff"
+import { madeBy, makeSignoff, makeWithdrawal } from "./signoff"
 import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
 
 // The collections of the extension's data storage where versions before 2.0 kept one document per plan,
@@ -90,6 +90,8 @@ let chartWatch: ResizeObserver | null = null
 let layout: Layout = "page"
 let tab: TabId = "summary"
 let signoffDraft: PageView["signoff"]
+// The viewer's sign-off they are withdrawing, with the reason typed so far.
+let withdrawDraft: PageView["withdraw"]
 // How the viewer finds and sorts the cases, and the parts they opened, kept across drawings.
 let cases: CaseFilter = ANY_CASE
 // Whether the viewer asked to see every change in Since yesterday, kept until another plan opens.
@@ -444,10 +446,13 @@ function view(data: Loaded): PageView {
     workItemUrl: itemUrl(data),
     projectUrl: projectUrl(data),
     viewer: SDK.getUser().displayName ?? "",
+    viewerId: SDK.getUser().id ?? "",
+    viewerLogin: SDK.getUser().name ?? "",
     today: data.today,
     locale: navigator.language,
     timeZone: TIME_ZONE,
     signoff: signoffDraft,
+    withdraw: withdrawDraft,
     cases,
     sinceAll,
     open: [...opened],
@@ -566,18 +571,28 @@ function takeNewer(data: Loaded, draft: CriteriaDraft, entries: RecordEntry[], p
   drawEditor(draft, problems)
 }
 
-async function signOff(form: HTMLFormElement): Promise<void> {
+// Checks the sign-off form, then asks the viewer to check what the sign-off records before it is recorded.
+function signOff(form: HTMLFormElement): void {
   if (!loaded || !current || saving) return
   const values = new FormData(form)
   const role = String(values.get("role") ?? "")
   const note = String(values.get("note") ?? "")
+  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note }, new Date().toISOString(), current.gonogo.verdict, current.counts, current.review)
+  signoffDraft = made.signoff ? { role, note, problems: [], confirm: true } : { role, note, problems: made.problems }
+  draw(made.signoff ? '[data-form="signoff-confirm"] button[type="submit"]' : '[name="role"]')
+}
+
+// Records the sign-off the viewer checked, on the numbers as they stand now.
+async function recordSignoff(form: HTMLFormElement): Promise<void> {
+  if (!loaded || !current || saving || !signoffDraft) return
+  const { role, note } = signoffDraft
   const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note }, new Date().toISOString(), current.gonogo.verdict, current.counts, current.review)
   if (!made.signoff) {
     signoffDraft = { role, note, problems: made.problems }
     return draw('[name="role"]')
   }
   saving = true
-  busy(form, "Signing off")
+  busy(form, "Recording the sign-off")
   const data = loaded
   try {
     // Each sign-off is an entry of its own, so one made by someone else meanwhile is kept too.
@@ -587,6 +602,65 @@ async function signOff(form: HTMLFormElement): Promise<void> {
   } catch (error) {
     signoffDraft = { role, note, problems: [`The sign-off was not saved, because the plan's work item could not record it: ${messageOf(error)}`] }
     draw('[name="role"]')
+  } finally {
+    saving = false
+  }
+}
+
+// Whether the viewer's sign-off in this revision still stands on the record.
+const standsAsMine = (entries: RecordEntry[], rev: number) =>
+  readRecord(entries).signoffs.some(s => s.rev === rev && !s.replaced && !s.withdrawn && madeBy(s, SDK.getUser().id, SDK.getUser().name))
+
+const GONE = "Nothing was withdrawn, because your sign-off was replaced or withdrawn meanwhile. The list shows what changed it."
+
+// Withdraws the viewer's sign-off, with the reason they gave.
+async function withdraw(form: HTMLFormElement): Promise<void> {
+  if (!loaded || saving || !withdrawDraft) return
+  const { rev } = withdrawDraft
+  const reason = String(new FormData(form).get("reason") ?? "")
+  const made = makeWithdrawal({ name: SDK.getUser().displayName ?? "", reason })
+  if (!made.withdrawal) {
+    withdrawDraft = { rev, reason, problems: made.problems }
+    return draw('[name="reason"]')
+  }
+  saving = true
+  busy(form, "Withdrawing")
+  const data = loaded
+  const entry = withdrawalEntry(made.withdrawal)
+  let step: "reading" | "recording" = "reading"
+  try {
+    // Each try reads the record afresh and records the withdrawal only while the sign-off shown still
+    // stands, and the work item refuses it when it changed after that read.
+    for (let tries = 1; ; tries++) {
+      step = "reading"
+      const read = await readRecordNow(data)
+      if (!standsAsMine(read.entries, rev)) {
+        applyRecord(data, read.entries)
+        withdrawDraft = undefined
+        signoffDraft = { role: signoffDraft?.role ?? "", note: signoffDraft?.note ?? "", problems: [GONE] }
+        return draw('[name="role"]')
+      }
+      step = "recording"
+      try {
+        applyRecord(data, await recordOnPlan(data, entry, read))
+        break
+      } catch (error) {
+        const now = await readRecordNow(data).catch(() => null)
+        if (tries < 3 && now && now.rev !== read.rev) continue
+        throw error
+      }
+    }
+    withdrawDraft = undefined
+    draw('[data-action="print"]')
+  } catch (error) {
+    const why = messageOf(error)
+    withdrawDraft = {
+      rev, reason,
+      problems: [step === "reading"
+        ? `The sign-off was not withdrawn, because the record of the plan's work item could not be read: ${why}`
+        : `The sign-off was not withdrawn, because the plan's work item could not record it: ${why}`],
+    }
+    draw('[name="reason"]')
   } finally {
     saving = false
   }
@@ -672,6 +746,18 @@ function onClick(event: MouseEvent): void {
     drawEditor(draftOf(loaded.settings))
   } else if (action === "print") {
     window.print()
+  } else if (action === "signoff-back" && signoffDraft) {
+    signoffDraft = { ...signoffDraft, problems: [], confirm: false }
+    draw('[name="role"]')
+  } else if (action === "withdraw" && !saving) {
+    const rev = Number(button.dataset.rev)
+    if (!Number.isInteger(rev)) return
+    withdrawDraft = { rev, reason: "", problems: [] }
+    draw('[name="reason"]')
+  } else if (action === "withdraw-cancel" && withdrawDraft) {
+    const rev = withdrawDraft.rev
+    withdrawDraft = undefined
+    draw(`[data-action="withdraw"][data-rev="${rev}"]`)
   } else if (action === "cancel") {
     draw('[data-action="edit"]')
   } else if (action === "defaults") {
@@ -713,6 +799,7 @@ function findPlan(query: string): void {
 function choosePlan(planId: number): void {
   if (!Number.isInteger(planId) || planId <= 0) return
   signoffDraft = undefined
+  withdrawDraft = undefined
   cases = ANY_CASE
   sinceAll = false
   void keepPlanInUrl(planId)
@@ -748,7 +835,9 @@ function onSubmit(event: Event): void {
   const form = event.target as HTMLFormElement
   event.preventDefault()
   if (form.dataset.form === "criteria") void saveCriteria(form)
-  else if (form.dataset.form === "signoff") void signOff(form)
+  else if (form.dataset.form === "signoff") signOff(form)
+  else if (form.dataset.form === "signoff-confirm") void recordSignoff(form)
+  else if (form.dataset.form === "withdraw") void withdraw(form)
 }
 
 // Escape closes the exit criteria form, as Cancel does, wherever the focus is, and takes the viewer back
