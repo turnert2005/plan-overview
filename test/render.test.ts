@@ -221,11 +221,11 @@ describe("the go/no-go", () => {
     expect(mixed).toContain('<span class="po-hidden">Not met: </span>')
     expect(mixed).not.toMatch(/<span>(Not met|Met)<\/span>/)
     expect(mixed).toContain('<div class="po-actual"><span class="po-hidden">Met: </span>3 points fail.</div><div class="po-rule">At most 5 points fail.</div>')
-    expect(mixed).toContain('<div class="po-rule">Every Bug of severity 1 to 2 is Closed.</div>')
+    expect(mixed).toContain('<div class="po-rule">Every Bug of severity 1 to 2, or with no severity, is Closed.</div>')
   })
 
   it("links an unmet Bug criterion to each Bug that holds", () => {
-    const holds = /3 Bugs hold the go-live: <a href="https:\/\/example\.test\/items\/(20[138])"[^>]*>Bug \1<\/a>, <a href="https:\/\/example\.test\/items\/(20[138])"[^>]*>Bug \2<\/a> and <a href="https:\/\/example\.test\/items\/(20[138])"[^>]*>Bug \3<\/a>\./
+    const holds = /4 Bugs hold the go-live: <a href="https:\/\/example\.test\/items\/201"[^>]*>Bug 201<\/a>, <a href="https:\/\/example\.test\/items\/203"[^>]*>Bug 203<\/a>, <a href="https:\/\/example\.test\/items\/208"[^>]*>Bug 208<\/a> and 1 more, listed under What is needed\./
     expect(block).toMatch(holds)
     const many: PlanFacts = { ...samplePlan(), bugs: [201, 211, 212, 213, 214].map(id => ({ ...samplePlan().bugs[0], id, title: `Bug title ${id}` })) }
     expect(sectionOf(draw(many), "gonogo")).toMatch(/5 Bugs hold the go-live: (<a [^>]*>Bug \d+<\/a>, ){2}<a [^>]*>Bug \d+<\/a> and 2 more, listed under What is needed\./)
@@ -267,7 +267,7 @@ describe("the go/no-go", () => {
     expect(closed).not.toContain("No go")
     expect(closed).not.toContain("po-chip")
     expect(closed).toContain("Mon 11/23 to Wed 12/2. Iteration")
-    expect(closed).toContain("Every Bug of severity 1 to 2 is Closed.")
+    expect(closed).toContain("Every Bug of severity 1 to 2, or with no severity, is Closed.")
     expect(closed).toContain('<p class="po-pass">')
   })
 
@@ -310,7 +310,7 @@ describe("the What is needed band", () => {
   it("lists the Bugs that hold the go-live, the blocked cases and the retest queue, in that order", () => {
     const headings = [...band.matchAll(/<h3>([^<]+)</g)].map(m => m[1].trim())
     expect(headings).toEqual(["Bugs that hold the go-live", "Blocked cases", "Retest queue"])
-    expect(count(band, /<li>/g)).toBe(3 + 3 + 2)
+    expect(count(band, /<li>/g)).toBe(4 + 3 + 2)
   })
 
   it("says which linked work item a Bug that holds is under", () => {
@@ -409,7 +409,7 @@ describe("the sections", () => {
     expect([...found.matchAll(/<tr><td class="po-bugtitle"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([201, 203, 202, 208, 205, 204])
     expect(found).toContain("Tue 12/8")
     expect(found).toContain("Pay by saved card")
-    expect(count(found, /<span>Holds<\/span>/g)).toBe(3)
+    expect(count(found, /<span>Holds<\/span>/g)).toBe(4)
   })
 
   it("counts as found a Bug whose parent is a work item linked to the plan, and names that work item", () => {
@@ -666,7 +666,7 @@ describe("the tab view", () => {
 
   it("counts the open Bugs found, the retest queue and the blocked points on their tabs, each badge naming what it counts, with a warning sign when a Bug holds the go-live", () => {
     const html = draw(samplePlan(), { layout: "tabs" })
-    const bugs = "5 open Bugs found by this plan. 3 hold the go-live."
+    const bugs = "5 open Bugs found by this plan. 4 hold the go-live."
     expect(html).toContain(`>Bugs <span class="po-badge po-badge-alert" title="${bugs}" aria-hidden="true"><svg class="po-badge-icon" `)
     expect(html).toContain(`</svg>5</span><span class="po-hidden">, ${bugs}</span></button>`)
     expect(html).toContain('>Retest queue <span class="po-badge" title="2 points wait for a retest." aria-hidden="true">2</span><span class="po-hidden">, 2 points wait for a retest.</span></button>')
@@ -718,7 +718,7 @@ describe("a plan with one build and one configuration", () => {
 describe("the sign-off sheet", () => {
   it("prints the plan, the verdict, the criteria, the counts, the sign-offs and lines to sign on", () => {
     const sheet = page.slice(page.indexOf('<div class="po-print">'))
-    for (const words of ["Sign-off sheet", "Checkout release", "Printed Thu 12/3.", "Verdict: No go.", "Every Bug of severity 1 to 2 is Closed.", "6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable", "Reviewer A", "Signature"]) {
+    for (const words of ["Sign-off sheet", "Checkout release", "Printed Thu 12/3.", "Verdict: No go.", "Every Bug of severity 1 to 2, or with no severity, is Closed.", "6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable", "Reviewer A", "Signature"]) {
       expect(sheet).toContain(words)
     }
     const past = draw(withPlan({ endDate: "2026-12-01" }))

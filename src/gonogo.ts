@@ -43,13 +43,16 @@ function untestedWords(counts: Counts): string | null {
   return counts.total === counts.notApplicable ? "Every point of the plan is not applicable." : null
 }
 
-// No Bug of severity 1 or 2 that is not Closed and no point not run, so an untested plan is not Go,
-// and Bugs in Resolved wait for a retest.
+// The defaults fail closed: no Bug of severity 1 or 2, or with no severity, that is not Closed, and no
+// point not run, failed or blocked, so neither an untested plan nor a failing one is Go. Bugs in
+// Resolved wait for a retest.
 export const DEFAULT_SETTINGS: PlanSettings = Object.freeze({
   version: 1,
   criteria: Object.freeze([
     Object.freeze({ kind: "openBugs", maxSeverity: 2 }),
     Object.freeze({ kind: "notRun", atMost: 0 }),
+    Object.freeze({ kind: "failed", atMost: 0 }),
+    Object.freeze({ kind: "blocked", atMost: 0 }),
   ]) as Criterion[],
   readyForRetest: "Resolved",
 }) as PlanSettings
@@ -65,10 +68,11 @@ export function isClosed(bug: Bug): boolean {
   return bug.stateCategory === "Completed" || bug.stateCategory === "Removed"
 }
 
-// A Bug holds the go-live when its severity is at or above the level and it is not Closed. With no
-// level, because the plan has no Bug criterion, no Bug holds.
+// A Bug holds the go-live when it is not Closed and its severity is at or above the level, or it has
+// no severity, since a Bug nobody rated may be the worst. With no level, because the plan has no Bug
+// criterion, no Bug holds.
 export function holdsGoLive(bug: Bug, maxSeverity: number | null): boolean {
-  return maxSeverity !== null && bug.severity !== null && bug.severity <= maxSeverity && !isClosed(bug)
+  return maxSeverity !== null && !isClosed(bug) && (bug.severity === null || bug.severity <= maxSeverity)
 }
 
 // The widest level of the plan's Bug criteria, so a Bug that fails any of them holds.
@@ -92,7 +96,7 @@ function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[]): C
       return {
         criterion,
         met: holding === 0,
-        rule: `Every Bug of severity ${levels} is Closed.`,
+        rule: `Every Bug of severity ${levels}, or with no severity, is Closed.`,
         actual: holding === 0 ? "No Bug holds the go-live." : `${holding} ${holding === 1 ? "Bug holds" : "Bugs hold"} the go-live.`,
       }
     }

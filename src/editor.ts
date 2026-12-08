@@ -35,7 +35,7 @@ const MAX_STATE = 128
 export const FIRST_FIELD = 'select, input:not([type="hidden"])'
 
 const KINDS: Record<Criterion["kind"], { label: string; field: string; min: number; max?: number; step: string }> = {
-  openBugs: { label: "Every Bug of severity 1 to N is Closed", field: "maxSeverity", min: 1, max: 4, step: "1" },
+  openBugs: { label: "Every Bug of severity 1 to N, or with no severity, is Closed", field: "maxSeverity", min: 1, max: 4, step: "1" },
   passRate: { label: "At least N% of the points pass", field: "atLeast", min: 0, max: 100, step: "any" },
   failed: { label: "At most N points fail", field: "atMost", min: 0, step: "1" },
   blocked: { label: "At most N points are blocked", field: "atMost", min: 0, step: "1" },

@@ -57,10 +57,17 @@ describe("a Bug that holds the go-live", () => {
     expect(holdsGoLive(bug(1, 2, "Closed", "Completed"), 2)).toBe(false)
   })
 
-  it("does not hold below the level, without a severity, or with no Bug criterion", () => {
+  it("holds with no severity at any level, until it is Closed", () => {
+    expect(holdsGoLive(bug(1, null, "Active", "InProgress"), 2)).toBe(true)
+    expect(holdsGoLive(bug(1, null, "To Do", "Proposed"), 1)).toBe(true)
+    expect(holdsGoLive(bug(1, null, "Resolved", "Resolved"), 4)).toBe(true)
+    expect(holdsGoLive(bug(1, null, "Done", "Completed"), 2)).toBe(false)
+  })
+
+  it("does not hold below the level, or with no Bug criterion", () => {
     expect(holdsGoLive(bug(1, 3, "Active", "InProgress"), 2)).toBe(false)
-    expect(holdsGoLive(bug(1, null, "Active", "InProgress"), 2)).toBe(false)
     expect(holdsGoLive(bug(1, 1, "Active", "InProgress"), null)).toBe(false)
+    expect(holdsGoLive(bug(1, null, "Active", "InProgress"), null)).toBe(false)
   })
 
   it("takes its level from the widest Bug criterion of the plan", () => {
@@ -77,16 +84,37 @@ describe("the go/no-go", () => {
     const result = goNoGo(DEFAULT_SETTINGS, counts({ passed: 10 }), open)
     expect(result.verdict).toBe("noGo")
     expect(result.criteria).toEqual([
-      { criterion: { kind: "openBugs", maxSeverity: 2 }, met: false, rule: "Every Bug of severity 1 to 2 is Closed.", actual: "1 Bug holds the go-live." },
+      { criterion: { kind: "openBugs", maxSeverity: 2 }, met: false, rule: "Every Bug of severity 1 to 2, or with no severity, is Closed.", actual: "1 Bug holds the go-live." },
       { criterion: { kind: "notRun", atMost: 0 }, met: true, rule: "Every point has run.", actual: "All 10 points have run." },
+      { criterion: { kind: "failed", atMost: 0 }, met: true, rule: "No point fails.", actual: "None of the 10 points fails." },
+      { criterion: { kind: "blocked", atMost: 0 }, met: true, rule: "No point is blocked.", actual: "None of the 10 points is blocked." },
     ])
   })
 
   it("is No go under the default on a plan that has not run, even with no Bug", () => {
     const result = goNoGo(DEFAULT_SETTINGS, counts({ notRun: 10 }), [])
     expect(result.verdict).toBe("noGo")
-    expect(result.criteria.map(c => c.met)).toEqual([true, false])
+    expect(result.criteria.map(c => c.met)).toEqual([true, false, true, true])
     expect(result.criteria[1].actual).toBe("10 points are not run.")
+  })
+
+  it("is No go under the default when every point failed or was blocked, even with no Bug", () => {
+    const result = goNoGo(DEFAULT_SETTINGS, counts({ failed: 2, blocked: 1 }), [])
+    expect(result.verdict).toBe("noGo")
+    expect(result.criteria.map(c => [c.rule, c.actual, c.met])).toEqual([
+      ["Every Bug of severity 1 to 2, or with no severity, is Closed.", "No Bug holds the go-live.", true],
+      ["Every point has run.", "All 3 points have run.", true],
+      ["No point fails.", "2 points fail.", false],
+      ["No point is blocked.", "1 point is blocked.", false],
+    ])
+  })
+
+  it("is No go under the default when an open Bug has no severity, as an Issue of a Basic project has none", () => {
+    const issue = bug(68, null, "To Do", "Proposed")
+    const result = goNoGo(DEFAULT_SETTINGS, counts({ passed: 3 }), [issue])
+    expect(result.verdict).toBe("noGo")
+    expect(result.criteria[0]).toMatchObject({ met: false, actual: "1 Bug holds the go-live." })
+    expect(goNoGo(DEFAULT_SETTINGS, counts({ passed: 3 }), [bug(68, null, "Done", "Completed")]).verdict).toBe("go")
   })
 
   it("is Go when every criterion is met", () => {
@@ -105,7 +133,7 @@ describe("the go/no-go", () => {
       { kind: "notRun", atMost: 0 },
     ]), plan, open)
     expect(result.criteria.map(c => [c.rule, c.actual, c.met])).toEqual([
-      ["Every Bug of severity 1 is Closed.", "No Bug holds the go-live.", true],
+      ["Every Bug of severity 1, or with no severity, is Closed.", "No Bug holds the go-live.", true],
       ["At least 60% of the points pass.", "63% of the points pass.", true],
       ["No point fails.", "2 points fail.", false],
       ["At most 1 point is blocked.", "1 point is blocked.", true],
@@ -140,7 +168,11 @@ describe("the go/no-go", () => {
   it("says no point applies when the plan has none, beside the untested line", () => {
     const result = goNoGo(DEFAULT_SETTINGS, counts({ notApplicable: 3 }), [])
     expect(result.untested).toBe("Every point of the plan is not applicable.")
-    expect(result.criteria[1]).toMatchObject({ rule: "Every point has run.", actual: "No point applies.", met: true })
+    expect(result.criteria.slice(1).map(c => [c.rule, c.actual, c.met])).toEqual([
+      ["Every point has run.", "No point applies.", true],
+      ["No point fails.", "No point applies.", true],
+      ["No point is blocked.", "No point applies.", true],
+    ])
   })
 
   it("counts two Bugs that hold in the plural", () => {
@@ -173,12 +205,22 @@ describe("reading a team's saved settings", () => {
     expect(readPlanSettings(null)).toEqual({ settings: DEFAULT_SETTINGS, problems: [] })
   })
 
-  it("has the default criteria of no open Bug of severity 1 or 2 and no point not run, and Resolved as ready for retest", () => {
+  it("has default criteria that fail closed: no open Bug of severity 1 or 2 or with no severity, and no point not run, failed or blocked", () => {
     expect(DEFAULT_SETTINGS).toEqual({
       version: 1,
-      criteria: [{ kind: "openBugs", maxSeverity: 2 }, { kind: "notRun", atMost: 0 }],
+      criteria: [
+        { kind: "openBugs", maxSeverity: 2 },
+        { kind: "notRun", atMost: 0 },
+        { kind: "failed", atMost: 0 },
+        { kind: "blocked", atMost: 0 },
+      ],
       readyForRetest: "Resolved",
     })
+  })
+
+  it("keeps a team's own saved criteria in place of the defaults", () => {
+    const old = { version: 1, criteria: [{ kind: "openBugs", maxSeverity: 2 }, { kind: "notRun", atMost: 0 }], readyForRetest: "Resolved" }
+    expect(readPlanSettings(old)).toEqual({ settings: old, problems: [] })
   })
 
   it("reads a good document and ignores the storage fields", () => {

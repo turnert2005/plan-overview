@@ -34,7 +34,7 @@ describe("the draft of the criteria", () => {
       readyForRetest: "Ready for test",
     })
     expect(draftOf(DEFAULT_SETTINGS)).toEqual({
-      rows: [{ kind: "openBugs", value: "2" }, { kind: "notRun", value: "0" }],
+      rows: [{ kind: "openBugs", value: "2" }, { kind: "notRun", value: "0" }, { kind: "failed", value: "0" }, { kind: "blocked", value: "0" }],
       readyForRetest: "Resolved",
     })
   })

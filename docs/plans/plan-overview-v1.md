@@ -145,8 +145,8 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - A Bug is Closed when its state is in the Completed or Removed category of its type, so a Resolved Bug still holds until it is Closed.
 - Decision 40 keeps a Bug closed without a fix holding until a waiver is on the record, once built.
 - A Bug's severity is the number at the start of its Severity value, so `2 - High` is 2.
-- A Bug holds the go-live when its severity is at or above the criterion's level and it is not Closed.
-- A Bug with no Severity value does not hold the go-live.
+- A Bug holds the go-live when it is not Closed and its severity is at or above the criterion's level.
+- A Bug with no Severity value holds the go-live at any level until it is Closed, so in a Basic project every open Issue holds.
 - Of several Bug criteria, the widest level decides which Bugs hold, and with no Bug criterion no Bug holds.
 - A test point's outcome sorts into passed, failed, blocked, not run or not applicable.
 - A case's pass rate counts its results that passed out of its results that passed, failed or were blocked.
@@ -179,13 +179,13 @@ A team sets its exit criteria once per plan, and everyone who opens the plan see
 
 | Kind | Met when |
 | --- | --- |
-| `openBugs` | No Bug of the plan at `maxSeverity` or above holds the go-live. |
+| `openBugs` | No Bug of the plan at `maxSeverity` or above, or with no severity, holds the go-live. |
 | `passRate` | At least `atLeast` percent of the plan's applicable points passed. |
 | `failed` | At most `atMost` points failed. |
 | `blocked` | At most `atMost` points are blocked. |
 | `notRun` | At most `atMost` points are not run. |
 
-The default criteria are `{ kind: "openBugs", maxSeverity: 2 }` and `{ kind: "notRun", atMost: 0 }`.
+The default criteria are `{ kind: "openBugs", maxSeverity: 2 }`, `{ kind: "notRun", atMost: 0 }`, `{ kind: "failed", atMost: 0 }` and `{ kind: "blocked", atMost: 0 }`, so a plan that fails or blocks any point is No go.
 
 ## Storage
 
@@ -284,7 +284,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 42 | Send the Claude sessions that asked for the change the version and the commit. | Done 2026-12-06 for the session that asked for the page, since the other session that asked was no longer running. |
 | 43 | Apply the retest rule to the blocked list and show a plan set Inactive as Closed, as decisions 36 and 37 rule. | Done 2026-12-06 in code, as version 1.5.0. |
 | 44 | Publish a dev copy of 1.5.0 to the sandbox and retake the Bugs listing screenshot from it. | Done 2026-12-06 in commit `81cbd60`. |
-| 45 | Make the default exit criteria fail closed and let a Bug with no severity hold, as decision 39 rules, for P3-1. | In progress. |
+| 45 | Make the default exit criteria fail closed and let a Bug with no severity hold, as decision 39 rules, for P3-1. | Done 2026-12-07 in code, with its live check on plan 66 waiting on the release 1 dev copy. |
 | 46 | Keep each change to the criteria and each sign-off on the record of the plan's work item, with storage as a cache that never decides the verdict, as decision 38 rules, for P5-1, P5-2, P5-5 and P5-8. | Open. |
 | 47 | Prove live that no stored document holds a name, a role or a note, by one read of each collection with the sandbox owner account, for P5-2. | Open. |
 | 48 | Add a criterion that no outcome waits for review and put it in the defaults, as decision 39 rules, for P3-2. | Open. |
@@ -485,3 +485,4 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-06 | A plan with neither document saved would log one 404 for each read, two in all, so that is the probable cause, which the failing address would confirm, and the page needs no change for it. |
 | 2026-12-07 | Tasks 45 to 61 act on each finding of the review of 2026-12-07, in two releases, with each fix proven by a unit test and a live check in the sandbox. |
 | 2026-12-07 | A finding Scott accepts in place of a fix is recorded here in Scott's own words. |
+| 2026-12-07 | In the sample plan, Bug 205 has no severity and now holds the go-live, so the listing screenshots and the words about the defaults change with release 1. |

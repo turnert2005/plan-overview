@@ -25,7 +25,7 @@ describe("the overview of the sample plan", () => {
     expect(o.counts).toEqual({ passed: 6, failed: 3, blocked: 3, notRun: 1, notApplicable: 1, total: 14 })
     expect(o.passPercent).toBe(46)
     expect(o.gonogo.verdict).toBe("noGo")
-    expect(o.holding.map(b => b.bug.id)).toEqual([201, 203, 208])
+    expect(o.holding.map(b => b.bug.id)).toEqual([201, 203, 208, 205])
   })
 
   it("ranks every Bug and fills what is needed", () => {

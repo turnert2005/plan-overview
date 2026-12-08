@@ -52,7 +52,8 @@ describe("the entry for a change to the exit criteria", () => {
     expect(criteriaEntry(DEFAULT_SETTINGS)).toBe(
       "<p><b>Test Plan Overview exit criteria changed.</b></p>" +
       "<p>The plan is a Go when every criterion is met:</p>" +
-      "<ul><li>Every Bug of severity 1 to 2 is Closed.</li><li>Every point has run.</li></ul>" +
+      "<ul><li>Every Bug of severity 1 to 2, or with no severity, is Closed.</li><li>Every point has run.</li>" +
+      "<li>No point fails.</li><li>No point is blocked.</li></ul>" +
       "<p>A Bug in Resolved puts its failed or blocked cases in the retest queue.</p>",
     )
   })
