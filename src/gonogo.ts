@@ -50,7 +50,8 @@ function untestedWords(counts: Counts): string | null {
 
 // The defaults fail closed: no Bug of severity 1 or 2, or with no severity, that is not Closed, no
 // point not run, failed or blocked, and no outcome waiting for review, so neither an untested plan, a
-// failing one nor one whose outcomes nobody has reviewed is Go. Bugs in Resolved wait for a retest.
+// failing one nor one whose outcomes nobody has reviewed is Go. Bugs in Resolved wait for a retest, and
+// a project's own defaults take the state of its Bug types instead, as defaultsFor says.
 export const DEFAULT_SETTINGS: PlanSettings = Object.freeze({
   version: 1,
   criteria: Object.freeze([
@@ -62,6 +63,12 @@ export const DEFAULT_SETTINGS: PlanSettings = Object.freeze({
   ]) as Criterion[],
   readyForRetest: "Resolved",
 }) as PlanSettings
+
+// The defaults for a project whose Bugs wait for a retest in the given state, or in none when it is "".
+export function defaultsFor(readyForRetest: string): PlanSettings {
+  if (readyForRetest === DEFAULT_SETTINGS.readyForRetest) return DEFAULT_SETTINGS
+  return Object.freeze({ ...DEFAULT_SETTINGS, readyForRetest }) as PlanSettings
+}
 
 // The number at the start of a Severity value, so "2 - High" is 2.
 export function severityOf(value: unknown): number | null {

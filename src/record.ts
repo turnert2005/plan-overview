@@ -182,10 +182,11 @@ const standingOf = (signoffs: RecordSignoff[], byId: string | undefined) =>
   byId ? signoffs.filter(s => s.byId === byId && !s.replaced && !s.withdrawn) : []
 
 // The criteria and sign-offs on the record. The latest change to the criteria decides them, and when
-// it cannot be read the defaults apply, since an earlier change may be the one it undid. A sign-off
-// replaces the earlier one of the same account that stands, and a withdrawal withdraws it, as told by
-// the account id Azure DevOps writes on each revision, never by the name typed in the entry.
-export function readRecord(entries: readonly RecordEntry[]): PlanRecord {
+// it cannot be read the defaults apply, the project's own when the page gives them, since an earlier
+// change may be the one it undid. A sign-off replaces the earlier one of the same account that stands,
+// and a withdrawal withdraws it, as told by the account id Azure DevOps writes on each revision, never
+// by the name typed in the entry.
+export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettings = DEFAULT_SETTINGS): PlanRecord {
   const history: PlanSettings[] = []
   const signoffs: RecordSignoff[] = []
   const problems: string[] = []
@@ -217,7 +218,7 @@ export function readRecord(entries: readonly RecordEntry[]): PlanRecord {
     }
   }
   if (latest && !latest.settings) problems.unshift("The latest change to the exit criteria on the plan's work item cannot be read, so the default criteria apply.")
-  return { settings: latest?.settings ?? DEFAULT_SETTINGS, criteriaRev: latest?.rev ?? null, history, signoffs, problems }
+  return { settings: latest?.settings ?? defaults, criteriaRev: latest?.rev ?? null, history, signoffs, problems }
 }
 
 type FieldUpdates = Record<string, { newValue?: unknown } | undefined>

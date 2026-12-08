@@ -4,8 +4,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  analyticsBase, bugIdsOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, personOf,
-  planChoices, planIdOf, planInfoOf, pointsOf, readLayout, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
+  analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, personOf,
+  planChoices, planIdOf, planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
   underTestOf,
 } from "../src/adapt"
 import type { Bug, Result } from "../src/model"
@@ -222,6 +222,33 @@ describe("Bugs", () => {
     expect(stateCategoryOf("Defect", "Resolved", new Map())).toBe("Resolved")
     expect(stateCategoryOf("Defect", "New", new Map())).toBe("Proposed")
     expect(stateCategoryOf("Defect", "Active", new Map())).toBe("InProgress")
+  })
+
+  // The Bug types of the processes Microsoft ships, with each state's category as Azure DevOps gives it.
+  const AGILE = new Map([["Bug", new Map([["New", "Proposed"], ["Active", "InProgress"], ["Resolved", "Resolved"], ["Closed", "Completed"]])]])
+  const SCRUM = new Map([["Bug", new Map([["New", "Proposed"], ["Approved", "Proposed"], ["Committed", "InProgress"], ["Done", "Completed"], ["Removed", "Removed"]])]])
+  const BASIC = new Map([["Issue", new Map([["To Do", "Proposed"], ["Doing", "InProgress"], ["Done", "Completed"]])]])
+
+  it("takes the default retest state from the first state in the Resolved category of the project's Bug types", () => {
+    expect(readyStateOf(["Bug"], AGILE)).toBe("Resolved")
+    expect(readyStateOf(["Bug"], SCRUM)).toBe("")
+    expect(readyStateOf(["Issue"], BASIC)).toBe("")
+    const custom = new Map([...AGILE, ["Defect", new Map([["Open", "Proposed"], ["Ready for retest", "Resolved"], ["Fixed", "Resolved"]])]])
+    expect(readyStateOf(["Defect", "Bug"], custom)).toBe("Ready for retest")
+    expect(readyStateOf(["Bug", "Defect"], custom)).toBe("Resolved")
+  })
+
+  it("keeps Resolved as the default retest state when the page could not read every Bug type's states", () => {
+    expect(readyStateOf(["Bug"], new Map())).toBe("Resolved")
+    expect(readyStateOf(["Bug", "Issue"], BASIC)).toBe("Resolved")
+  })
+
+  it("lists every state of the project's Bug types once, in the types' order, or nothing when one type's states could not be read", () => {
+    const both = new Map([...SCRUM, ["Defect", new Map([["New", "Proposed"], ["Triage", "InProgress"], ["Done", "Completed"]])]])
+    expect(bugStatesOf(["Bug", "Defect"], both)).toEqual(["New", "Approved", "Committed", "Done", "Removed", "Triage"])
+    expect(bugStatesOf(["Defect", "Bug"], both)).toEqual(["New", "Triage", "Done", "Approved", "Committed", "Removed"])
+    expect(bugStatesOf(["Bug", "Issue"], SCRUM)).toBeNull()
+    expect(bugStatesOf([], new Map())).toBeNull()
   })
 
   it("reads each Bug with its severity, state, owner, target date and cases, and leaves out what is not a Bug", () => {

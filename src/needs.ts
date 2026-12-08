@@ -65,7 +65,7 @@ export function rankBugs(bugs: readonly Bug[], points: readonly Point[], holding
     b.held - a.held || Number(isClosed(a.bug)) - Number(isClosed(b.bug)) || severity(a.bug) - severity(b.bug) || a.bug.id - b.bug.id)
 }
 
-const sameState = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+export const sameState = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 // The points whose results are associated with each Bug, by the Bug's id and then by case.
 export type BugPoints = Map<number, Map<number, Point[]>>
@@ -96,6 +96,7 @@ function isPointsBug(bug: Bug, p: Point, pinned: BugPoints): boolean {
 // Each failed or blocked point with a Bug of its own in the ready-for-retest state, owned by the
 // point's tester, in the plan's order.
 export function retestQueue(points: readonly Point[], bugs: readonly Bug[], readyForRetest: string, results: readonly Result[]): RetestRow[] {
+  if (!readyForRetest.trim()) return []
   const pinned = bugPoints(points, results)
   const rows: RetestRow[] = []
   for (const p of points.filter(isHeld)) {
@@ -103,6 +104,17 @@ export function retestQueue(points: readonly Point[], bugs: readonly Bug[], read
     if (ready.length) rows.push({ caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, outcome: p.outcome, bugs: ready, owner: p.tester })
   }
   return rows
+}
+
+// Why the retest queue stays empty whatever the Bugs do, or null: the plan names no ready-for-retest
+// state, or one that none of the project's Bug states is. With no list of those states, the page
+// cannot tell the second.
+export function retestProblem(readyForRetest: string, bugStates: readonly string[] | null): string | null {
+  if (!readyForRetest.trim()) {
+    return "The project's Bug types have no state in the Resolved category, so the retest queue stays empty until the exit criteria name a Bug state for it."
+  }
+  if (!bugStates || bugStates.some(s => sameState(s, readyForRetest))) return null
+  return `The project's Bug types have no state named ${readyForRetest.trim()}, so the retest queue stays empty until the exit criteria name one they have.`
 }
 
 // Each blocked point and what it waits on: its open Bugs, each owned by the Bug's assignee, or with

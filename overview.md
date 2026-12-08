@@ -67,7 +67,9 @@ A plan whose criteria were saved before 2.0 keeps them as saved, so its Bug crit
 A Bug counts as Closed when its state is in the Completed or Removed category, so the rule fits any process.
 A Bug holds the go-live only when a test result of this plan is associated with it, or when its parent is a work item linked to the plan.
 A Bug that the cases test or relate to, such as a fix delivered as a Bug or a defect found in production, is listed under test and does not hold it.
-The Bug state that puts a case in the retest queue is a setting, Resolved by default.
+The Bug state that puts a case in the retest queue is a setting, chosen from the states of the project's Bug types.
+By default it is their state in the Resolved category, and a Scrum or Basic project, which has none, sets one in the exit criteria.
+When the setting names no state the project has, the retest queue says why it stays empty.
 
 ![The exit criteria editor with the two default criteria](images/screenshot-criteria-dark.png)
 

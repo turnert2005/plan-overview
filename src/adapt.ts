@@ -256,6 +256,25 @@ export function stateCategoryOf(type: string, state: string, categories: StateCa
   return "InProgress"
 }
 
+// The state a Bug waits in for a retest when the plan's criteria name none: the first state in the
+// Resolved category of the project's Bug types, in their order, or "" when they have none. When the
+// page could not read every type's states, it is Resolved, as in the processes Microsoft ships.
+export function readyStateOf(types: Iterable<string>, categories: StateCategories): string {
+  const read = [...types].map(type => categories.get(type))
+  for (const states of read) for (const [state, category] of states ?? []) if (category === "Resolved") return state
+  return read.length && read.every(Boolean) ? "" : "Resolved"
+}
+
+// Every state of the project's Bug types once, in the types' order, or null when the page could not
+// read every type's states, so it cannot tell a state the project lacks.
+export function bugStatesOf(types: Iterable<string>, categories: StateCategories): string[] | null {
+  const read = [...types].map(type => categories.get(type))
+  if (!read.length || !read.every(Boolean)) return null
+  const states: string[] = []
+  for (const type of read) for (const state of type!.keys()) if (!states.includes(state)) states.push(state)
+  return states
+}
+
 type BugReader = (
   items: readonly (WorkItemLike | null)[],
   bugTypes: ReadonlySet<string>,

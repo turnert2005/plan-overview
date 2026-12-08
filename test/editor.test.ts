@@ -170,7 +170,47 @@ describe("the form", () => {
     const evil = `<img src=x onerror=alert(1)> "q"`
     const drawn = editorHtml({ rows: [{ kind: "failed", value: evil }], readyForRetest: evil }, { planName: evil, states: [evil], problems: [evil] })
     expect(drawn).not.toContain("<img")
+    expect(editorHtml({ rows: [], readyForRetest: evil }, { planName: evil, states: [evil, "New"], known: true, problems: [] })).not.toContain("<img")
+    expect(editorHtml({ rows: [], readyForRetest: evil }, { planName: evil, states: ["New"], known: true, problems: [] })).not.toContain("<img")
     expect(drawn).not.toMatch(/[\u2013\u2014]/)
     expect(html).not.toMatch(/[\u2013\u2014]/)
+  })
+})
+
+describe("the ready-for-retest state, when the page read every state of the project's Bug types", () => {
+  const KNOWN = { ...VIEW, known: true }
+  const row = [{ kind: "failed", value: "0" }]
+
+  it("is chosen from those states only", () => {
+    const html = editorHtml(draftOf(DEFAULT_SETTINGS), KNOWN)
+    expect(html).toContain('<select name="ready"><option value="New">New</option><option value="Active">Active</option>' +
+      '<option value="Resolved" selected>Resolved</option><option value="Closed">Closed</option></select>')
+    expect(html).not.toContain('name="ready" type="text"')
+    expect(html).not.toContain("<datalist")
+    expect(readDraft(formValues(html))).toEqual(draftOf(DEFAULT_SETTINGS))
+  })
+
+  it("asks for a choice when the defaults name no state", () => {
+    const html = editorHtml({ ...draftOf(DEFAULT_SETTINGS), readyForRetest: "" }, KNOWN)
+    expect(html).toContain('<select name="ready"><option value="" selected>Choose a Bug state</option><option value="New">New</option>')
+    expect(readDraft(formValues(html)).readyForRetest).toBe("")
+  })
+
+  it("shows a saved state that no Bug type has as such, so a save without a change is refused", () => {
+    const html = editorHtml(draftOf(SETTINGS), KNOWN)
+    expect(html).toContain('<option value="Ready for test" selected>Ready for test, a state no Bug type of the project has</option>')
+    expect(html.match(/ selected>/g)!.length).toBe(4)
+  })
+
+  it("refuses a state no Bug type has, and saves the project's own spelling of one it has", () => {
+    expect(settingsOf({ rows: row, readyForRetest: "Ready for retest" }, VIEW.states)).toEqual({
+      settings: null, problems: ["The project's Bug types have no state named Ready for retest, so choose one they have."], invalid: ["ready"],
+    })
+    expect(settingsOf({ rows: row, readyForRetest: " resolved " }, VIEW.states).settings?.readyForRetest).toBe("Resolved")
+  })
+
+  it("takes the state as typed when the page could not read the project's Bug states", () => {
+    expect(settingsOf({ rows: row, readyForRetest: "Ready for retest" }).settings?.readyForRetest).toBe("Ready for retest")
+    expect(settingsOf({ rows: row, readyForRetest: "Ready for retest" }, null).settings?.readyForRetest).toBe("Ready for retest")
   })
 })

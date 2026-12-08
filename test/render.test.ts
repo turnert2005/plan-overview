@@ -4,11 +4,12 @@
 
 import { describe, expect, it } from "vitest"
 
-import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
+import { DEFAULT_SETTINGS, defaultsFor, type PlanSettings } from "../src/gonogo"
 import type { Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
 import { ANY_CASE, caseTable, pageHtml, PLAN_FIND_FROM, planMatchWords, planOptionsHtml, plansMatching, SECTIONS, TABS, type CaseFilter, type PageView, type TabId } from "../src/render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "../src/sample"
+import { escapeHtml } from "../src/words"
 
 const VIEW: PageView = {
   layout: "page",
@@ -515,6 +516,25 @@ describe("the sections", () => {
     const retest = sectionOf(page, "retest")
     expect(retest).toContain("Failed or blocked cases whose Bug is Resolved, ready for a retest. A Bug a test found is retested only on the configurations where it was found.")
     expect(count(retest, /<tr><td>/g)).toBe(2)
+  })
+
+  it("says why the retest queue stays empty when the project's Bug types have no state for it, in its section and in the band", () => {
+    const scrum: PlanFacts = { ...samplePlan(), bugStates: ["New", "Approved", "Committed", "Done", "Removed"] }
+    const html = draw(scrum, {}, defaultsFor(""))
+    const words = escapeHtml("The project's Bug types have no state in the Resolved category, so the retest queue stays empty until the exit criteria name a Bug state for it.")
+    expect(sectionOf(html, "retest")).toContain(`<p class="po-notes">${words}</p>`)
+    expect(sectionOf(html, "retest")).toContain("Failed or blocked cases whose Bug is in the state the exit criteria name for a retest.")
+    expect(sectionOf(html, "retest")).not.toContain("No case waits for a retest.")
+    expect(sectionOf(html, "needs")).toContain(`<p class="po-notes">${words}</p>`)
+  })
+
+  it("says why the retest queue stays empty when the plan names a state no Bug type has, and says nothing when one has it", () => {
+    const agile: PlanFacts = { ...samplePlan(), bugStates: ["New", "Active", "Resolved", "Closed"] }
+    const typo = draw(agile, {}, { ...DEFAULT_SETTINGS, readyForRetest: "Ready <for> retest" })
+    const words = "The project&#39;s Bug types have no state named Ready &lt;for&gt; retest, so the retest queue stays empty until the exit criteria name one they have."
+    expect(sectionOf(typo, "retest")).toContain(`<p class="po-notes">${words}</p>`)
+    expect(sectionOf(typo, "needs")).toContain(`<p class="po-notes">${words}</p>`)
+    for (const html of [draw(agile), page]) expect(html).not.toContain("stays empty until")
   })
 
   it("lists each blocked case, what it waits on and who owns that", () => {

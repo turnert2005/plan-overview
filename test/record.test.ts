@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest"
 
 import { criteriaEntry, signoffEntry, withdrawalEntry } from "../src/audit"
-import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
+import { DEFAULT_SETTINGS, defaultsFor, type PlanSettings } from "../src/gonogo"
 import type { Counts } from "../src/model"
 import { entriesOf, entryBlocks, readCriteriaEntry, readRecord, readSignoffEntry, readWithdrawalEntry, storedNotices, writtenEntry, type RecordEntry } from "../src/record"
 import type { Signoff } from "../src/signoff"
@@ -135,6 +135,12 @@ describe("an entry for a sign-off", () => {
 describe("the record of a plan", () => {
   it("has the default criteria and no sign-off when nothing is on it", () => {
     expect(readRecord([])).toEqual({ settings: DEFAULT_SETTINGS, criteriaRev: null, history: [], signoffs: [], problems: [] })
+  })
+
+  it("has the project's own defaults when the page gives them and no change to the criteria is on it", () => {
+    const scrum = defaultsFor("")
+    expect(readRecord([], scrum).settings).toBe(scrum)
+    expect(readRecord([entry(5, "<p>An ordinary comment.</p>")], scrum).settings).toBe(scrum)
   })
 
   it("takes the criteria of the latest change, and keeps every change it can read", () => {

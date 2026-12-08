@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { blockedList, rankBugs, retestQueue } from "../src/needs"
+import { blockedList, rankBugs, retestProblem, retestQueue } from "../src/needs"
 import type { Bug, Point, Result } from "../src/model"
 
 const point = (id: number, caseId: number, outcome: Point["outcome"], configuration = "Chrome", tester = "Tester A"): Point => ({
@@ -102,6 +102,24 @@ describe("the retest queue", () => {
   it("follows the team's own ready-for-retest state", () => {
     expect(retestQueue(POINTS, [bug(25, 2, "Ready to test", "Resolved", [102])], "Ready to test", []).map(r => r.caseId)).toEqual([102])
     expect(retestQueue(POINTS, bugs, "Ready to test", [])).toEqual([])
+  })
+
+  it("holds nothing when the plan names no ready-for-retest state", () => {
+    expect(retestQueue(POINTS, [...bugs, bug(26, 2, " ", "Resolved", [101])], "", [])).toEqual([])
+  })
+
+  it("says why it stays empty when the plan names no state, or one the project's Bug types do not have", () => {
+    const agile = ["New", "Active", "Resolved", "Closed"]
+    expect(retestProblem("", ["New", "Approved", "Committed", "Done", "Removed"])).toBe(
+      "The project's Bug types have no state in the Resolved category, so the retest queue stays empty until the exit criteria name a Bug state for it.")
+    expect(retestProblem("Ready for retest", agile)).toBe(
+      "The project's Bug types have no state named Ready for retest, so the retest queue stays empty until the exit criteria name one they have.")
+    expect(retestProblem(" resolved ", agile)).toBeNull()
+  })
+
+  it("says nothing of a named state when the page could not read the project's Bug states", () => {
+    expect(retestProblem("Ready for retest", null)).toBeNull()
+    expect(retestProblem("", null)).not.toBeNull()
   })
 
   // One case on three configurations: two passed, and the third failed with a Bug on its result.

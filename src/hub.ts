@@ -15,14 +15,14 @@ import { TestPlanRestClient, type TestPlan } from "azure-devops-extension-api/Te
 import { WorkItemTrackingRestClient, type WorkItem } from "azure-devops-extension-api/WorkItemTracking"
 
 import {
-  analyticsBase, bugIdsOf, bugsOf, caseLinksOf, childrenOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, planChoices, planIdOf, planInfoOf,
-  pointsOf, readLayout, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, underTestOf, type StateCategories,
+  analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, planChoices, planIdOf, planInfoOf,
+  pointsOf, readLayout, readyStateOf, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, underTestOf, type StateCategories,
 } from "./adapt"
 import { criteriaEntry, historyPatch, signoffEntry, withdrawalEntry } from "./audit"
 import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaDraft } from "./editor"
 import { isMissing, messageOf } from "./errors"
 import { fitChart } from "./fit"
-import { DEFAULT_SETTINGS, type PlanSettings } from "./gonogo"
+import { defaultsFor, type PlanSettings } from "./gonogo"
 import { planLoads } from "./loading"
 import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
@@ -67,13 +67,17 @@ interface Loaded {
   plans: PlanChoice[]
   facts: PlanFacts
   settings: PlanSettings
+  // The default criteria with the project's own ready-for-retest state, which apply until the record
+  // names criteria.
+  defaults: PlanSettings
   // The entries on the record of the plan's work item, or null when they could not be read.
   entries: RecordEntry[] | null
   // The revision of the latest change to the criteria on the record, so a save over a newer one stops.
   criteriaRev: number | null
   // The documents the extension's data storage holds for the plan, which decide nothing.
   stored: { settings: unknown; signoffs: unknown }
-  // The Bug states the project knows, offered for the ready-for-retest state.
+  // The Bug states the project knows, offered for the ready-for-retest state when the page could not
+  // read every state of its Bug types, which facts.bugStates then leaves out.
   states: string[]
   // What the page could not read or does not trust, by where it came from, one sentence each.
   notes: { reads: string[]; record: string[] }
@@ -204,7 +208,7 @@ async function recordOnPlan(data: Loaded, entry: string, read?: { entries: Recor
 // The record as the page shows it: the criteria, the sign-offs and what the page says of each, with the
 // documents storage holds named when no entry backs them.
 function applyRecord(data: Loaded, entries: RecordEntry[] | null): void {
-  const record: PlanRecord = readRecord(entries ?? [])
+  const record: PlanRecord = readRecord(entries ?? [], data.defaults)
   const stored = entries ? storedNotices(record, data.stored.settings, data.stored.signoffs) : { settings: [], signoffs: [] }
   data.entries = entries
   data.settings = record.settings
@@ -286,11 +290,11 @@ async function readResults(project: string, planId: number, onRun: (done: number
   return read.flatMap(r => resultsOf(r.results, r.run.id))
 }
 
-// The project's Bug types and the category of each of their states.
+// The project's Bug types, its default Bug type first, and the category of each of their states.
 async function readBugTypes(project: string): Promise<{ types: Set<string>; categories: StateCategories; states: string[] }> {
   const wit = tracked(getClient(WorkItemTrackingRestClient))
   const category = await wit.getWorkItemTypeCategory(project, "Microsoft.BugCategory")
-  const types = (category?.workItemTypes ?? []).map(t => t.name).filter(Boolean)
+  const types = [...new Set([category?.defaultWorkItemType?.name, ...(category?.workItemTypes ?? []).map(t => t.name)].filter((t): t is string => !!t))]
   if (!types.length) throw new Error("The project names no Bug type.")
   const categories = new Map<string, Map<string, string>>()
   const states: string[] = []
@@ -389,6 +393,9 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   const bugs = bugsOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under, TIME_ZONE)
   const underTest = underTestOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under, TIME_ZONE)
 
+  const bugStates = bugStatesOf(bugTypes.types, bugTypes.categories)
+  const defaults = defaultsFor(readyStateOf(bugTypes.types, bugTypes.categories))
+
   const bugIds = bugs.map(b => b.id)
   const bugStatesBefore = await optional(async () => statesBeforeOf(await workItems(bugIds, ids => wit.getWorkItems(ids, undefined, ["System.State"], since, undefined, OMIT_MISSING))),
     null, "The Bugs' states of yesterday could not be read.", notes.reads)
@@ -399,12 +406,13 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
     project,
     collectionUrl: collection,
     plans,
-    facts: { plan: info, suites, points, results, bugs, underTest, bugStatesBefore, trend, tasks: tasksOf(linked), signoffs: [] },
-    settings: DEFAULT_SETTINGS,
+    facts: { plan: info, suites, points, results, bugs, underTest, bugStatesBefore, trend, tasks: tasksOf(linked), signoffs: [], bugStates },
+    settings: defaults,
+    defaults,
     entries: null,
     criteriaRev: null,
     stored: { settings: storedSettings, signoffs: storedSignoffs },
-    states: [...bugTypes.states],
+    states: [...(bugStates ?? bugTypes.states)],
     notes,
     since: since.toISOString(),
     today,
@@ -496,7 +504,8 @@ function draw(focus?: string, keepPlace = false): void {
 function drawEditor(draft: CriteriaDraft, problems: string[] = [], focus = FIRST_FIELD, invalid: string[] = []): void {
   if (!loaded) return
   root().classList.remove("po-busy")
-  root().innerHTML = editorHtml(draft, { planName: loaded.facts.plan.name, states: loaded.states, problems, invalid })
+  const known = loaded.facts.bugStates
+  root().innerHTML = editorHtml(draft, { planName: loaded.facts.plan.name, states: known ?? loaded.states, known: !!known, problems, invalid })
   root().querySelector<HTMLElement>(invalid.length ? `[name="${invalid[0]}"]` : problems.length && !draft.rows.length ? '[data-action="add-criterion"]' : focus)?.focus()
 }
 
@@ -518,7 +527,7 @@ function busy(form: HTMLFormElement, text: string): void {
 async function saveCriteria(form: HTMLFormElement): Promise<void> {
   if (!loaded || saving) return
   const draft = readDraft(new FormData(form))
-  const { settings, problems, invalid } = settingsOf(draft)
+  const { settings, problems, invalid } = settingsOf(draft, loaded.facts.bugStates)
   if (!settings) return drawEditor(draft, problems, undefined, invalid)
   saving = true
   busy(form, "Saving")
@@ -761,7 +770,7 @@ function onClick(event: MouseEvent): void {
   } else if (action === "cancel") {
     draw('[data-action="edit"]')
   } else if (action === "defaults") {
-    drawEditor(draftOf(DEFAULT_SETTINGS))
+    drawEditor(draftOf(loaded.defaults))
   } else if (form && action === "add-criterion") {
     const draft = readDraft(new FormData(form))
     draft.rows.push({ kind: "failed", value: "0" })

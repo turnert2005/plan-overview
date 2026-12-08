@@ -163,6 +163,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - Bugs rank by the number of cases they hold failed or blocked, then open before Closed, then by severity, then by id.
 - A Closed Bug holds no case, so it ranks below every open Bug that holds one.
 - The retest queue holds each failed or blocked point whose Bug is in the ready-for-retest state: a Bug a test found matches only the points whose results found it, and a Bug linked to a case matches every point of that case.
+- Until the record names criteria, the ready-for-retest state is the first state in the Resolved category of the project's Bug types, its default Bug type first, and a project with no such state has none until the criteria name one.
 - The band lists the outcomes waiting for review when there are ten or fewer, and past ten a button shows their cases under the Waiting for review filter.
 - Each list of What is needed shows its first 10 items and its whole count, and past 10 a button opens the section that lists them all.
 - Each table of Since yesterday shows its first 100 rows until the viewer asks for every change, so the outcomes shown are the latest.
@@ -302,7 +303,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 52 | Show each date in the viewer's own time zone, as rule 136 says, for P3-4. | Done 2026-12-08 in code, with its live check of Bug 83, plan 119 and a plan whose dates were picked in its form waiting on the release 1 dev copy. |
 | 53 | Retry a read that Azure DevOps throttles, as its Retry-After header asks, and bound the reads of results with a notice, for P4-1. | Done 2026-12-08 in code, with no bound by Scott's ruling and its live check of plan 119 and of the headers a throttled answer carries waiting on the next dev copy. |
 | 54 | Cap each long list on the page, with a link to the rest, for P4-2. | Done 2026-12-08 in code, with its live check of plan 119 waiting on the next dev copy. |
-| 55 | Pick the ready-for-retest state from the project's Bug states, default it from the Resolved category, and warn when a saved state matches none, for P2-1 and P3-7. | Open. |
+| 55 | Pick the ready-for-retest state from the project's Bug states, default it from the Resolved category, and warn when a saved state matches none, for P2-1 and P3-7. | Done 2026-12-08 in code, with its live check on plans 66, 95 and 72 waiting on the next dev copy. |
 | 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Open. |
 | 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | Open, with where an organization default lives waiting on Scott. |
 | 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | Open. |
@@ -529,3 +530,9 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | A withdrawal entry never matches the opening of a sign-off entry, so a reader that looks for a Go never takes it for one. |
 | 2026-12-08 | For L2, each sign-off keeps its account's id and sign-in name, and the table shows the sign-in name under a name two accounts share. |
 | 2026-12-08 | For L4, the page reads each entry from the revision that added it, and the live check on plan 79 tests that a later edit or delete of the comment leaves the record as it was. |
+| 2026-12-08 | Task 55 is built: until the record names criteria, the retest state is the first state in the Resolved category of the project's Bug types, its default Bug type first. |
+| 2026-12-08 | A Scrum or Basic project has no state in that category, so its default names none, the retest queue says why it stays empty, and the editor asks for a state. |
+| 2026-12-08 | When the page reads every state of the Bug types, the editor offers only those, refuses a state none of them has, and saves the project's spelling. |
+| 2026-12-08 | The retest queue says why it stays empty when the saved state is none of the project's Bug states, in its section and in the band. |
+| 2026-12-08 | When the page cannot read every Bug type's states, it keeps Resolved as the default and the typed field, and warns of nothing, since it cannot tell. |
+| 2026-12-08 | An Agile or CMMI project keeps Resolved and the criteria entry keeps its form, so only the default of a project with no Resolved state changes, and both sessions hear of it before a publish. |

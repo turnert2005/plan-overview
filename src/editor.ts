@@ -3,6 +3,7 @@
 // plain data, and every text is escaped.
 
 import { readCriterion, type Criterion, type PlanSettings } from "./gonogo"
+import { sameState } from "./needs"
 import { escapeHtml as esc } from "./words"
 
 // The form as typed: each criterion's kind and number as text, and the ready-for-retest state.
@@ -16,6 +17,8 @@ export interface EditorView {
   planName: string
   // The Bug states the project knows, offered for the ready-for-retest state.
   states: string[]
+  // Whether those are every state of the project's Bug types, so the state is chosen from them only.
+  known?: boolean
   // Each problem with the last save, one sentence each.
   problems: string[]
   // The names of the fields those problems are about, so each is marked for a screen reader.
@@ -79,7 +82,9 @@ const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)$/
 
 // The settings the draft makes, or every problem that stops it, one sentence each, with the names of
 // the fields they are about in the form's order. A number field gives a blank for what is not a number.
-export function settingsOf(draft: CriteriaDraft): { settings: PlanSettings | null; problems: string[]; invalid: string[] } {
+// Given every state of the project's Bug types, the ready-for-retest state must be one of them, and is
+// saved as the project spells it.
+export function settingsOf(draft: CriteriaDraft, states?: readonly string[] | null): { settings: PlanSettings | null; problems: string[]; invalid: string[] } {
   const problems: string[] = []
   const invalid: string[] = []
   const criteria: Criterion[] = []
@@ -101,11 +106,19 @@ export function settingsOf(draft: CriteriaDraft): { settings: PlanSettings | nul
     }
   })
   if (draft.rows.length === 0) problems.push("Add at least one criterion, or use the default criteria.")
-  const ready = draft.readyForRetest.trim()
-  if (!ready) problems.push("Name the Bug state that puts a case in the retest queue.")
-  else if (ready.length > MAX_STATE) problems.push(`Keep the Bug state to ${MAX_STATE} characters.`)
-  if (!ready || ready.length > MAX_STATE) invalid.push("ready")
-  return problems.length ? { settings: null, problems, invalid } : { settings: { version: 1, criteria, readyForRetest: ready }, problems, invalid }
+  const typed = draft.readyForRetest.trim()
+  const ready = states ? states.find(s => sameState(s, typed)) : typed
+  const readyProblem = !typed ? "Name the Bug state that puts a case in the retest queue."
+    : typed.length > MAX_STATE ? `Keep the Bug state to ${MAX_STATE} characters.`
+    : ready === undefined ? `The project's Bug types have no state named ${typed}, so choose one they have.`
+    : null
+  if (readyProblem) {
+    problems.push(readyProblem)
+    invalid.push("ready")
+  }
+  return problems.length || ready === undefined
+    ? { settings: null, problems, invalid }
+    : { settings: { version: 1, criteria, readyForRetest: ready }, problems, invalid }
 }
 
 // Marks a field the last save's problems are about, and points it at them.
@@ -125,12 +138,28 @@ function rowHtml(row: CriteriaDraft["rows"][number], i: number, invalid: readonl
     `<button type="button" data-action="remove-criterion" data-index="${i}">Remove<span class="po-hidden"> criterion ${i + 1}</span></button></li>`
 }
 
+// The ready-for-retest state: chosen from the project's Bug states when the page read them all, and
+// typed with them offered when it did not. A saved state that no Bug type has shows as such.
+function readyHtml(draft: CriteriaDraft, view: EditorView, invalid: readonly string[]): string {
+  const label = `<span>The Bug state that puts a case in the retest queue</span>`
+  if (!view.known) {
+    const states = `<datalist id="po-states">${view.states.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>`
+    return `<label class="po-field po-ready">${label}` +
+      `<input name="ready" type="text" value="${esc(draft.readyForRetest)}" list="po-states" maxlength="${MAX_STATE}"${marked(invalid, "ready")}></label>${states}`
+  }
+  const value = draft.readyForRetest.trim()
+  const own = view.states.find(s => sameState(s, value))
+  const options = view.states.map(s => `<option value="${esc(s)}"${s === own ? " selected" : ""}>${esc(s)}</option>`)
+  if (!value) options.unshift(`<option value="" selected>Choose a Bug state</option>`)
+  else if (own === undefined) options.unshift(`<option value="${esc(value)}" selected>${esc(value)}, a state no Bug type of the project has</option>`)
+  return `<label class="po-field po-ready">${label}<select name="ready"${marked(invalid, "ready")}>${options.join("")}</select></label>`
+}
+
 export function editorHtml(draft: CriteriaDraft, view: EditorView): string {
   const problems = view.problems.length ? `<ul class="po-errors" id="${PROBLEMS_ID}" role="alert">${view.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""
   const invalid = view.invalid ?? []
   const rows = draft.rows.slice(0, MAX_CRITERIA)
   const add = rows.length < MAX_CRITERIA ? `<button type="button" data-action="add-criterion">Add a criterion</button>` : ""
-  const states = `<datalist id="po-states">${view.states.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>`
   return `<form class="po-form po-editor" data-form="criteria" novalidate>` +
     `<h2 id="po-editor-title">Exit criteria for ${esc(view.planName)}</h2>` +
     `<p class="po-intro">The plan is a Go when every criterion is met. The criteria are saved with the plan, for everyone who opens it. ` +
@@ -138,8 +167,7 @@ export function editorHtml(draft: CriteriaDraft, view: EditorView): string {
     problems +
     `<input name="count" type="hidden" value="${rows.length}">` +
     `<ol class="po-rows">${rows.map((row, i) => rowHtml(row, i, invalid)).join("")}</ol>${add}` +
-    `<label class="po-field po-ready"><span>The Bug state that puts a case in the retest queue</span>` +
-    `<input name="ready" type="text" value="${esc(draft.readyForRetest)}" list="po-states" maxlength="${MAX_STATE}"${marked(invalid, "ready")}></label>${states}` +
+    readyHtml(draft, view, invalid) +
     `<div class="po-actions"><button type="submit" class="po-primary">Save</button>` +
     `<button type="button" data-action="cancel" aria-keyshortcuts="Escape">Cancel</button>` +
     `<button type="button" data-action="defaults">Use the default criteria</button></div></form>`

@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  DEFAULT_SETTINGS, goNoGo as decide, holdingRule, holdsGoLive, isClosed, readPlanSettings, severityOf,
+  DEFAULT_SETTINGS, defaultsFor, goNoGo as decide, holdingRule, holdsGoLive, isClosed, readPlanSettings, severityOf,
   type Criterion, type PlanSettings,
 } from "../src/gonogo"
 import type { Bug, Counts } from "../src/model"
@@ -238,6 +238,16 @@ describe("the go/no-go", () => {
     expect(empty).toMatchObject({ verdict: "noGo", untested: "The plan has no test points yet." })
     expect(goNoGo(settings([{ kind: "failed", atMost: 0 }]), counts({ notApplicable: 3 }), [])).toMatchObject({ verdict: "noGo", untested: "Every point of the plan is not applicable." })
     expect(goNoGo(DEFAULT_SETTINGS, counts({ passed: 1, notApplicable: 3 }), [])).toMatchObject({ verdict: "go", untested: null })
+  })
+})
+
+describe("the defaults of a project", () => {
+  it("wait for a retest in the state the project gives, with the default criteria", () => {
+    expect(defaultsFor("Resolved")).toBe(DEFAULT_SETTINGS)
+    expect(defaultsFor("Ready for retest")).toEqual({ ...DEFAULT_SETTINGS, readyForRetest: "Ready for retest" })
+    expect(defaultsFor("")).toEqual({ ...DEFAULT_SETTINGS, readyForRetest: "" })
+    expect(defaultsFor("").criteria).toBe(DEFAULT_SETTINGS.criteria)
+    expect(Object.isFrozen(defaultsFor(""))).toBe(true)
   })
 })
 

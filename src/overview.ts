@@ -4,7 +4,7 @@
 import { bugChanges, buildRows, configurationRows, outcomeChanges, runsSince, type BugChange, type BuildRow, type ConfigurationRow, type OutcomeChange } from "./changes"
 import { goNoGo, holdingRule, type GoNoGo, type PlanSettings } from "./gonogo"
 import { countOutcomes, passPercent, suiteRows, withoutRollUps, type Bug, type Counts, type LinkedItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
-import { blockedList, rankBugs, retestQueue, type BlockedRow, type BugRow, type RetestRow } from "./needs"
+import { blockedList, rankBugs, retestProblem, retestQueue, type BlockedRow, type BugRow, type RetestRow } from "./needs"
 import { uncountedMentions, waitingForReview, waitingPoints, type Waiting, type WaitingPoint } from "./review"
 import type { Signoff, Standing } from "./signoff"
 import { forecast, type Forecast, type TrendDay } from "./trend"
@@ -25,6 +25,8 @@ export interface PlanFacts {
   tasks: LinkedItem[]
   // Every sign-off on the record, oldest first, with whether each stands.
   signoffs: (Signoff & Standing)[]
+  // Every state of the project's Bug types, or null or left out when the page could not read them all.
+  bugStates?: string[] | null
 }
 
 export interface Overview {
@@ -46,6 +48,8 @@ export interface Overview {
   // The Bugs the plan tests, ranked the same way. None holds the go-live.
   underTest: BugRow[]
   retest: RetestRow[]
+  // Why the retest queue stays empty whatever the Bugs do, or null.
+  retestProblem: string | null
   blocked: BlockedRow[]
   forecast: Forecast | null
   // When yesterday began, as an ISO 8601 time.
@@ -82,6 +86,7 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
     holding: bugs.filter(b => b.holds),
     underTest: rankBugs(facts.underTest, facts.points, null),
     retest: retestQueue(facts.points, facts.bugs, settings.readyForRetest, facts.results),
+    retestProblem: retestProblem(settings.readyForRetest, facts.bugStates ?? null),
     blocked: blockedList(facts.points, facts.bugs, ran, facts.results),
     forecast: facts.trend ? forecast(facts.trend, facts.plan.endDate) : null,
     since,

@@ -418,10 +418,10 @@ function blockedItem(row: BlockedRow, d: Draw): string {
 }
 
 // A list of the band: its first few items, its whole count, and a button that opens the section that
-// lists every one.
+// lists every one. With no items it shows the HTML given for none.
 function needsGroup<T>(d: Draw, title: string, rows: readonly T[], drawItem: (row: T, d: Draw) => string, none: string, section: SectionId): string {
   const badge = rows.length ? ` <span class="po-badge">${rows.length}</span>` : ""
-  if (!rows.length) return `<div class="po-need"><h3>${title}${badge}</h3>${empty(none)}</div>`
+  if (!rows.length) return `<div class="po-need"><h3>${title}${badge}</h3>${none}</div>`
   const where = `${d.v.layout === "tabs" ? "on the" : "in the"} ${SECTIONS.find(s => s.id === section)!.title} ${d.v.layout === "tabs" ? "tab" : "section"}`
   const more = rows.length > NEEDS_SHOWN
     ? `<p class="po-more">The first ${NEEDS_SHOWN} of ${rows.length} are shown. ` +
@@ -433,9 +433,9 @@ function needsGroup<T>(d: Draw, title: string, rows: readonly T[], drawItem: (ro
 function needsSection(d: Draw): string {
   const { o } = d
   const body = `<div class="po-needs">` +
-    needsGroup(d, "Bugs that hold the go-live", o.holding, holdingItem, "No Bug holds the go-live.", "bugs") +
-    needsGroup(d, "Blocked cases", o.blocked, blockedItem, "No case is blocked.", "blocked") +
-    needsGroup(d, "Retest queue", o.retest, retestItem, "No case waits for a retest.", "retest") +
+    needsGroup(d, "Bugs that hold the go-live", o.holding, holdingItem, empty("No Bug holds the go-live."), "bugs") +
+    needsGroup(d, "Blocked cases", o.blocked, blockedItem, empty("No case is blocked."), "blocked") +
+    needsGroup(d, "Retest queue", o.retest, retestItem, noRetest(o), "retest") +
     "</div>"
   return section("needs", "What is needed", body)
 }
@@ -590,10 +590,16 @@ function bugsBody(d: Draw): string {
   return `<h3>Found by this plan</h3>${found}<h3>Under test</h3>${underTest}`
 }
 
+// What an empty retest queue shows: why it stays empty when the page knows, or that no case waits.
+const noRetest = (o: Overview) => (o.retestProblem ? `<p class="po-notes">${esc(o.retestProblem)}</p>` : empty("No case waits for a retest."))
+
 function retestBody(d: Draw): string {
   const { o } = d
-  const intro = `<p class="po-intro">Failed or blocked cases whose Bug is ${esc(o.settings.readyForRetest)}, ready for a retest. A Bug a test found is retested only on the configurations where it was found.</p>`
-  if (!o.retest.length) return intro + empty("No case waits for a retest.")
+  const whose = o.settings.readyForRetest.trim()
+    ? `whose Bug is ${esc(o.settings.readyForRetest)}, ready for a retest`
+    : "whose Bug is in the state the exit criteria name for a retest"
+  const intro = `<p class="po-intro">Failed or blocked cases ${whose}. A Bug a test found is retested only on the configurations where it was found.</p>`
+  if (!o.retest.length) return intro + noRetest(o)
   const rows = o.retest.map(r =>
     `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${configuration(r.configuration)}</td><td>${outcomeTag(r.outcome)}</td>` +
     `<td>${r.bugs.map(b => `${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span>`).join("<br>")}</td><td>${who(r.owner)}</td></tr>`)
