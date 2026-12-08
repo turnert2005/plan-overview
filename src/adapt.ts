@@ -112,6 +112,15 @@ export function planIdOf(query: unknown): number | null {
   return typeof value === "string" ? idOf(value) : null
 }
 
+// What to say when the URL's planId is there but names no plan, such as abc, -5 or 22.5. The page
+// shows the words as text, and a long value is cut so the note stays one line.
+export function planLinkProblemOf(query: unknown): string {
+  const value = query && typeof query === "object" ? (query as Record<string, unknown>).planId : undefined
+  if (typeof value !== "string" || !value.trim() || idOf(value) !== null) return ""
+  const shown = value.length > 24 ? `${value.slice(0, 24)}...` : value
+  return `The link names plan "${shown}", which is not a plan id, so the plan changed last opens instead.`
+}
+
 // The view a viewer chose, saved per user: the tab view, or else the one-page view.
 export function readLayout(raw: unknown): "page" | "tabs" {
   return raw === "tabs" ? "tabs" : "page"

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, othersOf,
-  personOf, planChoices, planIdOf, planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
+  personOf, planChoices, planIdOf, planInfoOf, planLinkProblemOf, pointsOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
   testLinksOf, underTestOf, unreadOf,
 } from "../src/adapt"
 import type { Bug, Result } from "../src/model"
@@ -130,6 +130,18 @@ describe("the plan and the picker", () => {
     expect(planIdOf({ planId: "0" })).toBeNull()
     expect(planIdOf({})).toBeNull()
     expect(planIdOf(undefined)).toBeNull()
+  })
+
+  it("says when the link's planId is not a plan id, and nothing when it is one or is missing", () => {
+    for (const value of ["abc", "-5", "22.5", "0"]) {
+      expect(planLinkProblemOf({ planId: value })).toBe(`The link names plan "${value}", which is not a plan id, so the plan changed last opens instead.`)
+    }
+    expect(planLinkProblemOf({ planId: "x".repeat(60) })).toBe(`The link names plan "${"x".repeat(24)}...", which is not a plan id, so the plan changed last opens instead.`)
+    expect(planLinkProblemOf({ planId: "41" })).toBe("")
+    expect(planLinkProblemOf({ planId: " 41 " })).toBe("")
+    expect(planLinkProblemOf({ planId: "" })).toBe("")
+    expect(planLinkProblemOf({})).toBe("")
+    expect(planLinkProblemOf(undefined)).toBe("")
   })
 
   it("keeps a viewer's choice of view, and opens the one-page view otherwise", () => {

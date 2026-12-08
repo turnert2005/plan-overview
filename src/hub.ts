@@ -15,7 +15,7 @@ import { TestPlanRestClient, type TestPlan } from "azure-devops-extension-api/Te
 import { WorkItemTrackingRestClient, type WorkItem } from "azure-devops-extension-api/WorkItemTracking"
 
 import {
-  analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, othersOf, planChoices, planIdOf,
+  analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, othersOf, planChoices, planIdOf, planLinkProblemOf,
   planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, statesBeforeOf, suitesOf, tasksOf, testLinksOf, trendUrl, underTestOf, unreadOf, type StateCategories,
 } from "./adapt"
 import { criteriaEntry, historyPatch, signoffEntry, withdrawalEntry } from "./audit"
@@ -326,6 +326,10 @@ async function readAnalytics(base: string, project: string, plan: { id: number; 
   throw new Error(`Analytics answered ${status}.`)
 }
 
+// What the first read says about a link whose planId names no plan. It is dropped once a read
+// succeeds, since later reads have no link to speak of.
+let linkProblem = ""
+
 async function readPlan(requested: number | null, onRun: (done: number, total: number) => void): Promise<Loaded | null> {
   // One time for the read, so the "As of" line, today and the start of Since yesterday agree.
   const now = new Date()
@@ -335,6 +339,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   const wit = tracked(getClient(WorkItemTrackingRestClient))
   const notes: Loaded["notes"] = { reads: [], record: [] }
   const cut = (what: keyof typeof CUT_WORDS) => () => notes.reads.push(CUT_WORDS[what])
+  if (linkProblem) notes.reads.push(linkProblem)
 
   const { plans, defaultId } = planChoices(await allPages(token => testPlans.getTestPlans(project, undefined, token, false, false), cut("plans")))
   let plan: TestPlan | null = null
@@ -430,6 +435,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   }
   applyRecord(data, onRecord?.entries ?? null)
   for (const name of [...bugs, ...underTest].map(b => b.state).concat(data.settings.readyForRetest)) if (name && !data.states.includes(name)) data.states.push(name)
+  linkProblem = ""
   return data
 }
 
@@ -909,6 +915,7 @@ async function main(): Promise<void> {
   document.addEventListener("keydown", onKeyDown)
   const [view, query] = await Promise.all([readView(), queryValues()])
   layout = view
+  linkProblem = planLinkProblemOf(query)
   const first = plans.load(planIdOf(query))
   await Promise.race([first, new Promise(resolve => setTimeout(resolve, SHOW_PAGE_AFTER_MS))])
   await SDK.notifyLoadSucceeded()
