@@ -131,3 +131,10 @@ export function passWords(counts: Counts, percent: number): string {
   if (applicable === 0) return "No point of the plan applies."
   return `${counts.passed} of ${applicable} applicable ${applicable === 1 ? "point passes" : "points pass"} (${percentWords(percent, counts.passed)}).`
 }
+
+// Why the rate can differ from the Progress report in Test Plans, which leaves out the points not
+// run, or nothing when every applicable point has run.
+export function notRunRateWords(counts: Counts): string {
+  if (counts.notRun === 0 || counts.total === counts.notApplicable) return ""
+  return `The rate counts the ${plural(counts.notRun, "point")} not run, while the Progress report in Test Plans counts only the points that ran, so the two rates can differ.`
+}

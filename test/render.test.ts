@@ -325,6 +325,7 @@ describe("the go/no-go", () => {
   it("shows the counts as a bar and in words, each outcome of the legend showing its cases", () => {
     expect(block).toContain('<svg class="po-bar"')
     expect(block).toContain("6 of 13 applicable points pass (46%).")
+    expect(block).toContain('<p class="po-rate">The rate counts the 1 point not run, while the Progress report in Test Plans counts only the points that ran, so the two rates can differ.</p>')
     expect(block).toContain('data-action="filter" data-outcome="failed" title="Show the cases with this outcome"><span class="po-swatch po-failed"></span>Failed 3 (23%)</button>')
   })
 })

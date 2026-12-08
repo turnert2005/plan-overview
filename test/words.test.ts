@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { configurationName, countsWords, dayWords, escapeHtml, passWords, percentWords, plural, shortDate, spanWords, timeWords, zonedDayWords, zonedSpanWords, zoneWords } from "../src/words"
+import { configurationName, countsWords, dayWords, escapeHtml, notRunRateWords, passWords, percentWords, plural, shortDate, spanWords, timeWords, zonedDayWords, zonedSpanWords, zoneWords } from "../src/words"
 
 describe("escaping", () => {
   it("escapes the five characters that can break out of text or an attribute", () => {
@@ -69,6 +69,16 @@ describe("counts", () => {
     expect(percentWords(99, 999)).toBe("99%")
     expect(passWords({ passed: 1, failed: 199, blocked: 0, notRun: 0, notApplicable: 0, total: 200 }, 0)).toBe("1 of 200 applicable points pass (<1%).")
     expect(passWords({ passed: 0, failed: 3, blocked: 0, notRun: 0, notApplicable: 0, total: 3 }, 0)).toBe("0 of 3 applicable points pass (0%).")
+  })
+
+  it("says the rate counts the points not run, unlike the Progress report, only when some point has not run", () => {
+    const rest = { passed: 6, failed: 3, blocked: 2, notApplicable: 1 }
+    expect(notRunRateWords({ ...rest, notRun: 3, total: 15 })).toBe(
+      "The rate counts the 3 points not run, while the Progress report in Test Plans counts only the points that ran, so the two rates can differ.")
+    expect(notRunRateWords({ ...rest, notRun: 1, total: 13 })).toBe(
+      "The rate counts the 1 point not run, while the Progress report in Test Plans counts only the points that ran, so the two rates can differ.")
+    expect(notRunRateWords({ ...rest, notRun: 0, total: 12 })).toBe("")
+    expect(notRunRateWords({ passed: 0, failed: 0, blocked: 0, notRun: 0, notApplicable: 2, total: 2 })).toBe("")
   })
 
   it("picks the word for one or many", () => {

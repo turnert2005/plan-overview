@@ -396,6 +396,7 @@ button[aria-disabled="true"] {
 }
 
 .po-review,
+.po-rate,
 .po-unread,
 .po-linked {
   margin: 8px 0 0;

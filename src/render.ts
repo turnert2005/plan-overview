@@ -12,7 +12,7 @@ import type { Overview } from "./overview"
 import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
 import { madeBy, type Signoff, type Standing } from "./signoff"
 import { daysBetween } from "./trend"
-import { configurationName, countsWords, escapeHtml as esc, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords, zonedSpanWords } from "./words"
+import { configurationName, countsWords, escapeHtml as esc, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords, zonedSpanWords } from "./words"
 
 export const SECTIONS = [
   { id: "outcomes", title: "Outcomes" },
@@ -341,6 +341,12 @@ function criterionHtml(c: CriterionResult, d: Draw): string {
 
 // How many outcomes wait for review, as a paragraph, with how one leaves the count unless the rule is
 // left out, or nothing when none does.
+// The note under the pass bar on why the rate can differ from the Progress report.
+const notRunRateHtml = (o: Overview) => {
+  const words = notRunRateWords(o.counts)
+  return words ? `<p class="po-rate">${esc(words)}</p>` : ""
+}
+
 function reviewHtml(o: Overview, className = "", rule = true): string {
   const words = reviewWords(o.review)
   return words ? `<p${className ? ` class="${className}"` : ""}>${esc(words)}${rule ? ` ${REVIEW_RULE}` : ""}</p>` : ""
@@ -432,7 +438,7 @@ function gonogoSection(d: Draw): string {
   const band = `<div class="po-band ${closed ? "po-closed" : go ? "po-go" : "po-nogo"}">` +
     `<div class="po-decision"><h3 class="po-verdict">${verdict}${chip}</h3>` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p></div>` +
-    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}${linkedHtml(d)}</div></div>`
+    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${notRunRateHtml(o)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}${linkedHtml(d)}</div></div>`
   const untested = o.gonogo.untested
     ? `<li class="po-unmet">${icon(false)}<div class="po-criterion"><div class="po-actual"><span class="po-hidden">Not met: </span>${esc(o.gonogo.untested)}</div>` +
       `<div class="po-rule">${UNTESTED_RULE}</div></div></li>`
