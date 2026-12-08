@@ -2,7 +2,7 @@
 // plan's settings. Pure: no SDK, no DOM, no clock; the caller says when yesterday began.
 
 import { bugChanges, buildRows, configurationRows, outcomeChanges, runsSince, type BugChange, type BuildRow, type ConfigurationRow, type OutcomeChange } from "./changes"
-import { goNoGo, holdingSeverity, type GoNoGo, type PlanSettings } from "./gonogo"
+import { goNoGo, holdingRule, type GoNoGo, type PlanSettings } from "./gonogo"
 import { countOutcomes, passPercent, suiteRows, withoutRollUps, type Bug, type Counts, type LinkedItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
 import { blockedList, rankBugs, retestQueue, type BlockedRow, type BugRow, type RetestRow } from "./needs"
 import { waitingForReview, waitingPoints, type Waiting, type WaitingPoint } from "./review"
@@ -60,7 +60,7 @@ export interface Overview {
 
 export function overview(facts: PlanFacts, settings: PlanSettings, since: string): Overview {
   const counts = countOutcomes(facts.points)
-  const bugs = rankBugs(facts.bugs, facts.points, holdingSeverity(settings), facts.results)
+  const bugs = rankBugs(facts.bugs, facts.points, holdingRule(settings), facts.results)
   // The Bugs come from every result; the runs, builds and changes leave out roll-up runs.
   const ran = withoutRollUps(facts.results)
   const runs = runsSince(ran, since)

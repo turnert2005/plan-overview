@@ -4,8 +4,10 @@
 import { passPercent, type Bug, type Counts } from "./model"
 import { percentWords } from "./words"
 
+// A Bug criterion holds a Bug with no severity only when it says so. The defaults and every Bug
+// criterion added from 2.0 say so, while one saved before 2.0 keeps the meaning it was saved with.
 export type Criterion =
-  | { kind: "openBugs"; maxSeverity: number }
+  | { kind: "openBugs"; maxSeverity: number; noSeverityHolds?: true }
   | { kind: "passRate"; atLeast: number }
   | { kind: "failed"; atMost: number }
   | { kind: "blocked"; atMost: number }
@@ -49,7 +51,7 @@ function untestedWords(counts: Counts): string | null {
 export const DEFAULT_SETTINGS: PlanSettings = Object.freeze({
   version: 1,
   criteria: Object.freeze([
-    Object.freeze({ kind: "openBugs", maxSeverity: 2 }),
+    Object.freeze({ kind: "openBugs", maxSeverity: 2, noSeverityHolds: true }),
     Object.freeze({ kind: "notRun", atMost: 0 }),
     Object.freeze({ kind: "failed", atMost: 0 }),
     Object.freeze({ kind: "blocked", atMost: 0 }),
@@ -68,17 +70,27 @@ export function isClosed(bug: Bug): boolean {
   return bug.stateCategory === "Completed" || bug.stateCategory === "Removed"
 }
 
+// Which open Bugs hold the go-live: those of severity 1 to the level, and those with no severity when
+// the rule says so; or null when the plan has no Bug criterion.
+export type Holding = { maxSeverity: number; noSeverity: boolean } | null
+
 // A Bug holds the go-live when it is not Closed and its severity is at or above the level, or it has
-// no severity, since a Bug nobody rated may be the worst. With no level, because the plan has no Bug
-// criterion, no Bug holds.
-export function holdsGoLive(bug: Bug, maxSeverity: number | null): boolean {
-  return maxSeverity !== null && !isClosed(bug) && (bug.severity === null || bug.severity <= maxSeverity)
+// no severity and the rule holds those, since a Bug nobody rated may be the worst.
+export function holdsGoLive(bug: Bug, holding: Holding): boolean {
+  if (holding === null || isClosed(bug)) return false
+  return bug.severity === null ? holding.noSeverity : bug.severity <= holding.maxSeverity
 }
 
-// The widest level of the plan's Bug criteria, so a Bug that fails any of them holds.
-export function holdingSeverity(settings: PlanSettings): number | null {
-  const levels = settings.criteria.flatMap(c => (c.kind === "openBugs" ? [c.maxSeverity] : []))
-  return levels.length ? Math.max(...levels) : null
+// The rule of one Bug criterion.
+export function holdingOf(criterion: Criterion & { kind: "openBugs" }): NonNullable<Holding> {
+  return { maxSeverity: criterion.maxSeverity, noSeverity: criterion.noSeverityHolds === true }
+}
+
+// The widest rule of the plan's Bug criteria, so a Bug that fails any of them holds.
+export function holdingRule(settings: PlanSettings): Holding {
+  const rules = settings.criteria.flatMap(c => (c.kind === "openBugs" ? [holdingOf(c)] : []))
+  if (!rules.length) return null
+  return { maxSeverity: Math.max(...rules.map(r => r.maxSeverity)), noSeverity: rules.some(r => r.noSeverity) }
 }
 
 // The verdict: Go when a point applies and every criterion is met.
@@ -91,12 +103,12 @@ export function goNoGo(settings: PlanSettings, counts: Counts, bugs: readonly Bu
 function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[]): CriterionResult {
   switch (criterion.kind) {
     case "openBugs": {
-      const holding = bugs.filter(b => holdsGoLive(b, criterion.maxSeverity)).length
+      const holding = bugs.filter(b => holdsGoLive(b, holdingOf(criterion))).length
       const levels = criterion.maxSeverity === 1 ? "1" : `1 to ${criterion.maxSeverity}`
       return {
         criterion,
         met: holding === 0,
-        rule: `Every Bug of severity ${levels}, or with no severity, is Closed.`,
+        rule: `Every Bug of severity ${levels}${criterion.noSeverityHolds ? ", or with no severity," : ""} is Closed.`,
         actual: holding === 0 ? "No Bug holds the go-live." : `${holding} ${holding === 1 ? "Bug holds" : "Bugs hold"} the go-live.`,
       }
     }
@@ -182,7 +194,7 @@ export function readCriterion(item: unknown): Criterion | string {
   switch (item.kind) {
     case "openBugs":
       return isWhole(item.maxSeverity) && item.maxSeverity >= 1 && item.maxSeverity <= 4
-        ? { kind: "openBugs", maxSeverity: item.maxSeverity }
+        ? { kind: "openBugs", maxSeverity: item.maxSeverity, ...(item.noSeverityHolds === true ? { noSeverityHolds: true as const } : {}) }
         : "needs a severity level from 1 to 4"
     case "passRate":
       return typeof item.atLeast === "number" && item.atLeast >= 0 && item.atLeast <= 100

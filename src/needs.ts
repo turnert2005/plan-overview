@@ -1,7 +1,7 @@
 // What the plan still needs: the Bugs ranked by the cases they hold, the retest queue and the blocked
 // cases, each with who owns the next step. Pure: no SDK, no DOM, no clock.
 
-import { holdsGoLive, isClosed } from "./gonogo"
+import { holdsGoLive, isClosed, type Holding } from "./gonogo"
 import { latestResult, pushTo, resultsByPoint, type Bug, type Outcome, type Person, type Point, type Result } from "./model"
 
 export interface BugRow {
@@ -49,14 +49,14 @@ function titles(points: readonly Point[]): Map<number, string> {
 // The Bugs by the number of cases they hold failed or blocked, then open before Closed, then by
 // severity with no severity last, then by id. Give it the results that found the Bugs, so each case
 // names its configurations.
-export function rankBugs(bugs: readonly Bug[], points: readonly Point[], maxSeverity: number | null, results: readonly Result[] = []): BugRow[] {
+export function rankBugs(bugs: readonly Bug[], points: readonly Point[], holding: Holding, results: readonly Result[] = []): BugRow[] {
   const title = titles(points)
   const heldCases = new Set(points.filter(isHeld).map(p => p.caseId))
   const pinned = bugPoints(points, results)
   const configurations = (bug: Bug, caseId: number) => [...new Set((pinned.get(bug.id)?.get(caseId) ?? []).map(p => p.configuration))]
   const rows = bugs.map(bug => ({
     bug,
-    holds: holdsGoLive(bug, maxSeverity),
+    holds: holdsGoLive(bug, holding),
     cases: bug.caseIds.map(caseId => ({ caseId, title: title.get(caseId) ?? `Case ${caseId}`, configurations: configurations(bug, caseId) })),
     held: isClosed(bug) ? 0 : bug.caseIds.filter(id => heldCases.has(id)).length,
   }))

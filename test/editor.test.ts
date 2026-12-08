@@ -30,13 +30,18 @@ function formValues(html: string): Map<string, string> {
 describe("the draft of the criteria", () => {
   it("starts from the saved settings", () => {
     expect(draftOf(SETTINGS)).toEqual({
-      rows: [{ kind: "openBugs", value: "2" }, { kind: "passRate", value: "95" }, { kind: "blocked", value: "0" }],
+      rows: [{ kind: "openBugsRated", value: "2" }, { kind: "passRate", value: "95" }, { kind: "blocked", value: "0" }],
       readyForRetest: "Ready for test",
     })
     expect(draftOf(DEFAULT_SETTINGS)).toEqual({
       rows: [{ kind: "openBugs", value: "2" }, { kind: "notRun", value: "0" }, { kind: "failed", value: "0" }, { kind: "blocked", value: "0" }],
       readyForRetest: "Resolved",
     })
+  })
+
+  it("keeps a Bug criterion saved before 2.0 as it was, and gives the defaults the one that holds a Bug with no severity", () => {
+    expect(draftOf(SETTINGS).rows[0]).toEqual({ kind: "openBugsRated", value: "2" })
+    expect(draftOf(DEFAULT_SETTINGS).rows[0]).toEqual({ kind: "openBugs", value: "2" })
   })
 
   it("comes back the same through the form", () => {
@@ -52,6 +57,9 @@ describe("the draft of the criteria", () => {
 describe("checking the draft", () => {
   it("turns a good draft into settings", () => {
     expect(settingsOf(draftOf(SETTINGS))).toEqual({ settings: SETTINGS, problems: [], invalid: [] })
+    expect(settingsOf(draftOf(DEFAULT_SETTINGS))).toEqual({ settings: { ...DEFAULT_SETTINGS }, problems: [], invalid: [] })
+    expect(settingsOf({ rows: [{ kind: "openBugs", value: "3" }], readyForRetest: "Resolved" }).settings?.criteria).toEqual([{ kind: "openBugs", maxSeverity: 3, noSeverityHolds: true }])
+    expect(settingsOf({ rows: [{ kind: "openBugsRated", value: "3" }], readyForRetest: "Resolved" }).settings?.criteria).toEqual([{ kind: "openBugs", maxSeverity: 3 }])
     expect(settingsOf({ rows: [{ kind: "failed", value: " 3 " }], readyForRetest: " Resolved " })).toEqual({
       settings: { version: 1, criteria: [{ kind: "failed", atMost: 3 }], readyForRetest: "Resolved" },
       problems: [],
@@ -101,6 +109,13 @@ describe("the form", () => {
     expect(html).toContain('<option value="passRate" selected>At least N% of the points pass</option>')
     expect(html).toContain('<input name="value-1" type="number" inputmode="decimal" value="95"')
     expect([...html.matchAll(/data-action="remove-criterion" data-index="(\d+)"/g)].map(m => m[1])).toEqual(["0", "1", "2"])
+  })
+
+  it("offers the Bug criterion saved before 2.0 in its own words only on its own row", () => {
+    expect(html).toContain('<option value="openBugsRated" selected>Every Bug of severity 1 to N is Closed</option>')
+    expect(html.match(/value="openBugsRated"/g)).toHaveLength(1)
+    expect(html).toContain('<option value="openBugs">Every Bug of severity 1 to N, or with no severity, is Closed</option>')
+    expect(editorHtml(draftOf(DEFAULT_SETTINGS), VIEW)).not.toContain("openBugsRated")
   })
 
   it("offers the Bug states for the ready-for-retest state", () => {

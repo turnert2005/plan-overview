@@ -159,7 +159,7 @@ describe("the go/no-go", () => {
 
   const CRITERIA: PlanSettings = {
     version: 1,
-    criteria: [{ kind: "failed", atMost: 5 }, { kind: "openBugs", maxSeverity: 2 }, { kind: "notRun", atMost: 0 }, { kind: "passRate", atLeast: 90 }],
+    criteria: [{ kind: "failed", atMost: 5 }, { kind: "openBugs", maxSeverity: 2, noSeverityHolds: true }, { kind: "notRun", atMost: 0 }, { kind: "passRate", atLeast: 90 }],
     readyForRetest: "Resolved",
   }
   const mixed = sectionOf(draw(samplePlan(), {}, CRITERIA), "gonogo")

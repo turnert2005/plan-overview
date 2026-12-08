@@ -4,7 +4,7 @@
 // controls through their data attributes.
 
 import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable, TREND_WIDTH } from "./chart"
-import { holdsGoLive, isClosed, UNTESTED_RULE, type CriterionResult } from "./gonogo"
+import { holdingOf, holdsGoLive, isClosed, UNTESTED_RULE, type CriterionResult } from "./gonogo"
 import { safeHtml } from "./html"
 import { suiteTotals, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo } from "./model"
 import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
@@ -270,7 +270,7 @@ function actualHtml(c: CriterionResult, d: Draw): string {
   if (c.met) return words
   const k = c.criterion
   if (k.kind === "openBugs") {
-    const rows = d.o.holding.filter(r => holdsGoLive(r.bug, k.maxSeverity))
+    const rows = d.o.holding.filter(r => holdsGoLive(r.bug, holdingOf(k)))
     if (!rows.length) return words
     const links = rows.slice(0, 3).map(r =>
       `<a href="${esc(d.url(r.bug.id))}" target="_blank" rel="noopener noreferrer" title="${esc(r.bug.title)}">Bug ${r.bug.id}</a>`)

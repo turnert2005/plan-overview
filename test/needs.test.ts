@@ -36,7 +36,7 @@ describe("the Bugs, ranked by the cases they hold", () => {
     bug(14, 1, "Closed", "Completed", [101, 102, 103]),
     bug(15, null, "New", "Proposed", [103]),
   ]
-  const rows = rankBugs(bugs, POINTS, 2)
+  const rows = rankBugs(bugs, POINTS, { maxSeverity: 2, noSeverity: true })
 
   it("ranks by cases held failed or blocked, then by severity, then by id", () => {
     expect(rows.map(r => r.bug.id)).toEqual([12, 13, 11, 15, 14])
@@ -54,10 +54,11 @@ describe("the Bugs, ranked by the cases they hold", () => {
   it("marks which Bugs hold the go-live at the plan's level", () => {
     expect(rows.map(r => [r.bug.id, r.holds])).toEqual([[12, true], [13, true], [11, false], [15, true], [14, false]])
     expect(rankBugs(bugs, POINTS, null).every(r => !r.holds)).toBe(true)
+    expect(rankBugs(bugs, POINTS, { maxSeverity: 2, noSeverity: false }).find(r => r.bug.id === 15)?.holds).toBe(false)
   })
 
   it("names a case the plan's points do not hold by its id", () => {
-    expect(rankBugs([bug(16, 2, "Active", "InProgress", [999])], POINTS, 2)[0].cases).toEqual([{ caseId: 999, title: "Case 999", configurations: [] }])
+    expect(rankBugs([bug(16, 2, "Active", "InProgress", [999])], POINTS, { maxSeverity: 2, noSeverity: true })[0].cases).toEqual([{ caseId: 999, title: "Case 999", configurations: [] }])
   })
 
   it("names the configurations of the points whose results found the Bug, once each, in the plan's order", () => {
@@ -68,7 +69,7 @@ describe("the Bugs, ranked by the cases they hold", () => {
       result(143, 41, 107, "failed", "2026-12-02T10:00:00Z", "", [17, 18]),
       result(144, 42, 107, "passed", "2026-12-02T10:00:00Z"),
     ]
-    const rows = rankBugs([bug(17, 2, "Active", "InProgress", [107, 108]), bug(18, 3, "Active", "InProgress", [107])], points, 2, results)
+    const rows = rankBugs([bug(17, 2, "Active", "InProgress", [107, 108]), bug(18, 3, "Active", "InProgress", [107])], points, { maxSeverity: 2, noSeverity: true }, results)
     expect(rows.find(r => r.bug.id === 17)!.cases).toEqual([
       { caseId: 107, title: "Case 107", configurations: ["Config A", "Config C"] },
       { caseId: 108, title: "Case 108", configurations: [] },

@@ -76,7 +76,7 @@ Decision 39, the default exit criteria:
 - Every Bug of severity 1 to 2 is Closed, and a Bug with no severity holds, so in a Basic project every open Issue holds.
 - No point is not run, no point fails and no point is blocked.
 - A new kind of criterion requires that no outcome waits for review.
-- A plan with saved criteria keeps its own.
+- A plan with saved criteria keeps its own, and a Bug criterion saved before 2.0 keeps holding only Bugs with a severity.
 - A plan with no saved criteria can turn from Go to No go on upgrade, and the release notes say so.
 
 Decision 40, locks, waivers and linked Bugs:
@@ -146,7 +146,8 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - Decision 40 keeps a Bug closed without a fix holding until a waiver is on the record, once built.
 - A Bug's severity is the number at the start of its Severity value, so `2 - High` is 2.
 - A Bug holds the go-live when it is not Closed and its severity is at or above the criterion's level.
-- A Bug with no Severity value holds the go-live at any level until it is Closed, so in a Basic project every open Issue holds.
+- A Bug with no Severity value holds the go-live at any level until it is Closed, so in a Basic project every open Issue holds, under the default criteria and under any Bug criterion added from 2.0.
+- A Bug criterion saved before 2.0 holds only Bugs with a severity, and the editor keeps that meaning on its row.
 - Of several Bug criteria, the widest level decides which Bugs hold, and with no Bug criterion no Bug holds.
 - A test point's outcome sorts into passed, failed, blocked, not run or not applicable.
 - A case's pass rate counts its results that passed out of its results that passed, failed or were blocked.
@@ -179,13 +180,13 @@ A team sets its exit criteria once per plan, and everyone who opens the plan see
 
 | Kind | Met when |
 | --- | --- |
-| `openBugs` | No Bug of the plan at `maxSeverity` or above, or with no severity, holds the go-live. |
+| `openBugs` | No Bug of the plan at `maxSeverity` or above holds the go-live, nor one with no severity when `noSeverityHolds` is true. |
 | `passRate` | At least `atLeast` percent of the plan's applicable points passed. |
 | `failed` | At most `atMost` points failed. |
 | `blocked` | At most `atMost` points are blocked. |
 | `notRun` | At most `atMost` points are not run. |
 
-The default criteria are `{ kind: "openBugs", maxSeverity: 2 }`, `{ kind: "notRun", atMost: 0 }`, `{ kind: "failed", atMost: 0 }` and `{ kind: "blocked", atMost: 0 }`, so a plan that fails or blocks any point is No go.
+The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: true }`, `{ kind: "notRun", atMost: 0 }`, `{ kind: "failed", atMost: 0 }` and `{ kind: "blocked", atMost: 0 }`, so a plan that fails or blocks any point is No go.
 
 ## Storage
 
@@ -486,3 +487,4 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-07 | Tasks 45 to 61 act on each finding of the review of 2026-12-07, in two releases, with each fix proven by a unit test and a live check in the sandbox. |
 | 2026-12-07 | A finding Scott accepts in place of a fix is recorded here in Scott's own words. |
 | 2026-12-07 | In the sample plan, Bug 205 has no severity and now holds the go-live, so the listing screenshots and the words about the defaults change with release 1. |
+| 2026-12-07 | A Bug criterion saved before 2.0 keeps holding only Bugs with a severity, so only a plan with no saved criteria can turn from Go to No go on upgrade, as decision 39 says. |

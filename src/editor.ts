@@ -42,12 +42,26 @@ const KINDS: Record<Criterion["kind"], { label: string; field: string; min: numb
   notRun: { label: "At most N points are not run", field: "atMost", min: 0, step: "1" },
 }
 
+// A Bug criterion saved before 2.0 holds only Bugs with a severity. Its row keeps that meaning, and the
+// form offers it only on a row that already has it, so every Bug criterion added holds the unrated too.
+const RATED = "openBugsRated"
+const RATED_LABEL = "Every Bug of severity 1 to N is Closed"
+
 const isKind = (kind: string): kind is Criterion["kind"] => Object.prototype.hasOwnProperty.call(KINDS, kind)
+const specOf = (kind: string) => (kind === RATED ? KINDS.openBugs : isKind(kind) ? KINDS[kind] : null)
 
 const numberOf = (c: Criterion) => (c.kind === "openBugs" ? c.maxSeverity : c.kind === "passRate" ? c.atLeast : c.atMost)
+const draftKind = (c: Criterion) => (c.kind === "openBugs" && !c.noSeverityHolds ? RATED : c.kind)
 
 export function draftOf(settings: PlanSettings): CriteriaDraft {
-  return { rows: settings.criteria.map(c => ({ kind: c.kind, value: String(numberOf(c)) })), readyForRetest: settings.readyForRetest }
+  return { rows: settings.criteria.map(c => ({ kind: draftKind(c), value: String(numberOf(c)) })), readyForRetest: settings.readyForRetest }
+}
+
+// The criterion a row's kind and number make, as readCriterion reads it.
+function criterionOf(kind: string, value: number): unknown {
+  if (kind === RATED) return { kind: "openBugs", maxSeverity: value }
+  if (kind === "openBugs") return { kind, maxSeverity: value, noSeverityHolds: true }
+  return { kind, [KINDS[kind as Criterion["kind"]].field]: value }
 }
 
 const text = (value: unknown) => (typeof value === "string" ? value : "")
@@ -71,14 +85,14 @@ export function settingsOf(draft: CriteriaDraft): { settings: PlanSettings | nul
   draft.rows.forEach((row, i) => {
     const name = `Criterion ${i + 1}`
     const value = row.value.trim()
-    if (!isKind(row.kind)) {
+    if (!specOf(row.kind)) {
       problems.push(`${name} has a kind this page does not know.`)
       invalid.push(`kind-${i}`)
     } else if (!DECIMAL.test(value)) {
       problems.push(`${name} needs a number.`)
       invalid.push(`value-${i}`)
     } else {
-      const read = readCriterion({ kind: row.kind, [KINDS[row.kind].field]: Number(value) })
+      const read = readCriterion(criterionOf(row.kind, Number(value)))
       if (typeof read === "string") {
         problems.push(`${name} ${read}.`)
         invalid.push(`value-${i}`)
@@ -98,10 +112,10 @@ const PROBLEMS_ID = "po-editor-problems"
 const marked = (invalid: readonly string[], name: string) => (invalid.includes(name) ? ` aria-invalid="true" aria-describedby="${PROBLEMS_ID}"` : "")
 
 function rowHtml(row: CriteriaDraft["rows"][number], i: number, invalid: readonly string[]): string {
-  const known = isKind(row.kind)
+  const spec = specOf(row.kind)
   const options = (Object.keys(KINDS) as Criterion["kind"][]).map(k => `<option value="${k}"${k === row.kind ? " selected" : ""}>${KINDS[k].label}</option>`)
-  if (!known) options.push(`<option value="${esc(row.kind)}" selected>A kind this page does not know</option>`)
-  const spec = known ? KINDS[row.kind as Criterion["kind"]] : null
+  if (row.kind === RATED) options.splice(1, 0, `<option value="${RATED}" selected>${RATED_LABEL}</option>`)
+  else if (!spec) options.push(`<option value="${esc(row.kind)}" selected>A kind this page does not know</option>`)
   const range = spec ? ` min="${spec.min}"${spec.max !== undefined ? ` max="${spec.max}"` : ""} step="${spec.step}"` : ""
   return `<li class="po-row">` +
     `<label class="po-field"><span>Criterion ${i + 1}</span><select name="kind-${i}" data-kind${marked(invalid, `kind-${i}`)}>${options.join("")}</select></label>` +
