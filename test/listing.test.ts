@@ -19,4 +19,16 @@ describe("the listing", () => {
     expect(manifest.targets).toEqual([{ id: "Microsoft.VisualStudio.Services.Cloud" }])
     expect(listing).toContain("It runs on Azure DevOps Services only, not on Azure DevOps Server.")
   })
+
+  // The code writes in three places: the Discussion of the plan's work item, the viewer's choice of view
+  // and the page's URL. The statement names each.
+  it("links a privacy statement that says what the extension reads, stores and sends", () => {
+    const uri = "https://github.com/turnert2005/plan-overview/blob/main/PRIVACY.md"
+    expect(manifest.links.privacypolicy).toEqual({ uri })
+    expect(listing).toContain(`[privacy statement](${uri})`)
+    const privacy = read("PRIVACY.md")
+    for (const heading of ["## What it reads", "## What it stores", "## What it sends"]) expect(privacy).toContain(`\n${heading}\n`)
+    for (const place of ["Discussion of the plan's work item", "choice of view", "URL"]) expect(privacy).toContain(place)
+    expect(privacy).toContain("It sends no data anywhere else, and it has no telemetry.")
+  })
 })

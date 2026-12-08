@@ -17,7 +17,8 @@
     "license": { "path": "LICENSE" }
   },
   "links": {
-    "support": { "uri": "https://github.com/turnert2005/plan-overview/issues" }
+    "support": { "uri": "https://github.com/turnert2005/plan-overview/issues" },
+    "privacypolicy": { "uri": "https://github.com/turnert2005/plan-overview/blob/main/PRIVACY.md" }
   },
   "repository": {
     "type": "git",
