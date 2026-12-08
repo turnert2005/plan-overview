@@ -51,6 +51,7 @@ Its first sentence names the outcome and its judge, as in "Passed, the verdict o
 Any sentence says "This outcome is the verdict of the nightly check, pending my review.", with any judge.
 Or its first or second sentence opens with "Pending my review".
 The phrase in any other sentence marks nothing, so a comment that denies or clears review never counts.
+The band, the sign-off form and the printed sheet say how many outcomes have the phrase in a form that does not count, so a person reads those comments.
 
 ## Local build
 

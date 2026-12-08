@@ -14,6 +14,7 @@ When the team sets the plan Inactive, the band says Closed and the end date in p
 When a result's comment says "pending my review" in one of the sentence forms the README lists, the band also says how many outcomes are provisional until someone reviews them, by outcome, while the pass line still counts them as Azure DevOps does.
 A sentence that denies or clears review marks nothing.
 It lists those cases when there are ten or fewer, and past ten a button shows them in the list of cases under a filter of their own.
+When a comment uses the phrase in a form that does not count, the band says how many do, so you can read them.
 Under it each exit criterion shows its result, the unmet ones first, each linked to its cause.
 Then a **What is needed** band lists the Bugs that hold the go-live, the blocked cases and the retest queue, each with its owner.
 

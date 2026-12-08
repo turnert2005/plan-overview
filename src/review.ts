@@ -79,5 +79,27 @@ export function reviewWords(w: Waiting): string {
   return `${w.waiting} of ${plural(w.of, "outcome")} ${one ? "is" : "are"} provisional until someone reviews ${one ? "it" : "them"}: ${split}.`
 }
 
+// The phrase in any form and any case, so the page can say when a comment uses it in a sentence that
+// does not count.
+const PHRASE = /pending my review/i
+
+// How many points that passed, failed or were blocked have a latest result whose comment says the
+// phrase in a sentence that does not mark the outcome, so a person can read those comments.
+export function uncountedMentions(points: readonly Point[], results: readonly Result[]): number {
+  const byPoint = resultsByPoint(points, results)
+  return points.filter(isReviewable).filter(p => {
+    const comment = latestResult(byPoint.get(p.id) ?? [])?.comment ?? ""
+    return PHRASE.test(comment) && !isPendingReview(comment)
+  }).length
+}
+
+// "3 outcomes have comments that say ... so read them.", or nothing when there are none.
+export function uncountedWords(n: number): string {
+  if (n === 0) return ""
+  return n === 1
+    ? '1 outcome has a comment that says "pending my review" in a form the page does not count, so read it.'
+    : `${n} outcomes have comments that say "pending my review" in a form the page does not count, so read them.`
+}
+
 // How an outcome leaves the count, said after the line on the page.
 export const REVIEW_RULE = "A result leaves this count when its comment says who decided it."

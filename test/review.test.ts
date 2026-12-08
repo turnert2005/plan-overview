@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { Outcome, Point, Result } from "../src/model"
-import { isPendingReview, reviewWords, waitingForReview, waitingPoints } from "../src/review"
+import { isPendingReview, reviewWords, uncountedMentions, uncountedWords, waitingForReview, waitingPoints } from "../src/review"
 
 // Each comment and whether it marks its outcome as waiting for review. The phrase counts only in the
 // exact sentences that the sessions writing it use, so a comment that denies or clears review is never
@@ -115,6 +115,34 @@ describe("the outcomes waiting for review", () => {
 
   it("counts none for a point with no result", () => {
     expect(waitingForReview([point(1, "passed")], [])).toEqual({ waiting: 0, of: 1, passed: 0, failed: 0, blocked: 0 })
+  })
+})
+
+// A comment that says "pending my review" in a sentence the page does not count leaves its outcome
+// out of the count, so the page says how many such comments there are for a person to read.
+describe("the outcomes whose comment says the phrase in a form the page does not count", () => {
+  it("counts each point whose latest result says the phrase in a sentence that does not mark it", () => {
+    const points = [point(1, "passed"), point(2, "failed"), point(3, "blocked"), point(4, "passed"), point(5, "notRun")]
+    const results = [
+      result(11, 1, "passed", LATE, "This is not pending my review."),
+      result(12, 2, "failed", LATE, "Waiting: PENDING MY REVIEW"),
+      result(13, 3, "blocked", LATE, PENDING),
+      result(14, 4, "passed", LATE, "Checked by hand."),
+      result(15, 5, "notRun", LATE, "Not run yet, pending my review later."),
+    ]
+    expect(uncountedMentions(points, results)).toBe(2)
+  })
+
+  it("reads only each point's latest result", () => {
+    const points = [point(1, "passed")]
+    expect(uncountedMentions(points, [result(11, 1, "passed", EARLY, "Not pending my review."), result(12, 1, "passed", LATE, "Checked by hand.")])).toBe(0)
+    expect(uncountedMentions(points, [result(11, 1, "passed", EARLY, "Checked by hand."), result(12, 1, "passed", LATE, "Not pending my review.")])).toBe(1)
+  })
+
+  it("says how many, so a person reads those comments, or nothing when there are none", () => {
+    expect(uncountedWords(0)).toBe("")
+    expect(uncountedWords(1)).toBe('1 outcome has a comment that says "pending my review" in a form the page does not count, so read it.')
+    expect(uncountedWords(3)).toBe('3 outcomes have comments that say "pending my review" in a form the page does not count, so read them.')
   })
 })
 

@@ -180,6 +180,16 @@ describe("the go/no-go", () => {
     expect(sectionOf(draw(unreviewed()), "gonogo")).not.toContain("po-review")
   })
 
+  it("says under the bar, above Sign off and on the printed sheet how many comments use the phrase in a form the page does not count", () => {
+    const denied: PlanFacts = { ...samplePlan(), results: samplePlan().results.map(r => ({ ...r, comment: "This is not pending my review." })) }
+    const note = "12 outcomes have comments that say &quot;pending my review&quot; in a form the page does not count, so read them."
+    const page = draw(denied)
+    expect(sectionOf(page, "gonogo")).toContain(`<p class="po-review">${note}</p>`)
+    expect(sectionOf(page, "gonogo")).not.toContain("provisional")
+    expect(sectionOf(page, "signoff")).toContain(`<p class="po-review">${note}</p>`)
+    expect(page.slice(page.indexOf('class="po-print"'))).toContain(`<p>${note}</p>`)
+  })
+
   it("lists under the line each outcome waiting for review, its case linked, with its configuration when the plan has more than one", () => {
     expect(block).toContain(`<p class="po-review">${REVIEW_LINE}</p><ul class="po-waiting">` +
       `<li>${itemLink(101, "Sign in with email")} on Chrome, passed</li><li>${itemLink(102, "Reset a password")} on Chrome, failed</li>` +

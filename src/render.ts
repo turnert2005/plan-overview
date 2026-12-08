@@ -9,7 +9,7 @@ import { safeHtml } from "./html"
 import { suiteTotals, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo } from "./model"
 import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
-import { REVIEW_RULE, reviewWords } from "./review"
+import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
 import type { Signoff } from "./signoff"
 import { daysBetween } from "./trend"
 import { configurationName, countsWords, escapeHtml as esc, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords, zonedSpanWords } from "./words"
@@ -298,6 +298,13 @@ function reviewHtml(o: Overview, className = "", rule = true): string {
   return words ? `<p${className ? ` class="${className}"` : ""}>${esc(words)}${rule ? ` ${REVIEW_RULE}` : ""}</p>` : ""
 }
 
+// How many comments say "pending my review" in a form the page does not count, as a paragraph, or
+// nothing when none does.
+function uncountedHtml(o: Overview, className = ""): string {
+  const words = uncountedWords(o.uncounted)
+  return words ? `<p${className ? ` class="${className}"` : ""}>${esc(words)}</p>` : ""
+}
+
 // The most outcomes waiting for review the band lists one by one.
 const WAITING_LISTED = 10
 
@@ -328,7 +335,7 @@ function gonogoSection(d: Draw): string {
   const band = `<div class="po-band ${closed ? "po-closed" : go ? "po-go" : "po-nogo"}">` +
     `<div class="po-decision"><p class="po-verdict">${verdict}${chip}</p>` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p></div>` +
-    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}${waitingHtml(d)}</div></div>`
+    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}</div></div>`
   const untested = o.gonogo.untested
     ? `<li class="po-unmet">${icon(false)}<div class="po-criterion"><div class="po-actual"><span class="po-hidden">Not met: </span>${esc(o.gonogo.untested)}</div>` +
       `<div class="po-rule">${UNTESTED_RULE}</div></div></li>`
@@ -661,7 +668,7 @@ function signoffBody(d: Draw): string {
   const form = v.viewer.trim()
     ? `<form class="po-form" data-form="signoff" novalidate><h3>Sign off as ${esc(v.viewer.trim())}</h3>${problems}` +
       `<p class="po-muted">The sign-off records the verdict, ${verdictWords(o.gonogo.verdict)}, ${o.review.waiting ? "the counts and the outcomes waiting for review, as they stand now" : "and the counts as they stand now"}.</p>` +
-      reviewHtml(o, "po-review") +
+      reviewHtml(o, "po-review") + uncountedHtml(o, "po-review") +
       `<label class="po-field"><span>Role</span><input name="role" type="text" maxlength="100" autocomplete="organization-title" value="${esc(draft.role)}"></label>` +
       `<label class="po-field"><span>Note</span><textarea name="note" maxlength="1000" rows="3">${esc(draft.note)}</textarea></label>` +
       `<div class="po-actions"><button type="submit" class="po-primary">Sign off</button></div></form>`
@@ -725,7 +732,7 @@ function printHtml(d: Draw): string {
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
     `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale, v.timeZone))}</p><p>Printed ${zonedDayWords(v.today, locale, v.timeZone)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
     `<h2>${closedWords(plan, v.today, locale, v.timeZone) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.</h2><ul>${criteria}</ul>` +
-    `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}` +
+    `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}${uncountedHtml(o)}` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +
     `<h2>Sign-offs recorded</h2>${signoffs}` +
     `<h2>Signatures</h2><table class="po-table po-sign"><thead><tr>${heads("Name", "Role", "Signature", "Date")}</tr></thead><tbody>${lines}</tbody></table></div>`

@@ -506,3 +506,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | The note of 2026-12-04 that rounding to the nearest day holds was wrong, since a date picked at noon in CST is past noon in UTC and rounded to the next day. |
 | 2026-12-08 | Microsoft's docs say Analytics counts days in the organization's time zone and most of Azure DevOps shows dates in the profile's, so the trend names the organization's zone, and the profile's zone goes to Scott as a choice. |
 | 2026-12-08 | Tests read days from 12 hours behind UTC to 14 hours ahead, and the whole suite passes with the machine set to UTC, CST, Auckland, Kolkata and 12 hours behind UTC. |
+| 2026-12-08 | A comment that says "pending my review" in a form that does not count leaves its outcome out of the count, so the band, the sign-off form and the printed sheet now say how many there are, for a person to read. |
+| 2026-12-08 | The note changes no verdict and no sign-off entry, and the toolkit's guard now tells a writer to put "Pending my review." as the sentence after the outcome, a form that counts. |
