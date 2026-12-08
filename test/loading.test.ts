@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { readFailureWords } from "../src/errors"
 import { planLoads, type PlanScreen, type ReadPlan } from "../src/loading"
-import { messageHtml } from "../src/render"
+import { messageHtml, noPlansHtml } from "../src/render"
 
 interface Plan {
   id: number
@@ -132,6 +132,14 @@ describe("Try again", () => {
       '<p class="po-status" role="alert">It failed: &lt;b&gt;.</p><button type="button" data-action="retry">Try again</button>',
     )
     expect(messageHtml("This project has no test plans yet.")).toBe('<p class="po-status" role="status">This project has no test plans yet.</p>')
+  })
+
+  it("links a project with no plans to Test Plans, where a plan is made", () => {
+    expect(noPlansHtml("https://dev.azure.com/example/Web%20%26%20App/")).toBe(
+      '<p class="po-status" role="status">This project has no test plans yet. Create a test plan in ' +
+        '<a href="https://dev.azure.com/example/Web%20%26%20App/_testPlans/execute" target="_blank" rel="noopener noreferrer">Test Plans</a>' +
+        ", then open this page again.</p>",
+    )
   })
 })
 

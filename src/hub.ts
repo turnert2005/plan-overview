@@ -28,7 +28,7 @@ import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
 import { allPages, answered, pacedFetch, READS_AT_ONCE, runProgressWords, runResults, tracked, waitWords, whileAnswering } from "./reads"
 import {
-  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, tabHash, tabOfHash, TABS, tabsOf, trendFigure, verdictLine, verdictNews,
+  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, noPlansHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, tabHash, tabOfHash, TABS, tabsOf, trendFigure, verdictLine, verdictNews,
   type CaseFilter, type Layout, type PageView, type SectionId, type TabId, type VerdictSeen,
 } from "./render"
 import { entriesOf, readRecord, storedNotices, writtenEntry, type PlanRecord, type RecordEntry } from "./record"
@@ -386,7 +386,8 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   }
   if (!plan?.id) {
     if (defaultId === null) {
-      showMessage("This project has no test plans yet. Create a test plan in Test Plans, then open this page again.")
+      root().classList.remove("po-busy")
+      root().innerHTML = noPlansHtml(`${collection}${encodeURIComponent(project)}/`)
       return null
     }
     plan = await testPlans.getTestPlanById(project, defaultId)

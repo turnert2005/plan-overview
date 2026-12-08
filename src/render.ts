@@ -136,6 +136,10 @@ export const messageHtml = (text: string, alert = false, retry = false): string 
   `<p class="po-status" role="${alert ? "alert" : "status"}">${esc(text)}</p>` +
   (retry ? '<button type="button" data-action="retry">Try again</button>' : "")
 
+// What a project with no test plans shows, with a link to Test Plans, where a plan is made.
+export const noPlansHtml = (project: string) =>
+  `<p class="po-status" role="status">This project has no test plans yet. Create a test plan in ${projectLink(project, PATHS.plans(), "Test Plans")}, then open this page again.</p>`
+
 export function pageHtml(o: Overview, view: PageView): string {
   const d: Draw = { o, v: view, locale: view.locale ?? "en-US", url: view.workItemUrl, cases: o.suites.some(s => s.cases.length > 0) }
   const alert = view.alert ? `<p class="po-errors" role="alert">${esc(view.alert)}</p>` : ""
@@ -153,6 +157,7 @@ const link = (url: string, text: string) => `<a href="${esc(url)}" target="_blan
 
 // Where the plan, a suite, a build and a result open in Azure DevOps, under the project's address.
 const PATHS = {
+  plans: () => "_testPlans/execute",
   plan: (planId: number) => `_testPlans/execute?planId=${planId}`,
   suite: (planId: number, suiteId: number) => `_testPlans/execute?planId=${planId}&suiteId=${suiteId}`,
   build: (buildId: number) => `_build/results?buildId=${buildId}`,
