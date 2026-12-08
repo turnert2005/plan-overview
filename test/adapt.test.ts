@@ -216,6 +216,13 @@ describe("results", () => {
     expect("namedRollUp" in resultsOf([result], 8)[0]).toBe(false)
   })
 
+  // The list of a plan's runs may come without their names, while each result names its run.
+  it("takes the run's name from the result when the run comes without one", () => {
+    const result = { id: 100005, testRun: { id: "8", name: "Roll-up for sign-off" }, testCase: { id: "101" }, outcome: "Passed", completedDate: "2026-12-03T09:00:00Z" }
+    expect(resultsOf([result], 8)[0].namedRollUp).toBe(true)
+    expect("namedRollUp" in resultsOf([result], 8, "Sprint 4")[0]).toBe(false)
+  })
+
   it("leaves out a result with no case or no time", () => {
     expect(resultsOf([{ id: 1, outcome: "Passed", completedDate: "2026-12-03T09:00:00Z" }, { id: 2, testCase: { id: "101" }, outcome: "Passed" }], 12)).toEqual([])
   })

@@ -595,6 +595,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | Such a run is set aside only when another run has a result for each of its points, so the name never hides a point's only result or its review mark. |
 | 2026-12-08 | The page, the listing and the plan check now read each run's name, and the Builds section says how a run counts as a roll-up. |
 | 2026-12-08 | The live check of P3-11 must rename run 8 on plan 45 in rv-agile to start with Roll-up and show that the blocked list no longer waits on its comment. |
+| 2026-12-08 | The page lists runs without their details, and no source shows that list carries each run's name, so the page also takes the name each result gives its run. |
+| 2026-12-08 | If run 8 is still counted after the rename, the live check reads both the run list and run 8's results for the name. |
 | 2026-12-08 | The roll-up name is a new form a team writes, so it goes to both toolkit sessions with the version before the publish that carries it. |
 | 2026-12-08 | Tests alone cover these, so release 1's live check should add them, with the second account where it helps. |
 | 2026-12-08 | The retest queue match needs a Bug set to Resolved on a plan with failed points. |

@@ -166,7 +166,7 @@ export function pointsOf(points: readonly PointLike[], suiteId: number): Point[]
 
 export interface ResultLike {
   id: number
-  testRun?: { id?: string } | null
+  testRun?: { id?: string; name?: string } | null
   testPoint?: { id?: string } | null
   testCase?: { id?: string } | null
   outcome?: string
@@ -187,9 +187,9 @@ function named(outcome: string | number | undefined): { outcomeName?: string } {
 }
 
 // Each result of a run with a case and a time. A result not yet completed counts from its start. Each
-// result of a run named as a roll-up says so.
+// result of a run named as a roll-up says so, by the run's name or, when the run came without one, the
+// name the result gives its run.
 export function resultsOf(results: readonly ResultLike[], runId: number, runName = ""): Result[] {
-  const rollUp = namedAsRollUp(runName) ? { namedRollUp: true as const } : {}
   return results.flatMap(r => {
     const caseId = idOf(r.testCase?.id)
     const completed = isoOf(r.completedDate) ?? isoOf(r.startedDate)
@@ -207,7 +207,7 @@ export function resultsOf(results: readonly ResultLike[], runId: number, runName
       build: buildId === null ? null : { id: buildId, number: r.build?.name?.trim() || String(buildId) },
       comment: r.comment ?? "",
       bugIds: unique((r.associatedBugs ?? []).map(b => idOf(b.id)).filter((id): id is number => id !== null)),
-      ...rollUp,
+      ...(namedAsRollUp(runName || r.testRun?.name || "") ? { namedRollUp: true as const } : {}),
     }]
   })
 }
