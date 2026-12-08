@@ -296,7 +296,8 @@ function actualHtml(c: CriterionResult, d: Draw): string {
     const more = rows.length - links.length
     return `${esc(c.actual.replace(/\.$/, ""))}: ${more ? `${links.join(", ")} and ${more} more, listed under What is needed` : listWords(links)}.`
   }
-  if (!d.cases) return words
+  // A plan with no point that applies has no case to show for points not run.
+  if (!d.cases || (k.kind === "notRun" && d.o.counts.notRun === 0)) return words
   if (k.kind === "passRate") return filterButton("any", "Show every case, failed first", words)
   if (k.kind === "waiting") return filterButton("waiting", "Show the cases with an outcome waiting for review", words)
   return filterButton(k.kind, "Show the cases with this outcome", words)

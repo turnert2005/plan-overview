@@ -147,10 +147,15 @@ function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[], re
       return limit(criterion, counts, counts.blocked, "No point is blocked.",
         n => (n === 1 ? "The one point is not blocked." : `None of the ${n} points is blocked.`),
         n => (n === 1 ? "1 point is blocked." : `${n} points are blocked.`))
-    case "notRun":
+    case "notRun": {
+      const some = (n: number) => (n === 1 ? "1 point is not run." : `${n} points are not run.`)
+      // With no point that applies nothing has run, so the rule is not met, as the pass rate is not.
+      if (counts.total === counts.notApplicable) {
+        return { criterion, met: false, rule: limitRule(criterion, "Every point has run.", some), actual: "Nothing has run, since no point applies." }
+      }
       return limit(criterion, counts, counts.notRun, "Every point has run.",
-        n => (n === 1 ? "The one point has run." : `All ${n} points have run.`),
-        n => (n === 1 ? "1 point is not run." : `${n} points are not run.`))
+        n => (n === 1 ? "The one point has run." : `All ${n} points have run.`), some)
+    }
     case "waiting": {
       const some = (n: number) => (n === 1 ? "1 outcome waits for review." : `${n} outcomes wait for review.`)
       const none = review.of === 1 ? "The one outcome does not wait for review."
@@ -166,6 +171,9 @@ function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[], re
   }
 }
 
+const limitRule = (criterion: { atMost: number }, rule: string, some: (n: number) => string) =>
+  criterion.atMost === 0 ? rule : `At most ${some(criterion.atMost)}`
+
 // A criterion that allows at most so many points: the rule and the count read in the same words. A
 // count of none says how many points apply, so it never repeats a rule of none.
 function limit(
@@ -176,7 +184,7 @@ function limit(
   return {
     criterion,
     met: count <= criterion.atMost,
-    rule: criterion.atMost === 0 ? rule : `At most ${some(criterion.atMost)}`,
+    rule: limitRule(criterion, rule, some),
     actual: count > 0 ? some(count) : applicable > 0 ? none(applicable) : "No point applies.",
   }
 }

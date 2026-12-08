@@ -59,7 +59,7 @@ Everyone who opens the plan sees the same criteria.
 
 With nothing saved, the plan needs every Bug it found of severity 1 or 2, or with no severity, to be Closed, every point to have run with none failed or blocked, and no outcome waiting for review.
 An outcome waits for review while the band counts it as provisional.
-So a plan that has not been tested never reads Go, and neither does a plan with no point that applies.
+So a plan that has not been tested never reads Go, and neither does a plan with no point that applies, whose run row says nothing has run.
 A point left out by decision, marked Not applicable in Azure DevOps, counts toward no criterion and no pass rate.
 A Resolved Bug still holds the go-live until it is Closed.
 An Issue in a Basic project has no severity, so an open Issue holds it too.

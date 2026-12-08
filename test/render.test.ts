@@ -156,6 +156,13 @@ describe("the header", () => {
 })
 
 describe("the go/no-go", () => {
+  it("says nothing has run on a plan whose points are all not applicable, with no button that finds no case", () => {
+    const facts = samplePlan()
+    const none = sectionOf(draw({ ...facts, points: facts.points.map(p => ({ ...p, outcome: "notApplicable" as const })), results: [] }), "gonogo")
+    expect(none).toContain('<span class="po-hidden">Not met: </span>Nothing has run, since no point applies.</div>')
+    expect(none).not.toContain('data-outcome="notRun"')
+  })
+
   const block = sectionOf(page, "gonogo")
 
   const CRITERIA: PlanSettings = {
