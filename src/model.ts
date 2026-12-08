@@ -53,6 +53,8 @@ export type StateCategory = "Proposed" | "InProgress" | "Resolved" | "Completed"
 
 export interface Bug {
   id: number
+  // The work item type, such as Bug or Issue. A Bug with none is named Bug.
+  type?: string
   title: string
   state: string
   // The category of its state in its work item type, which says whether it is Closed.

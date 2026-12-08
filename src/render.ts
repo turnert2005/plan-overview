@@ -6,7 +6,7 @@
 import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable, TREND_WIDTH } from "./chart"
 import { holdingOf, holdsGoLive, isClosed, UNTESTED_RULE, type CriterionResult } from "./gonogo"
 import { safeHtml } from "./html"
-import { suiteTotals, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo } from "./model"
+import { suiteTotals, type Bug, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo } from "./model"
 import type { BlockedRow, BugRow, OtherRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
@@ -322,7 +322,7 @@ function actualHtml(c: CriterionResult, d: Draw): string {
     const rows = d.o.holding.filter(r => holdsGoLive(r.bug, holdingOf(k)))
     if (!rows.length) return words
     const links = rows.slice(0, 3).map(r =>
-      `<a href="${esc(d.url(r.bug.id))}" target="_blank" rel="noopener noreferrer" title="${esc(r.bug.title)}">Bug ${r.bug.id}</a>`)
+      `<a href="${esc(d.url(r.bug.id))}" target="_blank" rel="noopener noreferrer" title="${esc(r.bug.title)}">${esc(bugName(r.bug))}</a>`)
     const more = rows.length - links.length
     return `${esc(c.actual.replace(/\.$/, ""))}: ${more ? `${links.join(", ")} and ${more} more, listed under What is needed` : listWords(links)}.`
   }
@@ -390,10 +390,11 @@ function unreadWords(ids: readonly number[] | undefined, drawId: (id: number) =>
 // The Bugs under test that would hold the go-live and that a failing case tests, each drawn by the
 // function given, as two sentences, or nothing when there are none. No result of this plan is
 // associated with them, so the verdict leaves them out.
-function linkedWords(ids: readonly number[], drawId: (id: number) => string): string {
+function linkedWords(bugs: readonly Bug[], drawId: (id: number) => string): string {
+  const ids = bugs.map(b => b.id)
   if (!ids.length) return ""
   if (ids.length === 1) {
-    return `Bug ${drawId(ids[0])} would hold the go-live and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out. ` +
+    return `${esc(bugs[0].type || "Bug")} ${drawId(ids[0])} would hold the go-live and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out. ` +
       "Associate it with a failed result to count it."
   }
   return `${ids.length} Bugs would hold the go-live and are tested by a case that fails, but no result of this plan is associated with them, so the verdict leaves them out: ` +
@@ -408,7 +409,7 @@ function unreadHtml(d: Draw): string {
 
 // The Bugs the verdict leaves out that a failing case tests, in the band, each linked.
 function linkedHtml(d: Draw): string {
-  const words = linkedWords(d.o.linkedToFailing.map(b => b.id), id => link(d.url(id), String(id)))
+  const words = linkedWords(d.o.linkedToFailing, id => link(d.url(id), String(id)))
   return words ? `<p class="po-linked">${words}</p>` : ""
 }
 
@@ -473,13 +474,16 @@ const item = (main: string, subs: string[], owners: (Person | null)[]) => {
     `<div class="po-owners">${unique.map(who).join("")}</div></li>`
 }
 
+// A Bug by its own work item type and id, such as Issue 68 in a project whose Bug category holds Issue.
+const bugName = (b: { id: number; type?: string }) => `${b.type || "Bug"} ${b.id}`
+
 // The work item linked to the plan that a Bug is a child of, by its type and id.
 const parentWords = (d: Draw, id: number) => `${d.o.facts.tasks.find(t => t.id === id)?.type || "Work item"} ${id}`
 
 function holdingItem(row: BugRow, d: Draw): string {
   const b = row.bug
   const facts = [
-    `Bug ${b.id}`,
+    esc(bugName(b)),
     severityWords(b.severity).toLowerCase(),
     esc(b.state),
     b.targetDate ? `target ${zonedDayWords(b.targetDate, d.locale, d.v.timeZone)}` : "",
@@ -489,7 +493,7 @@ function holdingItem(row: BugRow, d: Draw): string {
   return item(link(d.url(b.id), b.title), [facts.join(", ")], [b.assignedTo])
 }
 
-const bugRefs = (bugs: readonly { id: number }[], d: Draw) => bugs.map(b => link(d.url(b.id), `Bug ${b.id}`)).join(", ")
+const bugRefs = (bugs: readonly Bug[], d: Draw) => bugs.map(b => link(d.url(b.id), bugName(b))).join(", ")
 
 function retestItem(row: RetestRow, d: Draw): string {
   const ready = `${bugRefs(row.bugs, d)} ${row.bugs.length === 1 ? "is" : "are"} ${esc(d.o.settings.readyForRetest)}`
@@ -497,7 +501,7 @@ function retestItem(row: RetestRow, d: Draw): string {
 }
 
 function waitsWords(w: WaitsOn, d: Draw): string {
-  if (w.kind === "bug") return `Waits on ${link(d.url(w.bug.id), `Bug ${w.bug.id}`)}, ${esc(w.bug.title)}`
+  if (w.kind === "bug") return `Waits on ${link(d.url(w.bug.id), bugName(w.bug))}, ${esc(w.bug.title)}`
   if (w.kind === "note") return `Note: ${esc(w.text)}`
   return "No open Bug or comment says what it waits on"
 }
@@ -843,7 +847,7 @@ function confirmHtml(d: Draw, draft: { role: string; note: string; problems: str
   const replaces = ownStanding(d)
   const replacedWhen = replaces ? timeWords(replaces.at, d.locale, d.v.timeZone) : ""
   const unread = unreadWords(o.facts.unread, String)
-  const linked = linkedWords(o.linkedToFailing.map(b => b.id), String)
+  const linked = linkedWords(o.linkedToFailing, String)
   return `<form class="po-form" data-form="signoff-confirm" novalidate><h3>Check the sign-off before it is recorded</h3>${problemsHtml(draft.problems)}` +
     `<p>Verdict: ${verdictWords(o.gonogo.verdict)}.</p>` + (unread ? `<p>${unread}</p>` : "") + (linked ? `<p>${linked}</p>` : "") +
     `<p>${esc(viewer)} signs off as ${esc(draft.role)}.</p>` +
@@ -938,10 +942,10 @@ function printHtml(d: Draw): string {
   const criteria = (o.gonogo.untested ? `<li>Not met. ${UNTESTED_RULE} ${esc(o.gonogo.untested)}</li>` : "") +
     o.gonogo.criteria.map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")
   const unread = unreadWords(o.facts.unread, String)
-  const linked = linkedWords(o.linkedToFailing.map(b => b.id), String)
+  const linked = linkedWords(o.linkedToFailing, String)
   const unlisted = o.holding.length - PRINT_SHOWN
   const holding = o.holding.length
-    ? `<ul>${o.holding.slice(0, PRINT_SHOWN).map(r => `<li>Bug ${r.bug.id}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}.` +
+    ? `<ul>${o.holding.slice(0, PRINT_SHOWN).map(r => `<li>${esc(bugName(r.bug))}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}.` +
       `${r.bug.under === null ? "" : ` Under ${esc(parentWords(d, r.bug.under))}.`} ${r.bug.assignedTo ? `Assigned to ${esc(r.bug.assignedTo.name)}.` : "Not assigned."}</li>`).join("")}</ul>` +
       (unlisted <= 0 ? ""
         : unlisted === 1 ? "<p>1 more Bug holds the go-live, and the Bugs section of the page lists it.</p>"

@@ -326,6 +326,7 @@ function bugsWhere(found: boolean): BugReader {
     const state = textField(fields["System.State"])
     return [{
       id,
+      type,
       title: textField(fields["System.Title"]),
       state,
       stateCategory: stateCategoryOf(type, state, categories),

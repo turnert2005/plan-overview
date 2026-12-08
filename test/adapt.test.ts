@@ -294,8 +294,8 @@ describe("Bugs", () => {
     ]
     const categories = new Map([["Bug", new Map([["Resolved", "Resolved"], ["Active", "InProgress"]])]])
     expect(bugsOf(items, new Set(["Bug"]), categories, new Map([[201, [101, 102]]]), [results([201], 103), results([202], 104)], new Map(), "UTC")).toEqual([
-      { id: 201, title: "Card form rejects a valid card", state: "Resolved", stateCategory: "Resolved", severity: 2, assignedTo: { name: "Developer A" }, targetDate: "2026-12-08", caseIds: [101, 102, 103], under: null },
-      { id: 202, title: "Receipt prints twice", state: "Active", stateCategory: "InProgress", severity: null, assignedTo: null, targetDate: "2026-12-09", caseIds: [104], under: null },
+      { id: 201, type: "Bug", title: "Card form rejects a valid card", state: "Resolved", stateCategory: "Resolved", severity: 2, assignedTo: { name: "Developer A" }, targetDate: "2026-12-08", caseIds: [101, 102, 103], under: null },
+      { id: 202, type: "Bug", title: "Receipt prints twice", state: "Active", stateCategory: "InProgress", severity: null, assignedTo: null, targetDate: "2026-12-09", caseIds: [104], under: null },
     ])
   })
 

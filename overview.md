@@ -68,6 +68,7 @@ A Resolved Bug still holds the go-live until it is Closed.
 An Issue in a Basic project has no severity, so an open Issue holds it too.
 A plan whose criteria were saved before 2.0 keeps them as saved, so its Bug criterion holds only a Bug with a severity.
 A Bug is a work item whose type is in the project's Bug category.
+The page names each by its own type, so an Issue in a Basic project reads as Issue 68.
 It counts as Closed when its state is in the Completed or Removed category of its type.
 A Bug holds the go-live only when a test result of this plan is associated with it, or when its parent is a work item linked to the plan.
 A Bug that the cases test or relate to, such as a fix delivered as a Bug or a defect found in production, is listed under test and does not hold it.

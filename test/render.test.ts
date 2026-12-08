@@ -544,6 +544,18 @@ describe("the sections", () => {
     expect(none).toContain("No case tests a Bug that this plan did not find.")
   })
 
+  it("names each Bug by its own type, such as an Issue in a Basic project", () => {
+    const facts = samplePlan()
+    const html = draw({ ...facts, bugs: facts.bugs.map(b => ({ ...b, type: "Issue" })), underTest: facts.underTest.map(b => ({ ...b, type: "Issue" })) })
+    const needs = sectionOf(html, "needs")
+    expect(needs).toContain("Issue 208, severity 2, New, under User Story 303</div>")
+    expect(needs).not.toMatch(/>Bug \d+</)
+    expect(needs).not.toMatch(/Bug \d+, severity/)
+    expect(sectionOf(html, "gonogo")).toContain('title="Card payment declined for a valid card">Issue 201</a>')
+    expect(html.slice(html.indexOf('class="po-print"'))).toContain("<li>Issue 201, Card payment declined for a valid card.")
+    expect(html.slice(html.indexOf('class="po-print"'))).not.toMatch(/<li>Bug \d+,/)
+  })
+
   it("keeps the name of an outcome counted as failed, such as Inconclusive, in the retest queue", () => {
     const facts = samplePlan()
     const inconclusive = { ...facts, points: facts.points.map(p => (p.outcome === "failed" ? { ...p, outcomeName: "Inconclusive" } : p)) }
@@ -1115,6 +1127,13 @@ describe("a Bug under test that a failing case tests", () => {
     expect(sectionOf(html, "gonogo")).toContain(`<p class="po-linked">Bug ${itemLink(206, "206")} ${ONE}</p>`)
     expect(sheet(html)).toContain(`<p>Bug 206 ${ONE}</p>`)
     expect(overview(linked(), DEFAULT_SETTINGS, SAMPLE_SINCE).gonogo).toEqual(overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE).gonogo)
+  })
+
+  it("names such a Bug by its own type, such as Issue", () => {
+    const facts = linked()
+    const html = draw({ ...facts, underTest: facts.underTest.map(b => ({ ...b, type: "Issue" })) })
+    expect(sectionOf(html, "gonogo")).toContain(`<p class="po-linked">Issue ${itemLink(206, "206")} ${ONE}</p>`)
+    expect(sheet(html)).toContain(`<p>Issue 206 ${ONE}</p>`)
   })
 
   it("names several such Bugs in the plural", () => {
