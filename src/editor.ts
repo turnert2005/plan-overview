@@ -40,6 +40,7 @@ const KINDS: Record<Criterion["kind"], { label: string; field: string; min: numb
   failed: { label: "At most N points fail", field: "atMost", min: 0, step: "1" },
   blocked: { label: "At most N points are blocked", field: "atMost", min: 0, step: "1" },
   notRun: { label: "At most N points are not run", field: "atMost", min: 0, step: "1" },
+  waiting: { label: "At most N outcomes wait for review", field: "atMost", min: 0, step: "1" },
 }
 
 // A Bug criterion saved before 2.0 holds only Bugs with a severity. Its row keeps that meaning, and the

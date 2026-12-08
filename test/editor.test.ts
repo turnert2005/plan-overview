@@ -34,7 +34,8 @@ describe("the draft of the criteria", () => {
       readyForRetest: "Ready for test",
     })
     expect(draftOf(DEFAULT_SETTINGS)).toEqual({
-      rows: [{ kind: "openBugs", value: "2" }, { kind: "notRun", value: "0" }, { kind: "failed", value: "0" }, { kind: "blocked", value: "0" }],
+      rows: [{ kind: "openBugs", value: "2" }, { kind: "notRun", value: "0" }, { kind: "failed", value: "0" }, { kind: "blocked", value: "0" },
+        { kind: "waiting", value: "0" }],
       readyForRetest: "Resolved",
     })
   })
@@ -116,6 +117,14 @@ describe("the form", () => {
     expect(html.match(/value="openBugsRated"/g)).toHaveLength(1)
     expect(html).toContain('<option value="openBugs">Every Bug of severity 1 to N, or with no severity, is Closed</option>')
     expect(editorHtml(draftOf(DEFAULT_SETTINGS), VIEW)).not.toContain("openBugsRated")
+  })
+
+  it("offers a limit on outcomes waiting for review, as the defaults have, and reads it back", () => {
+    const defaults = editorHtml(draftOf(DEFAULT_SETTINGS), VIEW)
+    expect(defaults).toContain('<option value="waiting" selected>At most N outcomes wait for review</option>')
+    expect(html).toContain('<option value="waiting">At most N outcomes wait for review</option>')
+    expect(readDraft(formValues(defaults))).toEqual(draftOf(DEFAULT_SETTINGS))
+    expect(settingsOf({ rows: [{ kind: "waiting", value: "2" }], readyForRetest: "Resolved" }).settings?.criteria).toEqual([{ kind: "waiting", atMost: 2 }])
   })
 
   it("offers the Bug states for the ready-for-retest state", () => {

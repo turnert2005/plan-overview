@@ -44,6 +44,12 @@ describe("the overview of the sample plan", () => {
     expect(o.review).toEqual({ waiting: 3, of: 12, passed: 2, failed: 1, blocked: 0 })
   })
 
+  it("holds the default verdict while an outcome waits for review", () => {
+    expect(o.gonogo.criteria[4]).toEqual({
+      criterion: { kind: "waiting", atMost: 0 }, met: false, rule: "No outcome waits for review.", actual: "3 outcomes wait for review.",
+    })
+  })
+
   it("forecasts from the trend to the end date", () => {
     expect(o.forecast).toMatchObject({ date: "2026-12-11", passed: 9, applicable: 13 })
   })

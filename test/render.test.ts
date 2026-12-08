@@ -235,6 +235,7 @@ describe("the go/no-go", () => {
     expect(mixed).toContain('<button type="button" class="po-linkish" data-action="filter" data-outcome="notRun" title="Show the cases with this outcome">1 point is not run.</button>')
     expect(mixed).toContain('<button type="button" class="po-linkish" data-action="filter" data-outcome="any" title="Show every case, failed first">46% of the points pass.</button>')
     expect(mixed).not.toContain('data-outcome="failed" title="Show the cases with this outcome">3 points fail.')
+    expect(block).toContain('<button type="button" class="po-linkish" data-action="filter" data-outcome="waiting" title="Show the cases with an outcome waiting for review">3 outcomes wait for review.</button>')
     const noCases: PlanFacts = { ...samplePlan(), suites: [], points: [], results: [] }
     expect(sectionOf(draw(noCases, {}, CRITERIA), "gonogo")).not.toContain("<button")
   })

@@ -3,7 +3,7 @@
 // guards it, so the record decides the criteria and the sign-offs. Extension storage decides nothing:
 // a stored document that no entry backs is named as not on the record. Pure: no SDK, no DOM, no clock.
 
-import { DEFAULT_SETTINGS, goNoGo, readCriterion, readPlanSettings, type Criterion, type PlanSettings } from "./gonogo"
+import { DEFAULT_SETTINGS, readCriterion, readPlanSettings, ruleWords, type Criterion, type PlanSettings } from "./gonogo"
 import { passPercent, type Counts } from "./model"
 import { reviewWords, type Waiting } from "./review"
 import { readSignoffs, type Signoff } from "./signoff"
@@ -50,7 +50,6 @@ const CRITERIA_OPENING = /^(?:Test )?Plan Overview exit criteria changed\.$/
 const SIGNOFF_OPENING = /^(?:Test )?Plan Overview sign-off: (Go|No go)\.$/
 const INTRO = "The plan is a Go when every criterion is met:"
 const RETEST = /^A Bug in (.+) puts its failed or blocked cases in the retest queue\.$/s
-const NO_POINTS: Counts = { passed: 0, failed: 0, blocked: 0, notRun: 0, notApplicable: 0, total: 0 }
 
 // ---- The text of an entry ----
 
@@ -81,15 +80,13 @@ export function entryBlocks(html: string): string[] {
 
 // ---- An entry for a change to the exit criteria ----
 
-// The words of one criterion, as the go/no-go and the entry give them.
-const ruleWords = (criterion: Criterion) => goNoGo({ version: 1, criteria: [criterion], readyForRetest: "" }, NO_POINTS, []).criteria[0].rule
-
 const RULES: { pattern: RegExp; make: (m: RegExpExecArray) => unknown }[] = [
   { pattern: /^Every Bug of severity 1(?: to (\d+))?(, or with no severity,)? is Closed\.$/, make: m => ({ kind: "openBugs", maxSeverity: Number(m[1] ?? 1), noSeverityHolds: m[2] ? true : undefined }) },
   { pattern: /^At least (\d+(?:\.\d+)?)% of the points pass\.$/, make: m => ({ kind: "passRate", atLeast: Number(m[1]) }) },
   { pattern: /^(?:No point fails|At most (\d+) points? fails?)\.$/, make: m => ({ kind: "failed", atMost: Number(m[1] ?? 0) }) },
   { pattern: /^(?:No point is blocked|At most (\d+) points? (?:is|are) blocked)\.$/, make: m => ({ kind: "blocked", atMost: Number(m[1] ?? 0) }) },
   { pattern: /^(?:Every point has run|At most (\d+) points? (?:is|are) not run)\.$/, make: m => ({ kind: "notRun", atMost: Number(m[1] ?? 0) }) },
+  { pattern: /^(?:No outcome waits for review|At most (\d+) outcomes? waits? for review)\.$/, make: m => ({ kind: "waiting", atMost: Number(m[1] ?? 0) }) },
 ]
 
 // The criterion one rule states, only when the page words it the same way.

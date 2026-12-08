@@ -278,9 +278,9 @@ function actualHtml(c: CriterionResult, d: Draw): string {
     return `${esc(c.actual.replace(/\.$/, ""))}: ${more ? `${links.join(", ")} and ${more} more, listed under What is needed` : listWords(links)}.`
   }
   if (!d.cases) return words
-  return k.kind === "passRate"
-    ? filterButton("any", "Show every case, failed first", words)
-    : filterButton(k.kind, "Show the cases with this outcome", words)
+  if (k.kind === "passRate") return filterButton("any", "Show every case, failed first", words)
+  if (k.kind === "waiting") return filterButton("waiting", "Show the cases with an outcome waiting for review", words)
+  return filterButton(k.kind, "Show the cases with this outcome", words)
 }
 
 // A criterion's result first and its rule under it. The icon says met or not, and a screen reader hears

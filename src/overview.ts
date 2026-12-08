@@ -64,14 +64,15 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
   // The Bugs come from every result; the runs, builds and changes leave out roll-up runs.
   const ran = withoutRollUps(facts.results)
   const runs = runsSince(ran, since)
+  const review = waitingForReview(facts.points, ran)
   return {
     facts,
     settings,
     counts,
     passPercent: passPercent(counts),
-    review: waitingForReview(facts.points, ran),
+    review,
     waiting: waitingPoints(facts.points, ran),
-    gonogo: goNoGo(settings, counts, facts.bugs),
+    gonogo: goNoGo(settings, counts, facts.bugs, review),
     suites: suiteRows(facts.suites, facts.points, ran),
     bugs,
     holding: bugs.filter(b => b.holds),

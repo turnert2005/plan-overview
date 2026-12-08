@@ -40,7 +40,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 A team's exit criteria and sign-offs live on the record of the plan's work item, as entries in its Discussion, so Azure DevOps keeps who made each and when.
 The page reads them back from those entries and writes nothing to the extension's data storage.
 Versions before 2.0 kept them in that storage, and the page ignores a stored document that no entry backs and says so.
-With nothing saved, the plan needs every Bug it found of severity 1 or 2, or with no severity, to be Closed, and every point to have run with none failed or blocked.
+With nothing saved, the plan needs every Bug it found of severity 1 or 2, or with no severity, to be Closed, every point to have run with none failed or blocked, and no outcome waiting for review.
 A plan whose criteria were saved before 2.0 keeps them as saved.
 A Resolved Bug still holds the go-live until it is Closed.
 The plan found a Bug when one of its test results is associated with it, or when its parent is a work item linked to the plan.

@@ -2,8 +2,7 @@
 // the exit criteria. Each entry is a revision of that work item, so Azure DevOps keeps who made it and
 // when, which the extension's own data storage does not. Pure: no SDK, no DOM, no clock.
 
-import { goNoGo, type PlanSettings } from "./gonogo"
-import type { Counts } from "./model"
+import { ruleWords, type PlanSettings } from "./gonogo"
 import { reviewWords } from "./review"
 import type { Signoff } from "./signoff"
 import { countsWords, escapeHtml as esc, passWords } from "./words"
@@ -12,7 +11,6 @@ import { countsWords, escapeHtml as esc, passWords } from "./words"
 // Operation.Test.
 const PATCH_ADD = 0
 const PATCH_TEST = 5
-const NO_POINTS: Counts = { passed: 0, failed: 0, blocked: 0, notRun: 0, notApplicable: 0, total: 0 }
 
 // Text a person typed, safe in HTML, with each line break kept.
 const typed = (text: string) => esc(text).replace(/\r?\n/g, "<br>")
@@ -28,8 +26,7 @@ export function signoffEntry(s: Signoff): string {
 }
 
 export function criteriaEntry(settings: PlanSettings): string {
-  // A rule's words do not depend on the counts, so the page's own words are read from an empty plan.
-  const rules = goNoGo(settings, NO_POINTS, []).criteria.map(c => `<li>${c.rule}</li>`).join("")
+  const rules = settings.criteria.map(c => `<li>${ruleWords(c)}</li>`).join("")
   return "<p><b>Test Plan Overview exit criteria changed.</b></p>" +
     `<p>The plan is a Go when every criterion is met:</p><ul>${rules}</ul>` +
     `<p>A Bug in ${typed(settings.readyForRetest)} puts its failed or blocked cases in the retest queue.</p>`

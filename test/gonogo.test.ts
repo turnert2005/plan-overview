@@ -4,10 +4,11 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  DEFAULT_SETTINGS, goNoGo, holdingRule, holdsGoLive, isClosed, readPlanSettings, severityOf,
+  DEFAULT_SETTINGS, goNoGo as decide, holdingRule, holdsGoLive, isClosed, readPlanSettings, severityOf,
   type Criterion, type PlanSettings,
 } from "../src/gonogo"
 import type { Bug, Counts } from "../src/model"
+import type { Waiting } from "../src/review"
 
 const bug = (id: number, severity: number | null, state: string, stateCategory: Bug["stateCategory"]): Bug => ({
   id, title: `Bug ${id}`, state, stateCategory, severity, assignedTo: { name: "Developer A" }, targetDate: null, caseIds: [], under: null,
@@ -19,6 +20,11 @@ const counts = (c: Partial<Counts>): Counts => {
 }
 
 const settings = (criteria: Criterion[]): PlanSettings => ({ ...DEFAULT_SETTINGS, criteria })
+
+// The outcomes waiting for review, all of them passed ones, out of every point with an outcome.
+const review = (c: Counts, waiting = 0): Waiting => ({ waiting, of: c.passed + c.failed + c.blocked, passed: waiting, failed: 0, blocked: 0 })
+
+const goNoGo = (s: PlanSettings, c: Counts, bugs: readonly Bug[], waiting = 0) => decide(s, c, bugs, review(c, waiting))
 
 describe("a Bug's severity", () => {
   it("is the number at the start of the Severity value", () => {
@@ -96,14 +102,16 @@ describe("the go/no-go", () => {
       { criterion: { kind: "notRun", atMost: 0 }, met: true, rule: "Every point has run.", actual: "All 10 points have run." },
       { criterion: { kind: "failed", atMost: 0 }, met: true, rule: "No point fails.", actual: "None of the 10 points fails." },
       { criterion: { kind: "blocked", atMost: 0 }, met: true, rule: "No point is blocked.", actual: "None of the 10 points is blocked." },
+      { criterion: { kind: "waiting", atMost: 0 }, met: true, rule: "No outcome waits for review.", actual: "None of the 10 outcomes waits for review." },
     ])
   })
 
   it("is No go under the default on a plan that has not run, even with no Bug", () => {
     const result = goNoGo(DEFAULT_SETTINGS, counts({ notRun: 10 }), [])
     expect(result.verdict).toBe("noGo")
-    expect(result.criteria.map(c => c.met)).toEqual([true, false, true, true])
+    expect(result.criteria.map(c => c.met)).toEqual([true, false, true, true, true])
     expect(result.criteria[1].actual).toBe("10 points are not run.")
+    expect(result.criteria[4].actual).toBe("No point has an outcome to review.")
   })
 
   it("is No go under the default when every point failed or was blocked, even with no Bug", () => {
@@ -114,6 +122,7 @@ describe("the go/no-go", () => {
       ["Every point has run.", "All 3 points have run.", true],
       ["No point fails.", "2 points fail.", false],
       ["No point is blocked.", "1 point is blocked.", false],
+      ["No outcome waits for review.", "None of the 3 outcomes waits for review.", true],
     ])
   })
 
@@ -123,6 +132,30 @@ describe("the go/no-go", () => {
     expect(result.verdict).toBe("noGo")
     expect(result.criteria[0]).toMatchObject({ met: false, actual: "1 Bug holds the go-live." })
     expect(goNoGo(DEFAULT_SETTINGS, counts({ passed: 3 }), [bug(68, null, "Done", "Completed")]).verdict).toBe("go")
+  })
+
+  it("is No go under the default when outcomes wait for review, even when every point passed", () => {
+    const result = goNoGo(DEFAULT_SETTINGS, counts({ passed: 11 }), [], 11)
+    expect(result.verdict).toBe("noGo")
+    expect(result.criteria.find(c => c.criterion.kind === "waiting")).toEqual({
+      criterion: { kind: "waiting", atMost: 0 }, met: false, rule: "No outcome waits for review.", actual: "11 outcomes wait for review.",
+    })
+    expect(goNoGo(DEFAULT_SETTINGS, counts({ passed: 11 }), []).verdict).toBe("go")
+  })
+
+  it("words a limit on outcomes waiting for review as the band counts them", () => {
+    const words = (c: Partial<Counts>, waiting: number, atMost: number) => goNoGo(settings([{ kind: "waiting", atMost }]), counts(c), [], waiting).criteria[0]
+    expect(words({ passed: 5 }, 2, 2)).toMatchObject({ met: true, rule: "At most 2 outcomes wait for review.", actual: "2 outcomes wait for review." })
+    expect(words({ passed: 5 }, 2, 1)).toMatchObject({ met: false, rule: "At most 1 outcome waits for review.", actual: "2 outcomes wait for review." })
+    expect(words({ passed: 5 }, 1, 0)).toMatchObject({ met: false, rule: "No outcome waits for review.", actual: "1 outcome waits for review." })
+    expect(words({ passed: 9, failed: 1 }, 0, 0)).toMatchObject({ met: true, actual: "None of the 10 outcomes waits for review." })
+    expect(words({ passed: 1 }, 0, 0)).toMatchObject({ met: true, actual: "The one outcome does not wait for review." })
+    expect(words({ notRun: 4 }, 0, 0)).toMatchObject({ met: true, actual: "No point has an outcome to review." })
+  })
+
+  it("keeps a plan's saved criteria, so outcomes waiting for review hold it only when one of them says so", () => {
+    const saved = settings([{ kind: "openBugs", maxSeverity: 2 }, { kind: "notRun", atMost: 0 }])
+    expect(goNoGo(saved, counts({ passed: 11 }), [], 11).verdict).toBe("go")
   })
 
   it("is Go when every criterion is met", () => {
@@ -180,6 +213,7 @@ describe("the go/no-go", () => {
       ["Every point has run.", "No point applies.", true],
       ["No point fails.", "No point applies.", true],
       ["No point is blocked.", "No point applies.", true],
+      ["No outcome waits for review.", "No point applies.", true],
     ])
   })
 
@@ -213,7 +247,7 @@ describe("reading a team's saved settings", () => {
     expect(readPlanSettings(null)).toEqual({ settings: DEFAULT_SETTINGS, problems: [] })
   })
 
-  it("has default criteria that fail closed: no open Bug of severity 1 or 2 or with no severity, and no point not run, failed or blocked", () => {
+  it("has default criteria that fail closed: no open Bug of severity 1 or 2 or with no severity, no point not run, failed or blocked, and no outcome waiting for review", () => {
     expect(DEFAULT_SETTINGS).toEqual({
       version: 1,
       criteria: [
@@ -221,6 +255,7 @@ describe("reading a team's saved settings", () => {
         { kind: "notRun", atMost: 0 },
         { kind: "failed", atMost: 0 },
         { kind: "blocked", atMost: 0 },
+        { kind: "waiting", atMost: 0 },
       ],
       readyForRetest: "Resolved",
     })
@@ -270,15 +305,18 @@ describe("reading a team's saved settings", () => {
         { kind: "passRate", atLeast: 101 },
         { kind: "failed", atMost: 1.5 },
         { kind: "notRun", atMost: 2 },
+        { kind: "waiting", atMost: -1 },
+        { kind: "waiting", atMost: 1 },
       ],
     })
-    expect(read.criteria).toEqual([{ kind: "notRun", atMost: 2 }])
+    expect(read.criteria).toEqual([{ kind: "notRun", atMost: 2 }, { kind: "waiting", atMost: 1 }])
     expect(problems).toEqual([
       "Criterion 1 needs a severity level from 1 to 4, so it is left out.",
       "Criterion 2 has a kind this page does not know, so it is left out.",
       "Criterion 3 is not a criterion, so it is left out.",
       "Criterion 4 needs a percent from 0 to 100, so it is left out.",
       "Criterion 5 needs a whole number of points, 0 or more, so it is left out.",
+      "Criterion 7 needs a whole number of outcomes, 0 or more, so it is left out.",
     ])
   })
 

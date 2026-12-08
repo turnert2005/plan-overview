@@ -185,8 +185,9 @@ A team sets its exit criteria once per plan, and everyone who opens the plan see
 | `failed` | At most `atMost` points failed. |
 | `blocked` | At most `atMost` points are blocked. |
 | `notRun` | At most `atMost` points are not run. |
+| `waiting` | At most `atMost` outcomes wait for review, counted as the review line counts them. |
 
-The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: true }`, `{ kind: "notRun", atMost: 0 }`, `{ kind: "failed", atMost: 0 }` and `{ kind: "blocked", atMost: 0 }`, so a plan that fails or blocks any point is No go.
+The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: true }`, `{ kind: "notRun", atMost: 0 }`, `{ kind: "failed", atMost: 0 }`, `{ kind: "blocked", atMost: 0 }` and `{ kind: "waiting", atMost: 0 }`, so a plan that fails or blocks any point, or has an outcome waiting for review, is No go.
 
 ## Storage
 
@@ -287,7 +288,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 45 | Make the default exit criteria fail closed and let a Bug with no severity hold, as decision 39 rules, for P3-1. | Done 2026-12-07 in code, with its live check on plan 66 waiting on the release 1 dev copy. |
 | 46 | Keep each change to the criteria and each sign-off on the record of the plan's work item, with storage as a cache that never decides the verdict, as decision 38 rules, for P5-1, P5-2, P5-5 and P5-8. | Done 2026-12-07 in code, with its live checks waiting on the release 1 dev copy. |
 | 47 | Prove live that no stored document holds a name, a role or a note, by one read of each collection with the sandbox owner account, for P5-2. | Open. |
-| 48 | Add a criterion that no outcome waits for review and put it in the defaults, as decision 39 rules, for P3-2. | Open. |
+| 48 | Add a criterion that no outcome waits for review and put it in the defaults, as decision 39 rules, for P3-2. | Done 2026-12-08 in code, with its live check waiting on the release 1 dev copy. |
 | 49 | Mark an outcome that waits for review with a fixed marker in place of a match on free text, for P3-3. | Open, waiting on Scott's choice of marker and the answer of both sessions that write it. |
 | 50 | Ask for confirmation before a sign-off, and let a later entry on the record supersede or withdraw a sign-off, for P5-3. | Open, with the new entry forms sent to both sessions that read them before any publish. |
 | 51 | Release 1, with tasks 45 to 50: a dev copy, each repro of the review run again on the same sandbox items, release notes that name which plans may change verdict, then the public version, each publish on Scott's word. | Open. |
@@ -491,3 +492,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-07 | As built, the page writes nothing to extension storage for a plan and reads it only to name a stored document that no entry backs, which is stricter than the cache decision 38 allows, so Scott confirms it or overrides it. |
 | 2026-12-07 | `npm run plan-check` now reads a plan's criteria from the record of its work item, as the page does, and no longer needs read access to extension data. |
 | 2026-12-07 | Task 46's live checks wait on the release 1 dev copy: the entries survive the Discussion's cleaning of HTML, Azure DevOps refuses a stale entry, and the stored documents of plan 79 show only as not on the record. |
+| 2026-12-08 | Task 48 is built: the defaults gain a fifth criterion, that no outcome waits for review, and a team can add it with any limit. |
+| 2026-12-08 | The criterion counts with the rule of the review line, so under the defaults it holds the verdict whenever the band says an outcome is provisional. |
+| 2026-12-08 | A plan with no saved criteria and an outcome waiting for review turns from Go to No go on upgrade, so the release notes name it with the plans of task 45. |
+| 2026-12-08 | The README and the listing still named the two defaults of 1.x after task 45, and now name the defaults of 2.0. |

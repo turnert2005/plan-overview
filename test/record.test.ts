@@ -25,6 +25,7 @@ const CUSTOM: PlanSettings = {
     { kind: "failed", atMost: 2 },
     { kind: "blocked", atMost: 1 },
     { kind: "notRun", atMost: 3 },
+    { kind: "waiting", atMost: 2 },
   ],
   readyForRetest: "Ready & waiting",
 }
@@ -60,7 +61,10 @@ describe("an entry for a change to the exit criteria", () => {
     for (const atMost of [0, 1, 7]) {
       const settings: PlanSettings = {
         version: 1,
-        criteria: [{ kind: "failed", atMost }, { kind: "blocked", atMost }, { kind: "notRun", atMost }, { kind: "openBugs", maxSeverity: 4, noSeverityHolds: true }],
+        criteria: [
+          { kind: "failed", atMost }, { kind: "blocked", atMost }, { kind: "notRun", atMost }, { kind: "waiting", atMost },
+          { kind: "openBugs", maxSeverity: 4, noSeverityHolds: true },
+        ],
         readyForRetest: "Resolved",
       }
       expect(readCriteriaEntry(blocks(criteriaEntry(settings)))).toEqual(settings)

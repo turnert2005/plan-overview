@@ -2,6 +2,7 @@
 // reading of the settings a team saves per plan. Pure: no SDK, no DOM, no clock.
 
 import { passPercent, type Bug, type Counts } from "./model"
+import type { Waiting } from "./review"
 import { percentWords } from "./words"
 
 // A Bug criterion holds a Bug with no severity only when it says so. The defaults and every Bug
@@ -12,6 +13,8 @@ export type Criterion =
   | { kind: "failed"; atMost: number }
   | { kind: "blocked"; atMost: number }
   | { kind: "notRun"; atMost: number }
+  // At most so many outcomes wait for review, as src/review.ts counts them.
+  | { kind: "waiting"; atMost: number }
 
 export interface PlanSettings {
   version: 1
@@ -45,9 +48,9 @@ function untestedWords(counts: Counts): string | null {
   return counts.total === counts.notApplicable ? "Every point of the plan is not applicable." : null
 }
 
-// The defaults fail closed: no Bug of severity 1 or 2, or with no severity, that is not Closed, and no
-// point not run, failed or blocked, so neither an untested plan nor a failing one is Go. Bugs in
-// Resolved wait for a retest.
+// The defaults fail closed: no Bug of severity 1 or 2, or with no severity, that is not Closed, no
+// point not run, failed or blocked, and no outcome waiting for review, so neither an untested plan, a
+// failing one nor one whose outcomes nobody has reviewed is Go. Bugs in Resolved wait for a retest.
 export const DEFAULT_SETTINGS: PlanSettings = Object.freeze({
   version: 1,
   criteria: Object.freeze([
@@ -55,6 +58,7 @@ export const DEFAULT_SETTINGS: PlanSettings = Object.freeze({
     Object.freeze({ kind: "notRun", atMost: 0 }),
     Object.freeze({ kind: "failed", atMost: 0 }),
     Object.freeze({ kind: "blocked", atMost: 0 }),
+    Object.freeze({ kind: "waiting", atMost: 0 }),
   ]) as Criterion[],
   readyForRetest: "Resolved",
 }) as PlanSettings
@@ -94,13 +98,20 @@ export function holdingRule(settings: PlanSettings): Holding {
 }
 
 // The verdict: Go when a point applies and every criterion is met.
-export function goNoGo(settings: PlanSettings, counts: Counts, bugs: readonly Bug[]): GoNoGo {
-  const criteria = settings.criteria.map(c => evaluate(c, counts, bugs))
+export function goNoGo(settings: PlanSettings, counts: Counts, bugs: readonly Bug[], review: Waiting): GoNoGo {
+  const criteria = settings.criteria.map(c => evaluate(c, counts, bugs, review))
   const untested = untestedWords(counts)
   return { verdict: !untested && criteria.every(c => c.met) ? "go" : "noGo", criteria, untested }
 }
 
-function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[]): CriterionResult {
+const NO_POINTS: Counts = { passed: 0, failed: 0, blocked: 0, notRun: 0, notApplicable: 0, total: 0 }
+const NO_REVIEW: Waiting = { waiting: 0, of: 0, passed: 0, failed: 0, blocked: 0 }
+
+// A criterion as one sentence. A rule's words do not depend on the plan, so they are read from an
+// empty one.
+export const ruleWords = (criterion: Criterion): string => evaluate(criterion, NO_POINTS, [], NO_REVIEW).rule
+
+function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[], review: Waiting): CriterionResult {
   switch (criterion.kind) {
     case "openBugs": {
       const holding = bugs.filter(b => holdsGoLive(b, holdingOf(criterion))).length
@@ -133,6 +144,18 @@ function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[]): C
       return limit(criterion, counts, counts.notRun, "Every point has run.",
         n => (n === 1 ? "The one point has run." : `All ${n} points have run.`),
         n => (n === 1 ? "1 point is not run." : `${n} points are not run.`))
+    case "waiting": {
+      const some = (n: number) => (n === 1 ? "1 outcome waits for review." : `${n} outcomes wait for review.`)
+      const none = review.of === 1 ? "The one outcome does not wait for review."
+        : review.of > 0 ? `None of the ${review.of} outcomes waits for review.`
+        : counts.total > counts.notApplicable ? "No point has an outcome to review." : "No point applies."
+      return {
+        criterion,
+        met: review.waiting <= criterion.atMost,
+        rule: criterion.atMost === 0 ? "No outcome waits for review." : `At most ${some(criterion.atMost)}`,
+        actual: review.waiting > 0 ? some(review.waiting) : none,
+      }
+    }
   }
 }
 
@@ -204,6 +227,8 @@ export function readCriterion(item: unknown): Criterion | string {
     case "blocked":
     case "notRun":
       return isWhole(item.atMost) && item.atMost >= 0 ? { kind: item.kind, atMost: item.atMost } : "needs a whole number of points, 0 or more"
+    case "waiting":
+      return isWhole(item.atMost) && item.atMost >= 0 ? { kind: "waiting", atMost: item.atMost } : "needs a whole number of outcomes, 0 or more"
     default:
       return "has a kind this page does not know"
   }
