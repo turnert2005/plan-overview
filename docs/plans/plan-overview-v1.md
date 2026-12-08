@@ -596,6 +596,14 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | The page, the listing and the plan check now read each run's name, and the Builds section says how a run counts as a roll-up. |
 | 2026-12-08 | The live check of P3-11 must rename run 8 on plan 45 in rv-agile to start with Roll-up and show that the blocked list no longer waits on its comment. |
 | 2026-12-08 | The roll-up name is a new form a team writes, so it goes to both toolkit sessions with the version before the publish that carries it. |
+| 2026-12-08 | Tests alone cover these, so release 1's live check should add them, with the second account where it helps. |
+| 2026-12-08 | The retest queue match needs a Bug set to Resolved on a plan with failed points. |
+| 2026-12-08 | The blocked list rule needs a point marked Blocked whose case has an open Bug. |
+| 2026-12-08 | A Bug counted under a work item linked to the plan needs a Bug filed as a child of such a work item. |
+| 2026-12-08 | Try again after a failed read needs a read that fails, such as one made offline during a load. |
+| 2026-12-08 | The print sheet needs a check of whether printing from the hub's frame also prints the Azure DevOps frame around it, and that check waits on Scott, who presses Print. |
+| 2026-12-08 | Recording a sign-off since 1.3.0 waits on Scott's word, and load time needs a plan with many runs. |
+| 2026-12-08 | The live check of the two 404 errors should note the path of each in the Network tab on a plan with nothing saved, such as plan 66. |
 | 2026-12-08 | Microsoft's page on personal access tokens, updated 2026-11-03, says every global token stops working on 2027-01-27, while an older line on the same page still says 2026-12-01. |
 | 2026-12-08 | No Microsoft source exempts a Marketplace publish token made for all organizations, so the publish token likely stops on 2027-01-27 if it has not expired first. |
 | 2026-12-08 | Microsoft's page on publishing from the command line, updated 2026-11-03, shows tfx publishing with a Microsoft Entra token in place of the personal token. |
