@@ -15,8 +15,8 @@ import { TestPlanRestClient, type TestPlan } from "azure-devops-extension-api/Te
 import { WorkItemTrackingRestClient, type WorkItem } from "azure-devops-extension-api/WorkItemTracking"
 
 import {
-  analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, planChoices, planIdOf, planInfoOf,
-  pointsOf, readLayout, readyStateOf, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, underTestOf, type StateCategories,
+  analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, othersOf, planChoices, planIdOf,
+  planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, underTestOf, unreadOf, type StateCategories,
 } from "./adapt"
 import { criteriaEntry, historyPatch, signoffEntry, withdrawalEntry } from "./audit"
 import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaDraft } from "./editor"
@@ -382,16 +382,22 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   // The work items linked to the plan are read with their links, since a Bug that is a child of one
   // counts as found by the plan.
   const caseIds = [...new Set(points.map(p => p.caseId))]
+  const linkedIds = linkedIdsOf(planItem)
   const [cases, linked] = await Promise.all([
     workItems(caseIds, ids => wit.getWorkItems(ids, undefined, undefined, undefined, WITH_RELATIONS, OMIT_MISSING)),
-    optional(() => workItems(linkedIdsOf(planItem), ids => wit.getWorkItems(ids, undefined, undefined, undefined, WITH_RELATIONS, OMIT_MISSING)),
-      [], "The work items linked to the plan could not be read.", notes.reads),
+    optional(() => workItems(linkedIds, ids => wit.getWorkItems(ids, undefined, undefined, undefined, WITH_RELATIONS, OMIT_MISSING)),
+      null, "The work items linked to the plan could not be read.", notes.reads),
   ])
   const caseLinks = caseLinksOf(cases)
-  const under = childrenOf(linked)
-  const candidates = await workItems(bugIdsOf(caseLinks, results, under), ids => wit.getWorkItems(ids, undefined, undefined, undefined, undefined, OMIT_MISSING))
+  const under = childrenOf(linked ?? [])
+  const candidateIds = bugIdsOf(caseLinks, results, under)
+  const candidates = await workItems(candidateIds, ids => wit.getWorkItems(ids, undefined, undefined, undefined, undefined, OMIT_MISSING))
   const bugs = bugsOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under, TIME_ZONE)
   const underTest = underTestOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under, TIME_ZONE)
+  const others = othersOf(candidates, bugTypes.types, results)
+  // Each work item a read asked for and did not get, which was deleted or which this viewer may not
+  // read, so another viewer may see a different verdict. A read that failed whole has its own note.
+  const unread = unreadOf([...caseIds, ...(linked ? linkedIds : []), ...candidateIds], [...cases, ...(linked ?? []), ...candidates])
 
   const bugStates = bugStatesOf(bugTypes.types, bugTypes.categories)
   const defaults = defaultsFor(readyStateOf(bugTypes.types, bugTypes.categories))
@@ -406,7 +412,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
     project,
     collectionUrl: collection,
     plans,
-    facts: { plan: info, suites, points, results, bugs, underTest, bugStatesBefore, trend, tasks: tasksOf(linked), signoffs: [], bugStates },
+    facts: { plan: info, suites, points, results, bugs, underTest, bugStatesBefore, trend, tasks: tasksOf(linked ?? []), signoffs: [], bugStates, others, unread },
     settings: defaults,
     defaults,
     entries: null,

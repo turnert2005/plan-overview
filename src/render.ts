@@ -7,7 +7,7 @@ import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable
 import { holdingOf, holdsGoLive, isClosed, UNTESTED_RULE, type CriterionResult } from "./gonogo"
 import { safeHtml } from "./html"
 import { suiteTotals, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo } from "./model"
-import type { BlockedRow, BugRow, RetestRow, WaitsOn } from "./needs"
+import type { BlockedRow, BugRow, OtherRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
 import { madeBy, type Signoff, type Standing } from "./signoff"
@@ -324,6 +324,29 @@ function uncountedHtml(o: Overview, className = ""): string {
 // The most outcomes waiting for review the band lists one by one.
 const WAITING_LISTED = 10
 
+// The most work items the page could not read that it names one by one.
+const UNREAD_LISTED = 10
+
+// The work items this plan names that the page could not read, each drawn by the function given, as
+// two sentences, or nothing when it read every one. Any of them may be a Bug the verdict leaves out.
+function unreadWords(ids: readonly number[] | undefined, drawId: (id: number) => string): string {
+  if (!ids?.length) return ""
+  if (ids.length === 1) {
+    return `The page could not read work item ${drawId(ids[0])}, which this plan names, so the verdict may leave out a Bug. ` +
+      "It may have been deleted, or your account may not have permission to read it."
+  }
+  const listed = ids.slice(0, UNREAD_LISTED).map(drawId)
+  const rest = ids.length - listed.length
+  return `The page could not read ${ids.length} work items this plan names, so the verdict may leave out a Bug: ` +
+    `${rest > 0 ? `${listed.join(", ")} and ${rest} more` : listWords(listed)}. They may have been deleted, or your account may not have permission to read them.`
+}
+
+// The unread work items in the band, each linked, so a viewer can try to open it.
+function unreadHtml(d: Draw): string {
+  const words = unreadWords(d.o.facts.unread, id => link(d.url(id), String(id)))
+  return words ? `<p class="po-unread">${words}</p>` : ""
+}
+
 // Under the line, each outcome waiting for review with its case linked, or past ten a button that
 // shows their cases.
 function waitingHtml(d: Draw): string {
@@ -351,7 +374,7 @@ function gonogoSection(d: Draw): string {
   const band = `<div class="po-band ${closed ? "po-closed" : go ? "po-go" : "po-nogo"}">` +
     `<div class="po-decision"><p class="po-verdict">${verdict}${chip}</p>` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p></div>` +
-    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}</div></div>`
+    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}</div></div>`
   const untested = o.gonogo.untested
     ? `<li class="po-unmet">${icon(false)}<div class="po-criterion"><div class="po-actual"><span class="po-hidden">Not met: </span>${esc(o.gonogo.untested)}</div>` +
       `<div class="po-rule">${UNTESTED_RULE}</div></div></li>`
@@ -550,12 +573,12 @@ function trendBody(d: Draw): string {
 
 // A Bug's cases one to a line, and past three behind a count that opens, so a long list does not
 // stretch the row. When the plan has more than one configuration, a case names those it found the Bug on.
-function bugCases(d: Draw, r: BugRow): string {
-  if (r.cases.length === 0) return `<span class="po-muted">No case</span>`
+function bugCases(d: Draw, cases: BugRow["cases"]): string {
+  if (cases.length === 0) return `<span class="po-muted">No case</span>`
   const many = d.o.configurations.length > 1
   const on = (configs: readonly string[]) => (many && configs.length ? ` on ${listWords(configs.map(configuration))}` : "")
-  const list = `<ul class="po-cases">${r.cases.map(c => `<li>${link(d.url(c.caseId), c.title)}${on(c.configurations)}</li>`).join("")}</ul>`
-  return r.cases.length > 3 ? `<details class="po-more"><summary>${plural(r.cases.length, "case")}</summary>${list}</details>` : list
+  const list = `<ul class="po-cases">${cases.map(c => `<li>${link(d.url(c.caseId), c.title)}${on(c.configurations)}</li>`).join("")}</ul>`
+  return cases.length > 3 ? `<details class="po-more"><summary>${plural(cases.length, "case")}</summary>${list}</details>` : list
 }
 
 // One Bug's row. The Go-live column is left out of the Bugs under test, since none of them holds.
@@ -566,7 +589,7 @@ function bugRow(d: Draw, r: BugRow, goLive: boolean): string {
     `<td class="po-nowrap">${severityWords(b.severity)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
     `<td class="po-nowrap">${b.targetDate ? zonedDayWords(b.targetDate, d.locale, d.v.timeZone) : `<span class="po-muted">No target date</span>`}</td>` +
     (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
-    `${numCell(r.held)}<td class="po-bugcases">${bugCases(d, r)}</td></tr>`
+    `${numCell(r.held)}<td class="po-bugcases">${bugCases(d, r.cases)}</td></tr>`
 }
 
 // The Bugs under test were not found by a result of this plan, so their cases are the cases linked to
@@ -587,7 +610,23 @@ function bugsBody(d: Draw): string {
     ? `<p class="po-intro">Bugs the cases test or relate to, such as a fix delivered as a Bug or a defect found in use. No result of this plan names them. They do not hold the go-live.</p>` +
       bugTable(d, o.underTest, false)
     : empty("No case tests a Bug that this plan did not find.")
-  return `<h3>Found by this plan</h3>${found}<h3>Under test</h3>${underTest}`
+  return `<h3>Found by this plan</h3>${found}<h3>Under test</h3>${underTest}${othersHtml(d)}`
+}
+
+function otherRow(d: Draw, r: OtherRow): string {
+  const t = r.item
+  return `<tr><td class="po-bugtitle">${link(d.url(t.id), t.title)} <span class="po-id">${t.id}</span></td><td>${esc(t.type)}</td><td>${esc(t.state)}</td>` +
+    `<td class="po-nowrap">${t.assignedTo ? esc(t.assignedTo.name) : `<span class="po-muted">No one</span>`}</td><td class="po-bugcases">${bugCases(d, r.cases)}</td></tr>`
+}
+
+// The work items a result names whose type is not a Bug type, such as a custom defect type, which the
+// page would otherwise leave out with no word. Nothing when there are none.
+function othersHtml(d: Draw): string {
+  const { o } = d
+  if (!o.others.length) return ""
+  return `<h3>Outside the Bug category</h3><p class="po-intro">Work items a result of this plan names whose type is not one of the project's Bug types, ` +
+    `such as a custom defect type. They do not hold the go-live.</p>` +
+    table(heads("Work item", "Type", "State", "Assigned to", "Cases"), o.others.map(r => otherRow(d, r)), "po-bugs-table")
 }
 
 // What an empty retest queue shows: why it stays empty when the page knows, or that no case waits.
@@ -737,8 +776,9 @@ function confirmHtml(d: Draw, draft: { role: string; note: string; problems: str
   const { o } = d
   const replaces = ownStanding(d)
   const replacedWhen = replaces ? timeWords(replaces.at, d.locale, d.v.timeZone) : ""
+  const unread = unreadWords(o.facts.unread, String)
   return `<form class="po-form" data-form="signoff-confirm" novalidate><h3>Check the sign-off before it is recorded</h3>${problemsHtml(draft.problems)}` +
-    `<p>Verdict: ${verdictWords(o.gonogo.verdict)}.</p>` +
+    `<p>Verdict: ${verdictWords(o.gonogo.verdict)}.</p>` + (unread ? `<p>${unread}</p>` : "") +
     `<p>${esc(viewer)} signs off as ${esc(draft.role)}.</p>` +
     `<p>${passWords(o.counts, o.passPercent)} Points: ${countsWords(o.counts)}.</p>` +
     (o.review.waiting ? `<p>${reviewWords(o.review)}</p>` : "") +
@@ -826,6 +866,7 @@ function printHtml(d: Draw): string {
   const plan = o.facts.plan
   const criteria = (o.gonogo.untested ? `<li>Not met. ${UNTESTED_RULE} ${esc(o.gonogo.untested)}</li>` : "") +
     o.gonogo.criteria.map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")
+  const unread = unreadWords(o.facts.unread, String)
   const unlisted = o.holding.length - PRINT_SHOWN
   const holding = o.holding.length
     ? `<ul>${o.holding.slice(0, PRINT_SHOWN).map(r => `<li>Bug ${r.bug.id}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}.` +
@@ -846,7 +887,7 @@ function printHtml(d: Draw): string {
   const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
     `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale, v.timeZone))}</p><p>Printed ${zonedDayWords(v.today, locale, v.timeZone)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
-    `<h2>${closedWords(plan, v.today, locale, v.timeZone) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.</h2><ul>${criteria}</ul>` +
+    `<h2>${closedWords(plan, v.today, locale, v.timeZone) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.</h2><ul>${criteria}</ul>${unread ? `<p>${unread}</p>` : ""}` +
     `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}${uncountedHtml(o)}` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +
     `<h2>Sign-offs recorded</h2>${signoffs}` +

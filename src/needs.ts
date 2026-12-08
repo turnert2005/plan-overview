@@ -2,7 +2,7 @@
 // cases, each with who owns the next step. Pure: no SDK, no DOM, no clock.
 
 import { holdsGoLive, isClosed, type Holding } from "./gonogo"
-import { latestResult, pushTo, resultsByPoint, type Bug, type Outcome, type Person, type Point, type Result } from "./model"
+import { latestResult, pushTo, resultsByPoint, type Bug, type OtherItem, type Outcome, type Person, type Point, type Result } from "./model"
 
 export interface BugRow {
   bug: Bug
@@ -53,16 +53,33 @@ export function rankBugs(bugs: readonly Bug[], points: readonly Point[], holding
   const title = titles(points)
   const heldCases = new Set(points.filter(isHeld).map(p => p.caseId))
   const pinned = bugPoints(points, results)
-  const configurations = (bug: Bug, caseId: number) => [...new Set((pinned.get(bug.id)?.get(caseId) ?? []).map(p => p.configuration))]
   const rows = bugs.map(bug => ({
     bug,
     holds: holdsGoLive(bug, holding),
-    cases: bug.caseIds.map(caseId => ({ caseId, title: title.get(caseId) ?? `Case ${caseId}`, configurations: configurations(bug, caseId) })),
+    cases: casesOf(bug.id, bug.caseIds, title, pinned),
     held: isClosed(bug) ? 0 : bug.caseIds.filter(id => heldCases.has(id)).length,
   }))
   const severity = (b: Bug) => b.severity ?? Number.MAX_SAFE_INTEGER
   return rows.sort((a, b) =>
     b.held - a.held || Number(isClosed(a.bug)) - Number(isClosed(b.bug)) || severity(a.bug) - severity(b.bug) || a.bug.id - b.bug.id)
+}
+
+// Each case with its title and the configurations of the points whose results name the work item.
+function casesOf(id: number, caseIds: readonly number[], title: ReadonlyMap<number, string>, pinned: BugPoints): BugRow["cases"] {
+  return caseIds.map(caseId => ({ caseId, title: title.get(caseId) ?? `Case ${caseId}`, configurations: [...new Set((pinned.get(id)?.get(caseId) ?? []).map(p => p.configuration))] }))
+}
+
+// A work item a result names outside the Bug category, with its cases as a Bug's row has them.
+export interface OtherRow {
+  item: OtherItem
+  cases: BugRow["cases"]
+}
+
+// The work items a result names outside the Bug category, in the order given, each with its cases.
+export function otherRows(others: readonly OtherItem[], points: readonly Point[], results: readonly Result[]): OtherRow[] {
+  const title = titles(points)
+  const pinned = bugPoints(points, results)
+  return others.map(item => ({ item, cases: casesOf(item.id, item.caseIds, title, pinned) }))
 }
 
 export const sameState = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()

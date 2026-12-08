@@ -64,9 +64,11 @@ A point left out by decision, marked Not applicable in Azure DevOps, counts towa
 A Resolved Bug still holds the go-live until it is Closed.
 An Issue in a Basic project has no severity, so an open Issue holds it too.
 A plan whose criteria were saved before 2.0 keeps them as saved, so its Bug criterion holds only a Bug with a severity.
-A Bug counts as Closed when its state is in the Completed or Removed category, so the rule fits any process.
+A Bug is a work item whose type is in the project's Bug category.
+It counts as Closed when its state is in the Completed or Removed category of its type.
 A Bug holds the go-live only when a test result of this plan is associated with it, or when its parent is a work item linked to the plan.
 A Bug that the cases test or relate to, such as a fix delivered as a Bug or a defect found in production, is listed under test and does not hold it.
+The Bugs section also lists any other work item a test result names, such as a custom defect type, which does not hold it either.
 The Bug state that puts a case in the retest queue is a setting, chosen from the states of the project's Bug types.
 By default it is their state in the Resolved category, and a Scrum or Basic project, which has none, sets one in the exit criteria.
 When the setting names no state the project has, the retest queue says why it stays empty.
@@ -87,6 +89,7 @@ The page follows your Azure DevOps theme.
 ## What it reads and stores
 
 - It reads the plan live, with your own access, each time the page opens.
+- When a work item the plan names is deleted or hidden from your account, the verdict band names it, since another account may see a different verdict.
 - It reads a plan with many runs a few reads at a time, and stops only when Azure DevOps has not answered for 60 seconds.
 - When Azure DevOps asks it to slow down during a read, it says how long it waits, then reads again.
 - It records each sign-off and each change to the exit criteria in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.

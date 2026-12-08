@@ -304,7 +304,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 53 | Retry a read that Azure DevOps throttles, as its Retry-After header asks, and bound the reads of results with a notice, for P4-1. | Done 2026-12-08 in code, with no bound by Scott's ruling and its live check of plan 119 and of the headers a throttled answer carries waiting on the next dev copy. |
 | 54 | Cap each long list on the page, with a link to the rest, for P4-2. | Done 2026-12-08 in code, with its live check of plan 119 waiting on the next dev copy. |
 | 55 | Pick the ready-for-retest state from the project's Bug states, default it from the Resolved category, and warn when a saved state matches none, for P2-1 and P3-7. | Done 2026-12-08 in code, with its live check on plans 66, 95 and 72 waiting on the next dev copy. |
-| 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Open. |
+| 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Done 2026-12-08 in code, with its live check of Defect 76 on plan 72 and with a second account waiting on the next dev copy. |
 | 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | Open, with where an organization default lives waiting on Scott. |
 | 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | Open. |
 | 59 | Propose to Scott how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Open. |
@@ -536,3 +536,10 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | The retest queue says why it stays empty when the saved state is none of the project's Bug states, in its section and in the band. |
 | 2026-12-08 | When the page cannot read every Bug type's states, it keeps Resolved as the default and the typed field, and warns of nothing, since it cannot tell. |
 | 2026-12-08 | An Agile or CMMI project keeps Resolved and the criteria entry keeps its form, so only the default of a project with no Resolved state changes, and both sessions hear of it before a publish. |
+| 2026-12-08 | Task 56 is built: the band, the printed sheet and the check before a sign-off name each work item the plan names that the page could not read. |
+| 2026-12-08 | Such an item may be deleted or hidden from the viewer's account, and another account may see a different verdict, so the page says so. |
+| 2026-12-08 | An item the page could not read does not hold the verdict, since a deleted one would then hold it for good, so whether it should goes to Scott. |
+| 2026-12-08 | The Bugs section now lists each work item a result of the plan names whose type is outside the project's Bug category, with its type, state and cases. |
+| 2026-12-08 | None of those items holds the go-live, and the list says so. |
+| 2026-12-08 | P3-5 also suggests that a team add types to what counts as a Bug, which is not built and goes to Scott as a choice. |
+| 2026-12-08 | Plan-check prints both lists by id and type, so the live check compares the page with what REST returns. |

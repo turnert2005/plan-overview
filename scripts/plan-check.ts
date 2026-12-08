@@ -1,8 +1,8 @@
 // Reads one test plan by REST, read-only, and prints what Test Plan Overview counts for it, through the
 // page's own adapters and go/no-go: the Bugs the plan found and those it tests, under the 1.0.0 rule
-// and under the current rule, the outcomes, the go/no-go, the runs that only record again what other
-// runs recorded and the Builds table. It sends only GET requests, and it prints ids, counts and
-// times, never titles or names.
+// and under the current rule, the work items outside the Bug category, those it could not read, the
+// outcomes, the go/no-go, the runs that only record again what other runs recorded and the Builds
+// table. It sends only GET requests, and it prints ids, types, counts and times, never titles or names.
 //
 //   npm run plan-check -- https://dev.azure.com/<organization> <project> <plan id> [<plan id> ...]
 //
@@ -11,7 +11,7 @@
 // AZURE_DEVOPS_EXT_PAT. The token needs read access to test plans and work items.
 
 import {
-  bugIdsOf, bugsOf, caseLinksOf, childrenOf, chunks, linkedIdsOf, mapLimit, planInfoOf, pointsOf, resultsOf, suitesOf, underTestOf,
+  bugIdsOf, bugsOf, caseLinksOf, childrenOf, chunks, linkedIdsOf, mapLimit, othersOf, planInfoOf, pointsOf, resultsOf, suitesOf, underTestOf, unreadOf,
   type PlanLike, type PointLike, type ResultLike, type SuiteLike, type WorkItemLike,
 } from "../src/adapt"
 import { runsSince } from "../src/changes"
@@ -142,10 +142,17 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
     resultsOf(await allSkipped<ResultLike>(`${base}/_apis/test/Runs/${run.id}/results?detailsToInclude=WorkItems&${API}`, RESULT_PAGE, auth), run.id))
   const results: Result[] = perRun.flat()
 
-  const [cases, [planItem = null]] = await Promise.all([workItems(base, [...new Set(points.map(p => p.caseId))], auth), workItems(base, [planId], auth)])
+  const caseIds = [...new Set(points.map(p => p.caseId))]
+  const [cases, [planItem = null]] = await Promise.all([workItems(base, caseIds, auth), workItems(base, [planId], auth)])
   const caseLinks = caseLinksOf(cases)
-  const under = childrenOf(await workItems(base, linkedIdsOf(planItem), auth))
-  const candidates = await workItems(base, bugIdsOf(caseLinks, results, under), auth)
+  const linkedIds = linkedIdsOf(planItem)
+  const linked = await workItems(base, linkedIds, auth)
+  const under = childrenOf(linked)
+  const candidateIds = bugIdsOf(caseLinks, results, under)
+  const candidates = await workItems(base, candidateIds, auth)
+  // What the page lists outside the Bug category and names as not read, as the hub works them out.
+  const others = othersOf(candidates, types.types, results)
+  const unread = unreadOf([...caseIds, ...linkedIds, ...candidateIds], [...cases, ...linked, ...candidates])
   const bugs = bugsOf(candidates, types.types, types.categories, caseLinks, results, under, TIME_ZONE)
   const underTest = underTestOf(candidates, types.types, types.categories, caseLinks, results, under, TIME_ZONE)
   // 1.0.0 followed Tests and Tested By, not Related, counted every Bug it found that way and did not
@@ -184,6 +191,9 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
       + ` ${under.has(item.id) ? `a child of linked work item ${under.get(item.id)}` : "a child of no linked work item"};`
       + ` 1.0.0 ${before.has(item.id) ? "counts it" : "leaves it out"}, now ${now}.`)
   }
+
+  console.log(`  Outside the Bug category, named by a result: ${others.map(o => `${o.id} ${o.type || "(no type)"} in cases ${o.caseIds.join(", ")}`).join("; ") || "none"}.`)
+  console.log(`  Work items it could not read: ${unread.join(", ") || "none"}.`)
 
   console.log("  The page:")
   pageLine("1.0.0", facts(bugsBefore, []), saved.settings, since)

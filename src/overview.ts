@@ -3,8 +3,8 @@
 
 import { bugChanges, buildRows, configurationRows, outcomeChanges, runsSince, type BugChange, type BuildRow, type ConfigurationRow, type OutcomeChange } from "./changes"
 import { goNoGo, holdingRule, type GoNoGo, type PlanSettings } from "./gonogo"
-import { countOutcomes, passPercent, suiteRows, withoutRollUps, type Bug, type Counts, type LinkedItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
-import { blockedList, rankBugs, retestProblem, retestQueue, type BlockedRow, type BugRow, type RetestRow } from "./needs"
+import { countOutcomes, passPercent, suiteRows, withoutRollUps, type Bug, type Counts, type LinkedItem, type OtherItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
+import { blockedList, otherRows, rankBugs, retestProblem, retestQueue, type BlockedRow, type BugRow, type OtherRow, type RetestRow } from "./needs"
 import { uncountedMentions, waitingForReview, waitingPoints, type Waiting, type WaitingPoint } from "./review"
 import type { Signoff, Standing } from "./signoff"
 import { forecast, type Forecast, type TrendDay } from "./trend"
@@ -27,6 +27,11 @@ export interface PlanFacts {
   signoffs: (Signoff & Standing)[]
   // Every state of the project's Bug types, or null or left out when the page could not read them all.
   bugStates?: string[] | null
+  // The work items a result of this plan names outside the Bug category, which do not hold the go-live.
+  others?: OtherItem[]
+  // The work items the page asked for and could not read, in id order: cases, work items linked to the
+  // plan and the Bugs they name, any of which may hide a Bug from the verdict.
+  unread?: number[]
 }
 
 export interface Overview {
@@ -47,6 +52,8 @@ export interface Overview {
   holding: BugRow[]
   // The Bugs the plan tests, ranked the same way. None holds the go-live.
   underTest: BugRow[]
+  // The work items a result names outside the Bug category, in id order. None holds the go-live.
+  others: OtherRow[]
   retest: RetestRow[]
   // Why the retest queue stays empty whatever the Bugs do, or null.
   retestProblem: string | null
@@ -85,6 +92,7 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
     bugs,
     holding: bugs.filter(b => b.holds),
     underTest: rankBugs(facts.underTest, facts.points, null),
+    others: otherRows(facts.others ?? [], facts.points, facts.results),
     retest: retestQueue(facts.points, facts.bugs, settings.readyForRetest, facts.results),
     retestProblem: retestProblem(settings.readyForRetest, facts.bugStates ?? null),
     blocked: blockedList(facts.points, facts.bugs, ran, facts.results),

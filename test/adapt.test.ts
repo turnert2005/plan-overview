@@ -4,9 +4,9 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, personOf,
-  planChoices, planIdOf, planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
-  underTestOf,
+  analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, othersOf,
+  personOf, planChoices, planIdOf, planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
+  underTestOf, unreadOf,
 } from "../src/adapt"
 import type { Bug, Result } from "../src/model"
 
@@ -335,6 +335,30 @@ describe("Bugs", () => {
 
   it("reads each Bug's state as it was, leaving out one that did not exist then", () => {
     expect([...statesBeforeOf([{ id: 201, fields: { "System.State": "Active" } }, null, { id: 202, fields: {} }])]).toEqual([[201, "Active"]])
+  })
+
+  // A read that omits what it cannot return gives null for a work item that was deleted or that the
+  // viewer may not read, so a Bug would drop out of the verdict with no word.
+  it("names each work item asked for that a read did not return, once each and in id order", () => {
+    expect(unreadOf([207, 201, 205, 203, 205], [{ id: 201 }, null, { id: 203 }, { fields: {} }, null])).toEqual([205, 207])
+    expect(unreadOf([201, 203], [{ id: 203 }, { id: 201 }])).toEqual([])
+    expect(unreadOf([], [])).toEqual([])
+  })
+
+  it("lists each work item a result names whose type is not a Bug type, with the cases whose results name it, in id order", () => {
+    const item = (id: number, type: string, owner?: string) => ({
+      id,
+      fields: { "System.WorkItemType": type, "System.Title": `${type} ${id}`, "System.State": "Active", "System.AssignedTo": owner ? { displayName: owner } : undefined },
+    })
+    // Two custom defects that results name, a Bug a result names, a story a case tests and a task under
+    // a work item linked to the plan.
+    const items = [item(213, "Bug"), item(176, "Defect"), item(76, "Defect", "Developer A"), item(216, "User Story"), item(220, "Task"), null]
+    const found = [results([76, 213], 106), results([176, 76], 103), results([76], 106)]
+    expect(othersOf(items, new Set(["Bug"]), found)).toEqual([
+      { id: 76, type: "Defect", title: "Defect 76", state: "Active", assignedTo: { name: "Developer A" }, caseIds: [103, 106] },
+      { id: 176, type: "Defect", title: "Defect 176", state: "Active", assignedTo: null, caseIds: [103] },
+    ])
+    expect(othersOf(items, new Set(["Bug", "Defect"]), found)).toEqual([])
   })
 })
 

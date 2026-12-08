@@ -697,6 +697,14 @@ describe("checking, replacing and withdrawing a sign-off", () => {
     ]) expect(s).toContain(words)
   })
 
+  it("says on the check before a sign-off which work items the page could not read", () => {
+    const check = { signoff: { role: "Test lead", note: "", problems: [], confirm: true } }
+    expect(section(check, { ...facts, unread: [281] })).toContain(
+      "<p>The page could not read work item 281, which this plan names, so the verdict may leave out a Bug. " +
+      "It may have been deleted, or your account may not have permission to read it.</p>")
+    expect(section(check)).not.toContain("the verdict may leave out a Bug")
+  })
+
   it("says nothing of replacing when the viewer has no sign-off that stands", () => {
     const s = section({ viewerId: "id-c", viewerLogin: "c@example.test", signoff: { role: "Lead", note: "", problems: [], confirm: true } })
     expect(s).toContain('data-form="signoff-confirm"')
@@ -967,5 +975,57 @@ describe("a plan that is empty, never run, or lost a suite or a case", () => {
     const rows = overview({ ...facts, points: [...facts.points, orphan] }, DEFAULT_SETTINGS, SAMPLE_SINCE).suites
     expect(rows[0].cases.map(c => c.caseId)).toContain(992)
     expect(rows.reduce((n, s) => n + s.counts.total, 0)).toBe(facts.points.length + 1)
+  })
+})
+
+// A work item the page could not read, or one a result names outside the Bug category, once dropped out
+// of the page with no word.
+describe("work items the page could not read, and those outside the Bug category", () => {
+  const sheet = (html: string) => html.slice(html.indexOf('class="po-print"'))
+
+  it("names in the verdict band and on the sign-off sheet each work item the plan names that the page could not read", () => {
+    const html = draw({ ...samplePlan(), unread: [281, 285] })
+    const band = sectionOf(html, "gonogo")
+    expect(band).toContain("The page could not read 2 work items this plan names, so the verdict may leave out a Bug: ")
+    expect(band).toContain(`<a href="https://example.test/items/285" target="_blank" rel="noopener noreferrer">285</a>.`)
+    expect(band).toContain("They may have been deleted, or your account may not have permission to read them.")
+    expect(sheet(html)).toContain(
+      "<p>The page could not read 2 work items this plan names, so the verdict may leave out a Bug: 281 and 285. " +
+      "They may have been deleted, or your account may not have permission to read them.</p>")
+  })
+
+  it("names one unread work item in the singular, and lists ten before it counts the rest", () => {
+    expect(sheet(draw({ ...samplePlan(), unread: [281] }))).toContain(
+      "<p>The page could not read work item 281, which this plan names, so the verdict may leave out a Bug. " +
+      "It may have been deleted, or your account may not have permission to read it.</p>")
+    const many = Array.from({ length: 13 }, (_, i) => 300 + i)
+    expect(sheet(draw({ ...samplePlan(), unread: many }))).toContain("leave out a Bug: 300, 301, 302, 303, 304, 305, 306, 307, 308, 309 and 3 more.")
+  })
+
+  it("says nothing of unread work items when the page read every one", () => {
+    expect(page).not.toContain("the verdict may leave out a Bug")
+    expect(draw({ ...samplePlan(), unread: [] })).not.toContain("the verdict may leave out a Bug")
+  })
+
+  it("lists in the Bugs section each work item a result names outside the Bug category, and says it does not hold the go-live", () => {
+    const facts = samplePlan()
+    const first = facts.points[0]
+    const others = [{ id: 76, type: "Defect", title: "Checkout <total> is wrong", state: "Active", assignedTo: { name: "Developer A" }, caseIds: [first.caseId, 990] }]
+    const html = draw({ ...facts, others })
+    const bugs = sectionOf(html, "bugs")
+    expect(bugs).toContain("<h3>Outside the Bug category</h3>")
+    expect(bugs).toContain(
+      "Work items a result of this plan names whose type is not one of the project's Bug types, such as a custom defect type. They do not hold the go-live.")
+    expect(bugs).toContain(`>Checkout &lt;total&gt; is wrong</a> <span class="po-id">76</span>`)
+    expect(bugs).toContain("<td>Defect</td><td>Active</td><td")
+    expect(bugs).toContain("Developer A")
+    expect(bugs).toContain(`>${escapeHtml(first.caseTitle)}</a>`)
+    expect(bugs).toContain(">Case 990</a>")
+    expect(sectionOf(html, "gonogo")).toBe(sectionOf(draw(facts), "gonogo"))
+  })
+
+  it("leaves the list out when no result names a work item outside the Bug category", () => {
+    expect(sectionOf(page, "bugs")).not.toContain("Outside the Bug category")
+    expect(sectionOf(draw({ ...samplePlan(), others: [] }), "bugs")).not.toContain("Outside the Bug category")
   })
 })

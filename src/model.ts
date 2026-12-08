@@ -95,6 +95,12 @@ export interface LinkedItem {
   assignedTo: Person | null
 }
 
+// A work item a result of this plan names whose type is not one of the project's Bug types, such as a
+// custom defect type, with the cases whose results name it. It does not hold the go-live.
+export interface OtherItem extends LinkedItem {
+  caseIds: number[]
+}
+
 export interface Counts {
   passed: number
   failed: number

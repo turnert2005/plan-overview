@@ -3,7 +3,7 @@
 // objects, and each one leaves out what it cannot read rather than guess.
 
 import { severityOf } from "./gonogo"
-import { outcomeOf, type Bug, type LinkedItem, type Person, type PlanChoice, type PlanInfo, type Point, type Result, type StateCategory, type Suite } from "./model"
+import { outcomeOf, type Bug, type LinkedItem, type OtherItem, type Person, type PlanChoice, type PlanInfo, type Point, type Result, type StateCategory, type Suite } from "./model"
 import { dayIn } from "./words"
 
 type When = Date | string | null | undefined
@@ -322,6 +322,30 @@ export const bugsOf: BugReader = bugsWhere(true)
 // production or one an earlier plan found. The plan tests them rather than found them, so they do not
 // hold the go-live.
 export const underTestOf: BugReader = bugsWhere(false)
+
+// The work items a result of this plan names whose type is not one of the project's Bug types, each
+// with the cases whose results name it, in id order. A story a case tests or a task under a work item
+// linked to the plan is left out, since no result names it.
+export function othersOf(items: readonly (WorkItemLike | null)[], bugTypes: ReadonlySet<string>, results: readonly Result[]): OtherItem[] {
+  return items
+    .flatMap(item => {
+      const fields = item?.fields ?? {}
+      const type = textField(fields["System.WorkItemType"])
+      if (!item?.id || bugTypes.has(type)) return []
+      const id = item.id
+      const caseIds = unique(results.filter(r => r.bugIds.includes(id)).map(r => r.caseId)).sort((a, b) => a - b)
+      if (!caseIds.length) return []
+      return [{ id, type, title: textField(fields["System.Title"]), state: textField(fields["System.State"]), assignedTo: personOf(fields["System.AssignedTo"]), caseIds }]
+    })
+    .sort((a, b) => a.id - b.id)
+}
+
+// The ids asked for that a read did not return, once each and in id order. A read that omits what it
+// cannot return leaves out a work item that was deleted or that the viewer may not read.
+export function unreadOf(asked: readonly number[], items: readonly (WorkItemLike | null)[]): number[] {
+  const read = new Set(items.flatMap(item => (item?.id ? [item.id] : [])))
+  return unique(asked.filter(id => !read.has(id))).sort((a, b) => a - b)
+}
 
 // Each work item's state as it was at an earlier time. One that did not exist then is left out.
 export function statesBeforeOf(items: readonly (WorkItemLike | null)[]): Map<number, string> {

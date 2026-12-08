@@ -45,6 +45,8 @@ A plan whose criteria were saved before 2.0 keeps them as saved.
 A Resolved Bug still holds the go-live until it is Closed.
 The plan found a Bug when one of its test results is associated with it, or when its parent is a work item linked to the plan.
 A Bug that its cases only test or relate to is listed under test, apart.
+A work item of another type that a test result names, such as a custom defect type, is listed apart too and does not hold the go-live.
+The band names each work item the plan names that the page could not read, since it may hide a Bug.
 
 An outcome waits for review when the comment of its point's latest result says so in one of three sentence forms.
 Its first sentence names the outcome and its judge, as in "Passed, the verdict of the nightly check, pending my review."
@@ -64,7 +66,7 @@ npm run package    # tests, build, then a .vsix in out/
 npm run plan-check -- https://dev.azure.com/<organization> <project> <plan id>
 ```
 
-`npm run plan-check` reads one or more plans by REST, with GET requests only, and prints what the page counts for each: the Bugs found and under test, the go/no-go, the runs it sets aside as roll-ups and the Builds table.
+`npm run plan-check` reads one or more plans by REST, with GET requests only, and prints what the page counts for each: the Bugs found and under test, the work items outside the Bug category, those it could not read, the go/no-go, the runs it sets aside as roll-ups and the Builds table.
 It prints ids and counts, never titles or names.
 It reads a bearer token from `ADO_TOKEN`, or a personal access token from `ADO_PAT`, with read access to test plans and work items.
 
