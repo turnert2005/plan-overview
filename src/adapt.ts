@@ -192,20 +192,21 @@ export function resultsOf(results: readonly ResultLike[], runId: number): Result
   })
 }
 
-const CASE_LINKS = new Set(["Microsoft.VSTS.Common.TestedBy-Forward", "Microsoft.VSTS.Common.TestedBy-Reverse", "System.LinkTypes.Related"])
+const TEST_LINKS = new Set(["Microsoft.VSTS.Common.TestedBy-Forward", "Microsoft.VSTS.Common.TestedBy-Reverse"])
+const CASE_LINKS = new Set([...TEST_LINKS, "System.LinkTypes.Related"])
 
 function workItemIdOf(url: string | undefined): number | null {
   const match = /\/workitems\/(\d+)$/i.exec(url ?? "")
   return match ? idOf(match[1]) : null
 }
 
-// Each work item the plan's cases link by Tests, Tested By or Related, with the cases that link it.
-export function caseLinksOf(cases: readonly (WorkItemLike | null)[]): Map<number, number[]> {
+// Each work item the cases link by one of the link types, with the cases that link it.
+function linksOf(cases: readonly (WorkItemLike | null)[], types: ReadonlySet<string>): Map<number, number[]> {
   const links = new Map<number, number[]>()
   for (const item of cases) {
     if (!item?.id) continue
     for (const relation of item.relations ?? []) {
-      const target = CASE_LINKS.has(relation.rel ?? "") ? workItemIdOf(relation.url) : null
+      const target = types.has(relation.rel ?? "") ? workItemIdOf(relation.url) : null
       if (target === null) continue
       const owners = links.get(target) ?? []
       if (!owners.includes(item.id)) owners.push(item.id)
@@ -214,6 +215,13 @@ export function caseLinksOf(cases: readonly (WorkItemLike | null)[]): Map<number
   }
   return links
 }
+
+// Each work item the plan's cases link by Tests, Tested By or Related, with the cases that link it.
+export const caseLinksOf = (cases: readonly (WorkItemLike | null)[]) => linksOf(cases, CASE_LINKS)
+
+// Each work item the plan's cases link by Tests or Tested By, with the cases that link it. A case that
+// only relates to a work item does not say it tests it.
+export const testLinksOf = (cases: readonly (WorkItemLike | null)[]) => linksOf(cases, TEST_LINKS)
 
 // The work items that may be the plan's Bugs: those its cases link, those its results are associated
 // with and the children of the work items linked to the plan, once each and in id order. bugsOf and

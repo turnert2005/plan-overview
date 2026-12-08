@@ -705,6 +705,14 @@ describe("checking, replacing and withdrawing a sign-off", () => {
     expect(section(check)).not.toContain("the verdict may leave out a Bug")
   })
 
+  it("warns on the check before a sign-off of a Bug the verdict leaves out that a failing case tests", () => {
+    const check = { signoff: { role: "Test lead", note: "", problems: [], confirm: true } }
+    expect(section(check, { ...facts, testLinks: new Map([[206, [103]]]) })).toContain(
+      "<p>Bug 206 would hold the go-live and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out. " +
+      "Associate it with a failed result to count it.</p>")
+    expect(section(check)).not.toContain("is tested by a case that fails")
+  })
+
   it("says nothing of replacing when the viewer has no sign-off that stands", () => {
     const s = section({ viewerId: "id-c", viewerLogin: "c@example.test", signoff: { role: "Lead", note: "", problems: [], confirm: true } })
     expect(s).toContain('data-form="signoff-confirm"')
@@ -1027,5 +1035,33 @@ describe("work items the page could not read, and those outside the Bug category
   it("leaves the list out when no result names a work item outside the Bug category", () => {
     expect(sectionOf(page, "bugs")).not.toContain("Outside the Bug category")
     expect(sectionOf(draw({ ...samplePlan(), others: [] }), "bugs")).not.toContain("Outside the Bug category")
+  })
+})
+
+describe("a Bug under test that a failing case tests", () => {
+  const sheet = (html: string) => html.slice(html.indexOf('class="po-print"'))
+  // Bug 206 is Resolved and of severity 2, and Bug 207 is of severity 3. Case 103 fails on Chrome and
+  // case 102 fails on Chrome, while case 104 is blocked.
+  const linked = (): PlanFacts => ({ ...samplePlan(), testLinks: new Map([[206, [104, 103]], [207, [102]]]) })
+  const ONE = "would hold the go-live and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out. " +
+    "Associate it with a failed result to count it."
+  const toThree: PlanSettings = { ...DEFAULT_SETTINGS, criteria: [{ kind: "openBugs", maxSeverity: 3, noSeverityHolds: true }] }
+
+  it("warns in the verdict band and on the sign-off sheet of an open Bug at a criterion's level that a failing case tests", () => {
+    const html = draw(linked())
+    expect(sectionOf(html, "gonogo")).toContain(`<p class="po-linked">Bug ${itemLink(206, "206")} ${ONE}</p>`)
+    expect(sheet(html)).toContain(`<p>Bug 206 ${ONE}</p>`)
+    expect(overview(linked(), DEFAULT_SETTINGS, SAMPLE_SINCE).gonogo).toEqual(overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE).gonogo)
+  })
+
+  it("names several such Bugs in the plural", () => {
+    expect(sheet(draw(linked(), {}, toThree))).toContain(
+      "<p>2 Bugs would hold the go-live and are tested by a case that fails, but no result of this plan is associated with them, so the verdict leaves them out: 206 and 207. " +
+      "Associate one with a failed result to count it.</p>")
+  })
+
+  it("warns of nothing when no failing case tests a Bug at a criterion's level", () => {
+    expect(draw()).not.toContain("is tested by a case that fails")
+    expect(draw({ ...samplePlan(), testLinks: new Map([[206, [101, 104]], [207, [102]]]) })).not.toContain("tested by a case that fails")
   })
 })

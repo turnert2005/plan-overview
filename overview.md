@@ -68,6 +68,7 @@ A Bug is a work item whose type is in the project's Bug category.
 It counts as Closed when its state is in the Completed or Removed category of its type.
 A Bug holds the go-live only when a test result of this plan is associated with it, or when its parent is a work item linked to the plan.
 A Bug that the cases test or relate to, such as a fix delivered as a Bug or a defect found in production, is listed under test and does not hold it.
+When a case that fails tests such a Bug and the Bug would hold the go-live, the verdict band warns of it.
 The Bugs section also lists any other work item a test result names, such as a custom defect type, which does not hold it either.
 The Bug state that puts a case in the retest queue is a setting, chosen from the states of the project's Bug types.
 By default it is their state in the Resolved category, and a Scrum or Basic project, which has none, sets one in the exit criteria.

@@ -4,7 +4,7 @@
 import { bugChanges, buildRows, configurationRows, outcomeChanges, runsSince, type BugChange, type BuildRow, type ConfigurationRow, type OutcomeChange } from "./changes"
 import { goNoGo, holdingRule, type GoNoGo, type PlanSettings } from "./gonogo"
 import { countOutcomes, passPercent, suiteRows, withoutRollUps, type Bug, type Counts, type LinkedItem, type OtherItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
-import { blockedList, otherRows, rankBugs, retestProblem, retestQueue, type BlockedRow, type BugRow, type OtherRow, type RetestRow } from "./needs"
+import { blockedList, linkedToFailing, otherRows, rankBugs, retestProblem, retestQueue, type BlockedRow, type BugRow, type OtherRow, type RetestRow } from "./needs"
 import { uncountedMentions, waitingForReview, waitingPoints, type Waiting, type WaitingPoint } from "./review"
 import type { Signoff, Standing } from "./signoff"
 import { forecast, type Forecast, type TrendDay } from "./trend"
@@ -18,6 +18,9 @@ export interface PlanFacts {
   bugs: Bug[]
   // The Bugs the plan's cases test or relate to that no result of this plan is associated with.
   underTest: Bug[]
+  // Each work item the plan's cases link by Tests or Tested By, with those cases, or left out when the
+  // page has no such links to give.
+  testLinks?: ReadonlyMap<number, readonly number[]>
   // Each Bug's state when yesterday began, or null when Azure DevOps could not say.
   bugStatesBefore: Map<number, string> | null
   // The plan's outcomes by day, or null when Analytics could not be read.
@@ -54,6 +57,9 @@ export interface Overview {
   underTest: BugRow[]
   // The work items a result names outside the Bug category, in id order. None holds the go-live.
   others: OtherRow[]
+  // The Bugs under test that would hold the go-live and that a case with a failed point tests, in id
+  // order. The verdict leaves them out, so the band warns of them.
+  linkedToFailing: Bug[]
   retest: RetestRow[]
   // Why the retest queue stays empty whatever the Bugs do, or null.
   retestProblem: string | null
@@ -74,7 +80,8 @@ export interface Overview {
 
 export function overview(facts: PlanFacts, settings: PlanSettings, since: string): Overview {
   const counts = countOutcomes(facts.points)
-  const bugs = rankBugs(facts.bugs, facts.points, holdingRule(settings), facts.results)
+  const holding = holdingRule(settings)
+  const bugs = rankBugs(facts.bugs, facts.points, holding, facts.results)
   // The Bugs come from every result; the runs, builds and changes leave out roll-up runs.
   const ran = withoutRollUps(facts.results)
   const runs = runsSince(ran, since)
@@ -93,6 +100,7 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
     holding: bugs.filter(b => b.holds),
     underTest: rankBugs(facts.underTest, facts.points, null),
     others: otherRows(facts.others ?? [], facts.points, facts.results),
+    linkedToFailing: linkedToFailing(facts.underTest, facts.points, facts.testLinks ?? new Map(), holding),
     retest: retestQueue(facts.points, facts.bugs, settings.readyForRetest, facts.results),
     retestProblem: retestProblem(settings.readyForRetest, facts.bugStates ?? null),
     blocked: blockedList(facts.points, facts.bugs, ran, facts.results),

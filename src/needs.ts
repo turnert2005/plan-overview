@@ -134,6 +134,14 @@ export function retestProblem(readyForRetest: string, bugStates: readonly string
   return `The project's Bug types have no state named ${readyForRetest.trim()}, so the retest queue stays empty until the exit criteria name one they have.`
 }
 
+// The Bugs the plan tests that would hold the go-live, each linked by Tests or Tested By to a case with
+// a failed point, in id order. No result of this plan is associated with them, so the verdict leaves
+// them out, and the band warns of them. A case that only relates to a Bug does not say it tests it.
+export function linkedToFailing(underTest: readonly Bug[], points: readonly Point[], testLinks: ReadonlyMap<number, readonly number[]>, holding: Holding): Bug[] {
+  const failing = new Set(points.filter(p => p.outcome === "failed").map(p => p.caseId))
+  return underTest.filter(bug => holdsGoLive(bug, holding) && (testLinks.get(bug.id) ?? []).some(caseId => failing.has(caseId))).sort((a, b) => a.id - b.id)
+}
+
 // Each blocked point and what it waits on: its open Bugs, each owned by the Bug's assignee, or with
 // none, the comment of its latest result, owned by its tester. A Bug is the point's as the retest queue
 // has it. The comments come from the results given; when those leave out roll-up runs, give every

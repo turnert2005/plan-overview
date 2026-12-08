@@ -1,8 +1,9 @@
 // Reads one test plan by REST, read-only, and prints what Test Plan Overview counts for it, through the
 // page's own adapters and go/no-go: the Bugs the plan found and those it tests, under the 1.0.0 rule
 // and under the current rule, the work items outside the Bug category, those it could not read, the
-// outcomes, the go/no-go, the runs that only record again what other runs recorded and the Builds
-// table. It sends only GET requests, and it prints ids, types, counts and times, never titles or names.
+// Bugs under test that a failing case tests, the outcomes, the go/no-go, the runs that only record
+// again what other runs recorded and the Builds table. It sends only GET requests, and it prints ids,
+// types, counts and times, never titles or names.
 //
 //   npm run plan-check -- https://dev.azure.com/<organization> <project> <plan id> [<plan id> ...]
 //
@@ -11,7 +12,8 @@
 // AZURE_DEVOPS_EXT_PAT. The token needs read access to test plans and work items.
 
 import {
-  bugIdsOf, bugsOf, caseLinksOf, childrenOf, chunks, linkedIdsOf, mapLimit, othersOf, planInfoOf, pointsOf, resultsOf, suitesOf, underTestOf, unreadOf,
+  bugIdsOf, bugsOf, caseLinksOf, childrenOf, chunks, linkedIdsOf, mapLimit, othersOf, planInfoOf, pointsOf, resultsOf, suitesOf, testLinksOf, underTestOf,
+  unreadOf,
   type PlanLike, type PointLike, type ResultLike, type SuiteLike, type WorkItemLike,
 } from "../src/adapt"
 import { runsSince } from "../src/changes"
@@ -32,7 +34,6 @@ const UPDATES_PAGE = 200
 const DAY_MS = 86_400_000
 // The time zone of the machine it runs on, in which it reads each day, as the page does in the viewer's.
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
-const RELATED = "System.LinkTypes.Related"
 const TEST_RESULT = /^vstfs:\/\/\/TestManagement\/TcmResult\//i
 
 interface Answer { status: number; body: any; continuation: string | null }
@@ -158,14 +159,14 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
   // 1.0.0 followed Tests and Tested By, not Related, counted every Bug it found that way and did not
   // read the children of the work items linked to the plan.
   const none = new Map<number, number>()
-  const oneLinks = caseLinksOf(cases.map(c => c && { ...c, relations: (c.relations ?? []).filter(r => r.rel !== RELATED) }))
-  const oneIds = new Set(bugIdsOf(oneLinks, results, none))
+  const testLinks = testLinksOf(cases)
+  const oneIds = new Set(bugIdsOf(testLinks, results, none))
   const oneItems = candidates.filter(item => item?.id && oneIds.has(item.id))
-  const bugsBefore: Bug[] = [...bugsOf(oneItems, types.types, types.categories, oneLinks, results, none, TIME_ZONE), ...underTestOf(oneItems, types.types, types.categories, oneLinks, results, none, TIME_ZONE)]
+  const bugsBefore: Bug[] = [...bugsOf(oneItems, types.types, types.categories, testLinks, results, none, TIME_ZONE), ...underTestOf(oneItems, types.types, types.categories, testLinks, results, none, TIME_ZONE)]
 
   const since = new Date(Date.now() - DAY_MS).toISOString()
   const facts = (found: Bug[], tested: Bug[]): PlanFacts => ({
-    plan: planInfoOf(plan, TIME_ZONE), suites, points, results, bugs: found, underTest: tested, bugStatesBefore: null, trend: null, tasks: [], signoffs: [],
+    plan: planInfoOf(plan, TIME_ZONE), suites, points, results, bugs: found, underTest: tested, testLinks, bugStatesBefore: null, trend: null, tasks: [], signoffs: [],
   })
   const now = overview(facts(bugs, underTest), saved.settings, since)
 
@@ -181,7 +182,7 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
     if (!item?.id) continue
     const fields = item.fields ?? {}
     const type = String(fields["System.WorkItemType"] ?? "")
-    const testedBy = oneLinks.get(item.id)?.length ?? 0
+    const testedBy = testLinks.get(item.id)?.length ?? 0
     const related = (caseLinks.get(item.id)?.length ?? 0) - testedBy
     const fromResults = results.filter(r => r.bugIds.includes(item.id!)).length
     const resultLinks = (item.relations ?? []).filter(r => r.rel === "ArtifactLink" && TEST_RESULT.test(r.url ?? "")).length
@@ -194,6 +195,7 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
 
   console.log(`  Outside the Bug category, named by a result: ${others.map(o => `${o.id} ${o.type || "(no type)"} in cases ${o.caseIds.join(", ")}`).join("; ") || "none"}.`)
   console.log(`  Work items it could not read: ${unread.join(", ") || "none"}.`)
+  console.log(`  Bugs under test that would hold the go-live and a failing case tests: ${now.linkedToFailing.map(b => b.id).join(", ") || "none"}.`)
 
   console.log("  The page:")
   pageLine("1.0.0", facts(bugsBefore, []), saved.settings, since)

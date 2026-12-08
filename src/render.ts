@@ -324,8 +324,16 @@ function uncountedHtml(o: Overview, className = ""): string {
 // The most outcomes waiting for review the band lists one by one.
 const WAITING_LISTED = 10
 
-// The most work items the page could not read that it names one by one.
-const UNREAD_LISTED = 10
+// The most work items a warning names one by one before it counts the rest.
+const IDS_LISTED = 10
+
+// Work item ids, each drawn by the function given, as a list in words: ten of them and a count of the
+// rest.
+function idsWords(ids: readonly number[], drawId: (id: number) => string): string {
+  const listed = ids.slice(0, IDS_LISTED).map(drawId)
+  const rest = ids.length - listed.length
+  return rest > 0 ? `${listed.join(", ")} and ${rest} more` : listWords(listed)
+}
 
 // The work items this plan names that the page could not read, each drawn by the function given, as
 // two sentences, or nothing when it read every one. Any of them may be a Bug the verdict leaves out.
@@ -335,16 +343,33 @@ function unreadWords(ids: readonly number[] | undefined, drawId: (id: number) =>
     return `The page could not read work item ${drawId(ids[0])}, which this plan names, so the verdict may leave out a Bug. ` +
       "It may have been deleted, or your account may not have permission to read it."
   }
-  const listed = ids.slice(0, UNREAD_LISTED).map(drawId)
-  const rest = ids.length - listed.length
   return `The page could not read ${ids.length} work items this plan names, so the verdict may leave out a Bug: ` +
-    `${rest > 0 ? `${listed.join(", ")} and ${rest} more` : listWords(listed)}. They may have been deleted, or your account may not have permission to read them.`
+    `${idsWords(ids, drawId)}. They may have been deleted, or your account may not have permission to read them.`
+}
+
+// The Bugs under test that would hold the go-live and that a failing case tests, each drawn by the
+// function given, as two sentences, or nothing when there are none. No result of this plan is
+// associated with them, so the verdict leaves them out.
+function linkedWords(ids: readonly number[], drawId: (id: number) => string): string {
+  if (!ids.length) return ""
+  if (ids.length === 1) {
+    return `Bug ${drawId(ids[0])} would hold the go-live and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out. ` +
+      "Associate it with a failed result to count it."
+  }
+  return `${ids.length} Bugs would hold the go-live and are tested by a case that fails, but no result of this plan is associated with them, so the verdict leaves them out: ` +
+    `${idsWords(ids, drawId)}. Associate one with a failed result to count it.`
 }
 
 // The unread work items in the band, each linked, so a viewer can try to open it.
 function unreadHtml(d: Draw): string {
   const words = unreadWords(d.o.facts.unread, id => link(d.url(id), String(id)))
   return words ? `<p class="po-unread">${words}</p>` : ""
+}
+
+// The Bugs the verdict leaves out that a failing case tests, in the band, each linked.
+function linkedHtml(d: Draw): string {
+  const words = linkedWords(d.o.linkedToFailing.map(b => b.id), id => link(d.url(id), String(id)))
+  return words ? `<p class="po-linked">${words}</p>` : ""
 }
 
 // Under the line, each outcome waiting for review with its case linked, or past ten a button that
@@ -374,7 +399,7 @@ function gonogoSection(d: Draw): string {
   const band = `<div class="po-band ${closed ? "po-closed" : go ? "po-go" : "po-nogo"}">` +
     `<div class="po-decision"><p class="po-verdict">${verdict}${chip}</p>` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p></div>` +
-    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}</div></div>`
+    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}${linkedHtml(d)}</div></div>`
   const untested = o.gonogo.untested
     ? `<li class="po-unmet">${icon(false)}<div class="po-criterion"><div class="po-actual"><span class="po-hidden">Not met: </span>${esc(o.gonogo.untested)}</div>` +
       `<div class="po-rule">${UNTESTED_RULE}</div></div></li>`
@@ -777,8 +802,9 @@ function confirmHtml(d: Draw, draft: { role: string; note: string; problems: str
   const replaces = ownStanding(d)
   const replacedWhen = replaces ? timeWords(replaces.at, d.locale, d.v.timeZone) : ""
   const unread = unreadWords(o.facts.unread, String)
+  const linked = linkedWords(o.linkedToFailing.map(b => b.id), String)
   return `<form class="po-form" data-form="signoff-confirm" novalidate><h3>Check the sign-off before it is recorded</h3>${problemsHtml(draft.problems)}` +
-    `<p>Verdict: ${verdictWords(o.gonogo.verdict)}.</p>` + (unread ? `<p>${unread}</p>` : "") +
+    `<p>Verdict: ${verdictWords(o.gonogo.verdict)}.</p>` + (unread ? `<p>${unread}</p>` : "") + (linked ? `<p>${linked}</p>` : "") +
     `<p>${esc(viewer)} signs off as ${esc(draft.role)}.</p>` +
     `<p>${passWords(o.counts, o.passPercent)} Points: ${countsWords(o.counts)}.</p>` +
     (o.review.waiting ? `<p>${reviewWords(o.review)}</p>` : "") +
@@ -867,6 +893,7 @@ function printHtml(d: Draw): string {
   const criteria = (o.gonogo.untested ? `<li>Not met. ${UNTESTED_RULE} ${esc(o.gonogo.untested)}</li>` : "") +
     o.gonogo.criteria.map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")
   const unread = unreadWords(o.facts.unread, String)
+  const linked = linkedWords(o.linkedToFailing.map(b => b.id), String)
   const unlisted = o.holding.length - PRINT_SHOWN
   const holding = o.holding.length
     ? `<ul>${o.holding.slice(0, PRINT_SHOWN).map(r => `<li>Bug ${r.bug.id}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}.` +
@@ -887,7 +914,7 @@ function printHtml(d: Draw): string {
   const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
     `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale, v.timeZone))}</p><p>Printed ${zonedDayWords(v.today, locale, v.timeZone)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
-    `<h2>${closedWords(plan, v.today, locale, v.timeZone) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.</h2><ul>${criteria}</ul>${unread ? `<p>${unread}</p>` : ""}` +
+    `<h2>${closedWords(plan, v.today, locale, v.timeZone) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.</h2><ul>${criteria}</ul>${unread ? `<p>${unread}</p>` : ""}${linked ? `<p>${linked}</p>` : ""}` +
     `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}${uncountedHtml(o)}` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +
     `<h2>Sign-offs recorded</h2>${signoffs}` +

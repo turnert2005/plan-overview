@@ -142,6 +142,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - A Bug is a work item of a type in the Bug category of its project, so the rule fits any process.
 - A Bug is one the plan found when one of the plan's results is associated with it, or when its parent is a work item linked to the plan, and only such a Bug can hold the go-live.
 - A Bug that a case links by Tests, Tested By or Related, with no result of the plan associated with it and no parent among the work items linked to the plan, is listed under test and does not hold the go-live.
+- The verdict band, the check before a sign-off and the printed sheet warn of each Bug under test that would hold the go-live and that a case with a failed point links by Tests or Tested By, as decision 40 rules.
 - A Bug is Closed when its state is in the Completed or Removed category of its type, so a Resolved Bug still holds until it is Closed.
 - Decision 40 keeps a Bug closed without a fix holding until a waiver is on the record, once built.
 - A Bug's severity is the number at the start of its Severity value, so `2 - High` is 2.
@@ -305,7 +306,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 54 | Cap each long list on the page, with a link to the rest, for P4-2. | Done 2026-12-08 in code, with its live check of plan 119 waiting on the next dev copy. |
 | 55 | Pick the ready-for-retest state from the project's Bug states, default it from the Resolved category, and warn when a saved state matches none, for P2-1 and P3-7. | Done 2026-12-08 in code, with its live check on plans 66, 95 and 72 waiting on the next dev copy. |
 | 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Done 2026-12-08 in code, with its live check of Defect 76 on plan 72 and with a second account waiting on the next dev copy. |
-| 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | Open, with where an organization default lives waiting on Scott. |
+| 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | In progress: the warning for linked Bugs is done 2026-12-08 in code, with its live check of Bug B4 on plan 45 waiting on the next dev copy, while the lock waits on where an organization default lives and the waiver waits on Scott. |
 | 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | Open. |
 | 59 | Propose to Scott how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Open. |
 | 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | Open. |
@@ -543,3 +544,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | None of those items holds the go-live, and the list says so. |
 | 2026-12-08 | P3-5 also suggests that a team add types to what counts as a Bug, which is not built and goes to Scott as a choice. |
 | 2026-12-08 | Plan-check prints both lists by id and type, so the live check compares the page with what REST returns. |
+| 2026-12-08 | Task 57's warning is built: the band warns of each Bug under test that would hold the go-live and that a case with a failed point tests. |
+| 2026-12-08 | Tests and Tested By are the two ends of one link, so the warning takes either, while a case that only relates to a Bug does not say it tests it. |
+| 2026-12-08 | The warning changes no verdict, and it says to associate the Bug with a failed result to count it. |
+| 2026-12-08 | The check before a sign-off and the printed sheet carry the same words, since a sign-off is where the risk matters. |
+| 2026-12-08 | The waiver needs a rule for which states close a Bug without a fix and a new entry form, so it goes to Scott before it is built. |

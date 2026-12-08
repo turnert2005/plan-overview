@@ -388,7 +388,8 @@ button[aria-disabled="true"] {
 }
 
 .po-review,
-.po-unread {
+.po-unread,
+.po-linked {
   margin: 8px 0 0;
 }
 

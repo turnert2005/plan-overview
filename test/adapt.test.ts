@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest"
 import {
   analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, othersOf,
   personOf, planChoices, planIdOf, planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
-  underTestOf, unreadOf,
+  testLinksOf, underTestOf, unreadOf,
 } from "../src/adapt"
 import type { Bug, Result } from "../src/model"
 
@@ -205,6 +205,15 @@ describe("Bugs", () => {
       null,
     ])
     expect([...links]).toEqual([[201, [101, 102]], [205, [101]], [202, [102]]])
+  })
+
+  it("finds the work items each case links by Tests or Tested By, and leaves out those it only relates to", () => {
+    const links = testLinksOf([
+      caseItem(101, [[TESTS, 201], ["System.LinkTypes.Related", 205], ["System.LinkTypes.Hierarchy-Reverse", 206]]),
+      caseItem(102, [[TESTED_BY, 201], [TESTS, 202]]),
+      null,
+    ])
+    expect([...links]).toEqual([[201, [101, 102]], [202, [102]]])
   })
 
   it("asks for the Bugs the cases link, those the results are associated with and the children of the linked work items, once each", () => {

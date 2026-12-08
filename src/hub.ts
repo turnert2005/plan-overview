@@ -16,7 +16,7 @@ import { WorkItemTrackingRestClient, type WorkItem } from "azure-devops-extensio
 
 import {
   analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, othersOf, planChoices, planIdOf,
-  planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, statesBeforeOf, suitesOf, tasksOf, trendUrl, underTestOf, unreadOf, type StateCategories,
+  planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, statesBeforeOf, suitesOf, tasksOf, testLinksOf, trendUrl, underTestOf, unreadOf, type StateCategories,
 } from "./adapt"
 import { criteriaEntry, historyPatch, signoffEntry, withdrawalEntry } from "./audit"
 import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaDraft } from "./editor"
@@ -412,7 +412,9 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
     project,
     collectionUrl: collection,
     plans,
-    facts: { plan: info, suites, points, results, bugs, underTest, bugStatesBefore, trend, tasks: tasksOf(linked ?? []), signoffs: [], bugStates, others, unread },
+    facts: {
+      plan: info, suites, points, results, bugs, underTest, testLinks: testLinksOf(cases), bugStatesBefore, trend, tasks: tasksOf(linked ?? []), signoffs: [], bugStates, others, unread,
+    },
     settings: defaults,
     defaults,
     entries: null,

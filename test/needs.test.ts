@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { blockedList, rankBugs, retestProblem, retestQueue } from "../src/needs"
+import { blockedList, linkedToFailing, rankBugs, retestProblem, retestQueue } from "../src/needs"
 import type { Bug, Point, Result } from "../src/model"
 
 const point = (id: number, caseId: number, outcome: Point["outcome"], configuration = "Chrome", tester = "Tester A"): Point => ({
@@ -222,5 +222,34 @@ describe("the blocked cases", () => {
 
   it("lists only blocked points, in the plan's order", () => {
     expect(blockedList(POINTS, [], []).map(b => [b.caseId, b.configuration])).toEqual([[101, "Edge"], [104, "Chrome"], [105, "Chrome"]])
+  })
+})
+
+describe("Bugs under test that a failing case tests", () => {
+  // Case 101 and case 102 each have a failed point, case 103 passed and case 104 is blocked.
+  const holding = { maxSeverity: 2, noSeverity: true }
+
+  it("names each open Bug at a criterion's level that a case with a failed point tests, in id order", () => {
+    const underTest = [bug(212, 1, "Active", "InProgress", [102]), bug(211, null, "New", "Proposed", [101]), bug(210, 2, "Resolved", "Resolved", [104, 101])]
+    const links = new Map([[210, [104, 101]], [211, [101]], [212, [102]]])
+    expect(linkedToFailing(underTest, POINTS, links, holding).map(b => b.id)).toEqual([210, 211, 212])
+  })
+
+  it("leaves out a Bug that is Closed, below the level, only related to a case, or tested only by cases that do not fail", () => {
+    const underTest = [
+      bug(213, 1, "Closed", "Completed", [101]),
+      bug(214, 3, "Active", "InProgress", [101]),
+      bug(215, 1, "Active", "InProgress", [101]),
+      bug(216, 1, "Active", "InProgress", [103, 104]),
+    ]
+    const links = new Map([[213, [101]], [214, [101]], [216, [103, 104]]])
+    expect(linkedToFailing(underTest, POINTS, links, holding)).toEqual([])
+  })
+
+  it("warns of nothing without a Bug criterion, and of a Bug with no severity only when the criterion holds one", () => {
+    const underTest = [bug(217, null, "New", "Proposed", [101]), bug(218, 1, "Active", "InProgress", [101])]
+    const links = new Map([[217, [101]], [218, [101]]])
+    expect(linkedToFailing(underTest, POINTS, links, null)).toEqual([])
+    expect(linkedToFailing(underTest, POINTS, links, { maxSeverity: 2, noSeverity: false }).map(b => b.id)).toEqual([218])
   })
 })
