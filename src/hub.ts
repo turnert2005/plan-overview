@@ -28,8 +28,8 @@ import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
 import { allPages, answered, pacedFetch, READS_AT_ONCE, runProgressWords, runResults, tracked, waitWords, whileAnswering } from "./reads"
 import {
-  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, tabsOf, trendFigure, type CaseFilter, type Layout,
-  type PageView, type SectionId, type TabId,
+  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, tabsOf, trendFigure, verdictLine, verdictNews,
+  type CaseFilter, type Layout, type PageView, type SectionId, type TabId, type VerdictSeen,
 } from "./render"
 import { entriesOf, readRecord, storedNotices, writtenEntry, type PlanRecord, type RecordEntry } from "./record"
 import { madeBy, makeSignoff, makeWithdrawal } from "./signoff"
@@ -91,6 +91,8 @@ const root = (): HTMLElement => document.getElementById("root") as HTMLElement
 let loaded: Loaded | null = null
 let current: Overview | null = null
 let chartWatch: ResizeObserver | null = null
+// The verdict the page last drew, so a drawing that changes it can say so.
+let seen: VerdictSeen | undefined
 let layout: Layout = "page"
 let tab: TabId = "summary"
 let signoffDraft: PageView["signoff"]
@@ -501,7 +503,14 @@ function draw(focus?: string, keepPlace = false): void {
   // A plan with one build and one configuration has no Builds and configurations tab.
   if (!tabsOf(current).includes(tab)) tab = "summary"
   root().classList.remove("po-busy")
-  root().innerHTML = pageHtml(current, view(loaded))
+  const v = view(loaded)
+  root().innerHTML = pageHtml(current, v)
+  // A changed verdict is said in a region outside the page, which each drawing leaves in place, so a
+  // screen reader hears it.
+  const now = { plan: loaded.facts.plan.id, line: verdictLine(current, v) }
+  const said = document.getElementById("po-said")
+  if (said) said.textContent = verdictNews(seen, now)
+  seen = now
   chartWatch?.disconnect()
   const shown = current
   chartWatch = fitChart(root().querySelector(".po-chart"), width => trendFigure(shown, navigator.language, TIME_ZONE, width))

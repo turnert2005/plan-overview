@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest"
 import { DEFAULT_SETTINGS, defaultsFor, type PlanSettings } from "../src/gonogo"
 import type { Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
-import { ANY_CASE, caseTable, pageHtml, PLAN_FIND_FROM, planMatchWords, planOptionsHtml, plansMatching, SECTIONS, TABS, type CaseFilter, type PageView, type TabId } from "../src/render"
+import { ANY_CASE, caseTable, pageHtml, PLAN_FIND_FROM, planMatchWords, planOptionsHtml, plansMatching, SECTIONS, TABS, verdictLine, verdictNews, type CaseFilter, type PageView, type TabId } from "../src/render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "../src/sample"
 import { escapeHtml } from "../src/words"
 
@@ -174,7 +174,7 @@ describe("the go/no-go", () => {
 
   it("gives the verdict in a band of its color, then the pass line and the bar, then the criteria", () => {
     expect(block).toContain('<div class="po-band po-nogo">')
-    expect(block).toMatch(/<p class="po-verdict"><svg class="po-icon po-icon-no"[^>]*>.*?<\/svg><span>No go<\/span>/)
+    expect(block).toMatch(/<h3 class="po-verdict"><span class="po-hidden">Verdict: <\/span><svg class="po-icon po-icon-no"[^>]*>.*?<\/svg><span>No go<\/span>/)
     const order = ["po-verdict", 'class="po-pass"', '<svg class="po-bar"', 'class="po-criteria"'].map(part => block.indexOf(part))
     expect(order.every(i => i > 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
@@ -272,7 +272,7 @@ describe("the go/no-go", () => {
 
   it("marks a plan past its end date beside the verdict", () => {
     const past = sectionOf(draw(withPlan({ endDate: "2026-12-01" })), "gonogo")
-    expect(past).toMatch(/<span>No go<\/span><span class="po-chip">2 days past end<\/span><\/p>/)
+    expect(past).toMatch(/<span>No go<\/span><span class="po-chip">2 days past end<\/span><\/h3>/)
     expect(past).toContain("Mon 11/23 to Tue 12/1 UTC. Iteration")
     expect(sectionOf(draw(withPlan({ endDate: "2026-12-02" })), "gonogo")).toContain('<span class="po-chip">1 day past end</span>')
     expect(block).not.toContain("po-chip")
@@ -282,7 +282,7 @@ describe("the go/no-go", () => {
     const closed = sectionOf(draw(withPlan({ active: false, endDate: "2026-12-02" })), "gonogo")
     expect(closed).toContain('<div class="po-band po-closed">')
     expect(closed).toContain('<svg class="po-icon po-icon-closed"')
-    expect(closed).toContain("<span>Closed Wed 12/2 UTC</span></p>")
+    expect(closed).toContain("<span>Closed Wed 12/2 UTC</span></h3>")
     expect(closed).not.toContain("No go")
     expect(closed).not.toContain("po-chip")
     expect(closed).toContain("Mon 11/23 to Wed 12/2 UTC. Iteration")
@@ -292,10 +292,34 @@ describe("the go/no-go", () => {
 
   it("says only Closed when the team closed the plan before its end date or it has none", () => {
     const early = sectionOf(draw(withPlan({ active: false })), "gonogo")
-    expect(early).toContain("<span>Closed</span></p>")
+    expect(early).toContain("<span>Closed</span></h3>")
     expect(early).toContain("Mon 11/23 to Fri 12/11 UTC. Iteration")
     expect(early).not.toContain("days left")
-    expect(sectionOf(draw(withPlan({ active: false, endDate: null })), "gonogo")).toContain("<span>Closed</span></p>")
+    expect(sectionOf(draw(withPlan({ active: false, endDate: null })), "gonogo")).toContain("<span>Closed</span></h3>")
+  })
+
+  it("gives the verdict as the one heading of the band, so a screen reader can go to it, in tabs as on the page", () => {
+    for (const html of [block, sectionOf(draw(samplePlan(), { layout: "tabs" }), "gonogo")]) {
+      expect(count(html, /<h3 class="po-verdict">/g)).toBe(1)
+      expect(html.indexOf('<h3 class="po-verdict">')).toBeLessThan(html.indexOf('class="po-pass"'))
+    }
+    expect(block).not.toContain('<p class="po-verdict">')
+  })
+
+  it("says the verdict in one line, as the heading reads it", () => {
+    const line = (facts: PlanFacts, settings = DEFAULT_SETTINGS) => verdictLine(overview(facts, settings, SAMPLE_SINCE), VIEW)
+    expect(line(samplePlan(), CRITERIA)).toBe("Verdict: No go.")
+    expect(line(withPlan({ active: false, endDate: "2026-12-02" }))).toBe("Closed Wed 12/2 UTC.")
+    expect(line(withPlan({ active: false }))).toBe("Closed.")
+  })
+
+  it("tells a screen reader the verdict when it changed on the plan that stayed open, and nothing otherwise", () => {
+    const was = { plan: 41, line: "Verdict: No go." }
+    expect(verdictNews(was, { plan: 41, line: "Verdict: Go." })).toBe("Verdict: Go.")
+    expect(verdictNews(was, { plan: 41, line: "Closed." })).toBe("Closed.")
+    expect(verdictNews(was, { plan: 41, line: "Verdict: No go." })).toBe("")
+    expect(verdictNews(was, { plan: 42, line: "Verdict: Go." })).toBe("")
+    expect(verdictNews(undefined, { plan: 41, line: "Verdict: Go." })).toBe("")
   })
 
   it("shows the counts as a bar and in words, each outcome of the legend showing its cases", () => {

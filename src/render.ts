@@ -224,6 +224,21 @@ function closedWords(plan: PlanInfo, today: string, locale: string, timeZone: st
   return plan.endDate && plan.endDate <= today ? `Closed ${zonedDayWords(plan.endDate, locale, timeZone)}` : "Closed"
 }
 
+// The verdict in one line, "Verdict: No go." or "Closed Wed 12/2 CST.", as its heading reads it.
+export const verdictLine = (o: Overview, v: PageView) =>
+  `${closedWords(o.facts.plan, v.today, v.locale ?? "en-US", v.timeZone) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.`
+
+// The verdict for one plan, as the page last drew it.
+export interface VerdictSeen {
+  plan: number
+  line: string
+}
+
+// What a screen reader is told when the page is drawn again: the verdict when it changed while the same
+// plan stayed open, as after Refresh, and nothing otherwise.
+export const verdictNews = (before: VerdictSeen | undefined, now: VerdictSeen) =>
+  before && before.plan === now.plan && before.line !== now.line ? now.line : ""
+
 // ---- Header ----
 
 // From this many plans, the header offers a box to find one by name.
@@ -399,9 +414,10 @@ function gonogoSection(d: Draw): string {
   const past = closed ? 0 : daysPast(plan, v.today)
   const chip = past ? `<span class="po-chip">${plural(past, "day")} past end</span>` : ""
   const criteria = [...o.gonogo.criteria.filter(c => !c.met), ...o.gonogo.criteria.filter(c => c.met)]
-  const verdict = closed ? `${mark("closed")}<span>${closed}</span>` : `${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>`
+  const verdict = closed ? `${mark("closed")}<span>${closed}</span>`
+    : `<span class="po-hidden">Verdict: </span>${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>`
   const band = `<div class="po-band ${closed ? "po-closed" : go ? "po-go" : "po-nogo"}">` +
-    `<div class="po-decision"><p class="po-verdict">${verdict}${chip}</p>` +
+    `<div class="po-decision"><h3 class="po-verdict">${verdict}${chip}</h3>` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p></div>` +
     `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}${linkedHtml(d)}</div></div>`
   const untested = o.gonogo.untested
@@ -922,7 +938,7 @@ function printHtml(d: Draw): string {
   const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
     `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(whereWords(plan.id, v))}</p><p>${esc(metaWords(plan, v.today, locale, v.timeZone))}</p><p>Printed ${zonedDayWords(v.today, locale, v.timeZone)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
-    `<h2>${closedWords(plan, v.today, locale, v.timeZone) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.</h2><ul>${criteria}</ul>${unread ? `<p>${unread}</p>` : ""}${linked ? `<p>${linked}</p>` : ""}` +
+    `<h2>${verdictLine(o, v)}</h2><ul>${criteria}</ul>${unread ? `<p>${unread}</p>` : ""}${linked ? `<p>${linked}</p>` : ""}` +
     `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}${uncountedHtml(o)}` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +
     `<h2>Sign-offs recorded</h2>${signoffs}` +

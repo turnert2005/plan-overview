@@ -319,7 +319,8 @@ button[aria-disabled="true"] {
   min-width: 0;
 }
 
-.po-verdict {
+/* Two classes, so the verdict's heading keeps its size over the rule for each section's h3. */
+.po-band .po-verdict {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
