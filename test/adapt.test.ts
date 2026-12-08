@@ -209,6 +209,13 @@ describe("results", () => {
     }])
   })
 
+  it("marks each result of a run whose name starts with Roll-up, as a team names a roll-up run", () => {
+    const result = { id: 100004, testCase: { id: "101" }, outcome: "Passed", completedDate: "2026-12-03T09:00:00Z" }
+    for (const name of ["Roll-up for sign-off", "  roll-up 4.2.3", "ROLL-UP"]) expect(resultsOf([result], 8, name)[0].namedRollUp).toBe(true)
+    for (const name of ["Sprint 4 roll-up", "Rollup for sign-off", "Roll up", ""]) expect("namedRollUp" in resultsOf([result], 8, name)[0]).toBe(false)
+    expect("namedRollUp" in resultsOf([result], 8)[0]).toBe(false)
+  })
+
   it("leaves out a result with no case or no time", () => {
     expect(resultsOf([{ id: 1, outcome: "Passed", completedDate: "2026-12-03T09:00:00Z" }, { id: 2, testCase: { id: "101" }, outcome: "Passed" }], 12)).toEqual([])
   })

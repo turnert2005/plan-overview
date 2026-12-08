@@ -75,6 +75,20 @@ describe("the overview of the sample plan", () => {
     expect(rolled.bugs).toEqual(o.bugs)
   })
 
+  // As the review of 2026-12-07 recorded it: a roll-up of only some points, with a comment of its own.
+  it("leaves out a run a team names as a roll-up, so the blocked list does not show its comment", () => {
+    const facts = samplePlan()
+    const latest = new Map<number, Result>()
+    for (const r of facts.results) if (r.pointId !== null && (latest.get(r.pointId)?.completed ?? "") < r.completed) latest.set(r.pointId, r)
+    const rollUp = [2, 14].map((pointId, i) => ({ ...latest.get(pointId)!, id: 950 + i, runId: 10, completed: "2026-12-03T18:00:00.000Z", comment: "Roll-up for sign-off.", bugIds: [], namedRollUp: true as const }))
+    const rolled = overview({ ...facts, results: [...facts.results, ...rollUp] }, DEFAULT_SETTINGS, SAMPLE_SINCE)
+    expect(rolled.blocked).toEqual(o.blocked)
+    expect(rolled.blocked.find(b => b.caseId === 111)?.waitsOn[0]).toMatchObject({ kind: "note", text: "Waiting for a test voucher from the payments team" })
+    expect(rolled.rolledUpSince).toBe(2)
+    expect(rolled.builds).toEqual(o.builds)
+    expect(rolled.outcomeChanges).toEqual(o.outcomeChanges)
+  })
+
   it("has no forecast and no Bug changes when Analytics or yesterday's states could not be read", () => {
     const facts = { ...samplePlan(), trend: null, bugStatesBefore: null }
     const bare = overview(facts, DEFAULT_SETTINGS, SAMPLE_SINCE)

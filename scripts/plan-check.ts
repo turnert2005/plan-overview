@@ -135,12 +135,12 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
       ? allPages<PointLike>(`${base}/_apis/testplan/Plans/${planId}/Suites/${rootSuiteId}/TestPoint?includePointDetails=true&isRecursive=true&returnIdentityRef=true&${API}`, auth)
         .then(p => pointsOf(p, rootSuiteId))
       : Promise.resolve([]),
-    allSkipped<{ id: number }>(`${base}/_apis/test/runs?planId=${planId}&includeRunDetails=false&${API}`, RUN_PAGE, auth),
+    allSkipped<{ id: number; name?: string }>(`${base}/_apis/test/runs?planId=${planId}&includeRunDetails=false&${API}`, RUN_PAGE, auth),
     bugTypes(base, auth),
     recordedSettings(base, planId, auth),
   ])
   const perRun = await mapLimit(runs, READS_AT_ONCE, async run =>
-    resultsOf(await allSkipped<ResultLike>(`${base}/_apis/test/Runs/${run.id}/results?detailsToInclude=WorkItems&${API}`, RESULT_PAGE, auth), run.id))
+    resultsOf(await allSkipped<ResultLike>(`${base}/_apis/test/Runs/${run.id}/results?detailsToInclude=WorkItems&${API}`, RESULT_PAGE, auth), run.id, run.name ?? ""))
   const results: Result[] = perRun.flat()
 
   const caseIds = [...new Set(points.map(p => p.caseId))]

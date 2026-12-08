@@ -321,7 +321,7 @@ async function readResults(project: string, planId: number, onRun: (done: number
     runs: (skip, top) => tests.getTestRuns(project, undefined, undefined, undefined, planId, false, undefined, skip, top),
     results: (run, skip, top) => tests.getTestResults(project, run.id, RESULTS_WITH_BUGS, skip, top),
   }, onRun, what => notes.push(CUT_WORDS[what]))
-  return read.flatMap(r => resultsOf(r.results, r.run.id))
+  return read.flatMap(r => resultsOf(r.results, r.run.id, r.run.name ?? ""))
 }
 
 // The project's Bug types, its default Bug type first, and the category of each of their states.

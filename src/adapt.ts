@@ -3,7 +3,7 @@
 // objects, and each one leaves out what it cannot read rather than guess.
 
 import { severityOf } from "./gonogo"
-import { outcomeNameOf, outcomeOf, type Bug, type LinkedItem, type OtherItem, type Person, type PlanChoice, type PlanInfo, type Point, type Result, type StateCategory, type Suite } from "./model"
+import { namedAsRollUp, outcomeNameOf, outcomeOf, type Bug, type LinkedItem, type OtherItem, type Person, type PlanChoice, type PlanInfo, type Point, type Result, type StateCategory, type Suite } from "./model"
 import { dayIn } from "./words"
 
 type When = Date | string | null | undefined
@@ -186,8 +186,10 @@ function named(outcome: string | number | undefined): { outcomeName?: string } {
   return name ? { outcomeName: name } : {}
 }
 
-// Each result of a run with a case and a time. A result not yet completed counts from its start.
-export function resultsOf(results: readonly ResultLike[], runId: number): Result[] {
+// Each result of a run with a case and a time. A result not yet completed counts from its start. Each
+// result of a run named as a roll-up says so.
+export function resultsOf(results: readonly ResultLike[], runId: number, runName = ""): Result[] {
+  const rollUp = namedAsRollUp(runName) ? { namedRollUp: true as const } : {}
   return results.flatMap(r => {
     const caseId = idOf(r.testCase?.id)
     const completed = isoOf(r.completedDate) ?? isoOf(r.startedDate)
@@ -205,6 +207,7 @@ export function resultsOf(results: readonly ResultLike[], runId: number): Result
       build: buildId === null ? null : { id: buildId, number: r.build?.name?.trim() || String(buildId) },
       comment: r.comment ?? "",
       bugIds: unique((r.associatedBugs ?? []).map(b => idOf(b.id)).filter((id): id is number => id !== null)),
+      ...rollUp,
     }]
   })
 }

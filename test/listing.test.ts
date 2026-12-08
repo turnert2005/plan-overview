@@ -32,6 +32,10 @@ describe("the listing", () => {
     expect(privacy).toContain("It sends no data anywhere else, and it has no telemetry.")
   })
 
+  it("says how a team marks a run as a roll-up", () => {
+    expect(listing).toContain("To mark a run as a roll-up, give it a name that starts with Roll-up, and the page leaves it out when other runs have each of its points.")
+  })
+
   // The built-in Test plans entry draws the Fluent icon TestPlan, so the hub's entry draws another.
   it("gives the hub an icon of its own, apart from the built-in Test plans entry", () => {
     const hub = manifest.contributions.find((c: { type: string }) => c.type === "ms.vss-web.hub")

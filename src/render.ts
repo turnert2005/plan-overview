@@ -752,8 +752,8 @@ function sinceBody(d: Draw): string {
   const { o, v, locale } = d
   const recorded = o.runsSince === 0 ? "No result was recorded." : o.runsSince === 1 ? "1 result was recorded." : `${o.runsSince} results were recorded.`
   const repeated = o.rolledUpSince === 0 ? ""
-    : o.rolledUpSince === 1 ? " 1 more is in a run that only records again what other runs recorded, such as a roll-up for a sign-off, so it is left out."
-      : ` ${o.rolledUpSince} more are in a run that only records again what other runs recorded, such as a roll-up for a sign-off, so they are left out.`
+    : o.rolledUpSince === 1 ? " 1 more is in a run that records again what other runs recorded, such as a roll-up for a sign-off, so it is left out."
+      : ` ${o.rolledUpSince} more are in a run that records again what other runs recorded, such as a roll-up for a sign-off, so they are left out.`
   const intro = `<p class="po-intro">The 24 hours since ${esc(timeWords(o.since, locale, v.timeZone))}. ${recorded}${repeated}</p>`
   const changed = sinceRows(d, o.outcomeChanges, "latest")
   const outcomes = o.outcomeChanges.length
@@ -776,7 +776,7 @@ function buildsBody(d: Draw): string {
   const { o, v, locale } = d
   const earlier = o.builds.reduce((n, b) => n + b.earlier, 0)
   const builds = o.builds.length
-    ? `<p class="po-intro">The latest result of each point in each build, the build with the latest result first. A run that only records again what other runs recorded, such as a roll-up for a sign-off, is left out.</p>` +
+    ? `<p class="po-intro">The latest result of each point in each build, the build with the latest result first. A run that records again what other runs recorded, such as a roll-up for a sign-off, is left out. A run whose name starts with Roll-up counts as one when other runs have each of its points.</p>` +
       table(`<th scope="col">Build</th>${COUNT_HEADS}<th scope="col">Latest result</th>`, o.builds.map(b =>
         `<tr><td>${b.build ? projectLink(v.projectUrl, PATHS.build(b.build.id), b.build.number) : `<span class="po-muted">No build</span>`}</td>${countCells(b.counts)}<td>${esc(timeWords(b.last, locale, v.timeZone))}</td></tr>`)) +
       (earlier === 0 ? ""

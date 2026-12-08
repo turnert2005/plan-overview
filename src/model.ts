@@ -47,6 +47,13 @@ export interface Result {
   comment: string
   // The Bugs this result is associated with.
   bugIds: number[]
+  // Set when the name of the result's run starts with Roll-up, as a team names a roll-up run.
+  namedRollUp?: true
+}
+
+// Whether a run's name marks it as a roll-up: it starts with Roll-up, in any case.
+export function namedAsRollUp(runName: string): boolean {
+  return runName.trimStart().toLowerCase().startsWith("roll-up")
 }
 
 export type StateCategory = "Proposed" | "InProgress" | "Resolved" | "Completed" | "Removed"
@@ -211,7 +218,9 @@ export function pushTo<K, V>(groups: Map<K, V[]>, key: K, item: V): void {
 // what the runs hold, not when they were completed, since a roll-up can carry earlier times than the
 // runs it repeats. Runs are weighed from the newest, against the runs not yet set aside, so of two
 // runs that repeat each other the older stays. A run of only some of the points is never set aside,
-// so a retest keeps its place in each case's runs.
+// so a retest keeps its place in each case's runs. A run a team names as a roll-up is set aside when
+// another run has a result for each of its points, whatever the outcomes, so it never hides a point's
+// only result.
 export function rollUpRuns(results: readonly Result[]): Set<number> {
   const keyOf = (r: Result) => (r.pointId !== null ? `point ${r.pointId}` : `case ${r.caseId} ${r.configuration}`)
   const byKey = new Map<string, Result[]>()
@@ -224,6 +233,10 @@ export function rollUpRuns(results: readonly Result[]): Set<number> {
   for (const runId of [...byRun.keys()].sort((a, b) => b - a)) {
     const own = byRun.get(runId)!
     const kept = (o: Result) => o.runId !== runId && !aside.has(o.runId)
+    if (own.some(r => r.namedRollUp)) {
+      if (own.every(r => byKey.get(keyOf(r))!.some(kept))) aside.add(runId)
+      continue
+    }
     const ran = [...byKey].filter(([, rs]) => rs.some(kept)).map(([key]) => key)
     if (ran.length === 0) continue
     const covered = new Set(own.map(keyOf))

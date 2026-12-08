@@ -37,6 +37,7 @@ Each list shows its first 10 and its count, with a button to the section that ha
 ![The builds, the configurations and a No go sign-off](images/screenshot-signoff-dark.png)
 
 Each suite, build and changed result links to its page in Azure DevOps.
+To mark a run as a roll-up, give it a name that starts with Roll-up, and the page leaves it out when other runs have each of its points.
 Every date and time is in your own time zone and names it, while the trend's days are those Analytics counts in the organization's time zone.
 The line beside **Refresh** says when the plan was read.
 Refresh keeps the page on screen, where it was, while it reads the plan again.

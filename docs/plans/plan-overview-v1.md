@@ -161,6 +161,8 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - Builds and configurations shows only when a plan has more than one build or configuration.
 - Runs are weighed from the newest, so of two runs that record the same the older stays.
 - A run of only some of the points is never a roll-up, so a retest keeps its place in each case's runs.
+- A run whose name starts with Roll-up, in any case, is a roll-up when another run has a result for each of its points, whatever the outcomes.
+- A run named Roll-up that holds a point's only result is not a roll-up, so the name never hides a result.
 - Bugs rank by the number of cases they hold failed or blocked, then open before Closed, then by severity, then by id.
 - A Closed Bug holds no case, so it ranks below every open Bug that holds one.
 - The retest queue holds each failed or blocked point whose Bug is in the ready-for-retest state: a Bug a test found matches only the points whose results found it, and a Bug linked to a case matches every point of that case.
@@ -310,7 +312,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | In progress: the warning for linked Bugs is done 2026-12-08 in code, with its live check of Bug B4 on plan 45 waiting on the next dev copy, while the lock waits on where an organization default lives and the waiver waits on Scott. |
 | 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | In progress: the workflow that type checks, tests, builds and packages each push to main and each pull request is done 2026-12-08 in code and first runs when Scott lets the commits go up, while each version gets its tag at its release and branch protection waits on Scott. |
 | 59 | Propose to Scott how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Proposed 2026-12-08: each publish uses a Microsoft Entra token for Scott's own account from Azure CLI, which lasts one hour, with a service principal for automated publishing as a later step, while the choice waits on Scott. |
-| 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | In progress: since 2026-12-08, 21 of the 23 Lows it fixes are done in code, as the notes say, with each live check waiting on the next dev copy. |
+| 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | In progress: since 2026-12-08, 22 of the 23 Lows it fixes are done in code, as the notes say, with each live check waiting on the next dev copy. |
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which Scott runs. | Open. |
 
 ## After 1.0.0
@@ -589,6 +591,11 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | The privacy link resolves only once main reaches GitHub, so main goes up before the next public publish, and Scott reviews the statement first. |
 | 2026-12-08 | The hub's entry now draws the Fluent icon CheckList in place of TestPlan, which the built-in Test plans entry also draws, for P2-3. |
 | 2026-12-08 | The live check of P2-3 must show that CheckList draws in the Test Plans navigation and differs from each built-in entry's icon there. |
+| 2026-12-08 | Scott chose Option A for P3-11: a run whose name starts with Roll-up counts as a roll-up, and its comments stay out of the blocked list. |
+| 2026-12-08 | Such a run is set aside only when another run has a result for each of its points, so the name never hides a point's only result or its review mark. |
+| 2026-12-08 | The page, the listing and the plan check now read each run's name, and the Builds section says how a run counts as a roll-up. |
+| 2026-12-08 | The live check of P3-11 must rename run 8 on plan 45 in rv-agile to start with Roll-up and show that the blocked list no longer waits on its comment. |
+| 2026-12-08 | The roll-up name is a new form a team writes, so it goes to both toolkit sessions with the version before the publish that carries it. |
 | 2026-12-08 | Microsoft's page on personal access tokens, updated 2026-11-03, says every global token stops working on 2027-01-27, while an older line on the same page still says 2026-12-01. |
 | 2026-12-08 | No Microsoft source exempts a Marketplace publish token made for all organizations, so the publish token likely stops on 2027-01-27 if it has not expired first. |
 | 2026-12-08 | Microsoft's page on publishing from the command line, updated 2026-11-03, shows tfx publishing with a Microsoft Entra token in place of the personal token. |

@@ -627,15 +627,15 @@ describe("the sections", () => {
       const rollUp = [...latest.values()].map((r, i) => ({ ...r, id: 900 + i, runId: 9, completed: i < sinceYesterday ? "2026-12-03T18:00:00.000Z" : "2026-12-01T09:00:00.000Z" }))
       return sectionOf(draw({ ...facts, results: [...facts.results, ...rollUp] }), "since")
     }
-    expect(rolledUp(12)).toContain("6 results were recorded. 12 more are in a run that only records again what other runs recorded, such as a roll-up for a sign-off, so they are left out.")
-    expect(rolledUp(1)).toContain("6 results were recorded. 1 more is in a run that only records again what other runs recorded, such as a roll-up for a sign-off, so it is left out.")
+    expect(rolledUp(12)).toContain("6 results were recorded. 12 more are in a run that records again what other runs recorded, such as a roll-up for a sign-off, so they are left out.")
+    expect(rolledUp(1)).toContain("6 results were recorded. 1 more is in a run that records again what other runs recorded, such as a roll-up for a sign-off, so it is left out.")
     expect(sectionOf(page, "since")).not.toContain("roll-up")
   })
 
   it("shows the builds, latest first, and the configurations when there is more than one", () => {
     const builds = sectionOf(page, "builds")
     expect(builds).toContain("The latest result of each point in each build, the build with the latest result first.")
-    expect(builds).toContain("A run that only records again what other runs recorded, such as a roll-up for a sign-off, is left out.")
+    expect(builds).toContain("A run that records again what other runs recorded, such as a roll-up for a sign-off, is left out. A run whose name starts with Roll-up counts as one when other runs have each of its points.")
     expect(builds).not.toContain("earlier result")
     expect(builds.indexOf("4.2.3")).toBeLessThan(builds.indexOf("4.2.2"))
     expect(builds).toContain("<h3>Configurations</h3>")

@@ -166,6 +166,19 @@ describe("runs that only record again what other runs recorded", () => {
     expect(aside(first)).toEqual([])
   })
 
+  // A team names a run as a roll-up with a name that starts with Roll-up.
+  const named = (r: Result): Result => ({ ...r, namedRollUp: true })
+
+  it("sets aside a run a team names as a roll-up, of only some points and with other outcomes, when another run has each of its points", () => {
+    expect(aside([...real, named(on(5, 9, 12, "failed", null, "2026-12-03T15:00:00Z"))])).toEqual([9])
+    expect(withoutRollUps([...real, named(on(5, 9, 12, "failed", null))]).map(r => r.id)).toEqual([1, 2, 3, 4])
+  })
+
+  it("keeps a run named as a roll-up that holds the only result of a point, and the older of two that do", () => {
+    expect(aside([...real, named(on(5, 9, 12, "passed", null)), named(on(6, 9, 14, "passed", null))])).toEqual([])
+    expect(aside([...real, named(on(5, 9, 14, "passed", null)), named(on(6, 10, 14, "passed", null))])).toEqual([10])
+  })
+
   it("matches a result with no point by its case and configuration", () => {
     const first = [on(1, 4, null, "passed", 7), on(2, 4, null, "failed", 7, undefined, "Edge")]
     expect(aside([...first, on(3, 5, null, "passed", null), on(4, 5, null, "failed", null, undefined, "Edge")])).toEqual([5])
