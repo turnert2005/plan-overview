@@ -1,7 +1,8 @@
 // A plan's description, which Azure DevOps may hold as HTML, made safe to show on the page. Only plain
 // structure passes: paragraphs, headings, lists, tables, bold and italic, and links to the web or to
 // mail, which open in a new tab. Every other tag and every other attribute is dropped, a script, a
-// style or a frame with all it holds, every text is escaped, and every tag that opens is closed. Pure:
+// style or a frame with all it holds up to its close, every text is escaped, and every tag that opens is
+// closed. A script that never closes loses only its tag, so the text after it still shows, as text. Pure:
 // it works on the string alone, with no DOM.
 
 import { escapeHtml as esc } from "./words"
@@ -31,7 +32,7 @@ const KEPT: Record<string, string> = {
 
 const EMPTY_TAGS = new Set(["br", "hr"])
 
-// Tags dropped with everything they hold.
+// Tags dropped with everything they hold up to their close. One that never closes is dropped alone.
 const DROPPED = new Set(["script", "style", "iframe", "frame", "frameset", "object", "embed", "noscript", "template", "textarea", "select", "svg", "math", "head", "title", "xml"])
 
 // A comment, a declaration, a processing instruction, or a tag with its attributes, where a quoted
@@ -89,6 +90,8 @@ export function safeHtml(html: string | undefined): string {
   let out = ""
   // Each open tag by the name in the description and the name written for it, so a close finds its open.
   const open: { from: string; to: string }[] = []
+  // The dropped tags with no close after the point reached, so each is searched for to the end once.
+  const unclosed = new Set<string>()
   let at = 0
   TOKEN.lastIndex = 0
   for (let m = TOKEN.exec(html); m; m = TOKEN.exec(html)) {
@@ -105,8 +108,8 @@ export function safeHtml(html: string | undefined): string {
     if (DROPPED.has(name)) {
       const close = new RegExp(`</${name}\\s*>`, "gi")
       close.lastIndex = at
-      const end = close.exec(html)
-      at = end ? close.lastIndex : html.length
+      if (!unclosed.has(name) && close.exec(html)) at = close.lastIndex
+      else unclosed.add(name)
       TOKEN.lastIndex = at
       continue
     }

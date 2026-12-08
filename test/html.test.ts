@@ -30,10 +30,17 @@ describe("a description made safe", () => {
   it("drops scripts, styles and frames with what they hold, and every other attribute", () => {
     expect(safeHtml('<p style="color:red" onmouseover="x()">Hi</p><script>alert(1)</script><style>p{}</style><iframe src="https://example.test"></iframe>')).toBe("<p>Hi</p>")
     expect(safeHtml("<SCRIPT type='text/javascript'>bad()</SCRIPT>after")).toBe("after")
-    expect(safeHtml("<script>never closed")).toBe("")
     expect(safeHtml('<img src="https://example.test/x.png" onerror="x()">Text<svg><script>bad()</script></svg>')).toBe("Text")
     expect(safeHtml('<font face="Arial" color="red">Plain</font> <center>words</center>')).toBe("Plain words")
     expect(safeHtml("<!-- a note --><!DOCTYPE html><p>Shown</p>")).toBe("<p>Shown</p>")
+  })
+
+  it("drops only the tag of a script that never closes, and keeps the text after it as text", () => {
+    expect(safeHtml("<script>never closed")).toBe("never closed")
+    expect(safeHtml("<p>Steps</p><script><p>Open the cart.</p><p>Pay by <b>card</b>.</p>")).toBe("<p>Steps</p><p>Open the cart.</p><p>Pay by <b>card</b>.</p>")
+    expect(safeHtml("Type <script> in the search box, then <style>p{} stays text.")).toBe("Type  in the search box, then p{} stays text.")
+    expect(safeHtml("<style>never closed<script>x()</script>after")).toBe("never closedafter")
+    expect(safeHtml("<p>A</p><script>if (a < b) run()")).toBe("<p>A</p>if (a &lt; b) run()")
   })
 
   it("escapes every text and reads each entity once", () => {
@@ -52,6 +59,8 @@ describe("a description made safe", () => {
   it("reads a long, broken description in a straight pass", () => {
     const started = performance.now()
     for (const unit of ["<a b=c", '<p class="', "<a bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "<!--", "<b><i>", '<a href="x"class="y"']) safeHtml(unit.repeat(5_000))
+    // Scripts and styles that never close: each is searched for to the end once, not once a tag.
+    for (const unit of ["<script>", "<style>x<svg>"]) safeHtml(unit.repeat(20_000))
     expect(performance.now() - started).toBeLessThan(500)
     expect(safeHtml('<a href="https://example.test"class="y">Tight</a>')).toBe('<a href="https://example.test" target="_blank" rel="noopener noreferrer">Tight</a>')
   })
