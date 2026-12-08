@@ -237,7 +237,8 @@ button[aria-disabled="true"] {
 }
 
 .po-intro,
-.po-empty {
+.po-empty,
+.po-more {
   margin: 0 0 10px;
   color: var(--po-muted);
 }

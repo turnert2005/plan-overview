@@ -164,6 +164,9 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - A Closed Bug holds no case, so it ranks below every open Bug that holds one.
 - The retest queue holds each failed or blocked point whose Bug is in the ready-for-retest state: a Bug a test found matches only the points whose results found it, and a Bug linked to a case matches every point of that case.
 - The band lists the outcomes waiting for review when there are ten or fewer, and past ten a button shows their cases under the Waiting for review filter.
+- Each list of What is needed shows its first 10 items and its whole count, and past 10 a button opens the section that lists them all.
+- Each table of Since yesterday shows its first 100 rows until the viewer asks for every change, so the outcomes shown are the latest.
+- The printed sheet lists the first 20 Bugs that hold the go-live and counts the rest.
 - A blocked point waits on the open Bugs its case links, and each is owned by the Bug's assignee.
 - A blocked point with no open Bug waits on its latest result's comment, owned by its tester.
 - The forecast carries the average daily change in passed points over the last 7 days of the trend forward to the plan's end date.
@@ -296,7 +299,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 51 | Release 1, with tasks 45 to 50: a dev copy, each repro of the review run again on the same sandbox items, release notes that name which plans may change verdict, then the public version, each publish on Scott's word. | Open. |
 | 52 | Show each date in the viewer's own time zone, as rule 136 says, for P3-4. | Done 2026-12-08 in code, with its live check of Bug 83, plan 119 and a plan whose dates were picked in its form waiting on the release 1 dev copy. |
 | 53 | Retry a read that Azure DevOps throttles, as its Retry-After header asks, and bound the reads of results with a notice, for P4-1. | Done 2026-12-08 in code, with no bound by Scott's ruling and its live check of plan 119 and of the headers a throttled answer carries waiting on the next dev copy. |
-| 54 | Cap each long list on the page, with a link to the rest, for P4-2. | Open. |
+| 54 | Cap each long list on the page, with a link to the rest, for P4-2. | Done 2026-12-08 in code, with its live check of plan 119 waiting on the next dev copy. |
 | 55 | Pick the ready-for-retest state from the project's Bug states, default it from the Resolved category, and warn when a saved state matches none, for P2-1 and P3-7. | Open. |
 | 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Open. |
 | 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | Open, with where an organization default lives waiting on Scott. |
@@ -517,3 +520,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | Scott ruled that the page reads every result with no bound, now that a throttled read goes again, so the bound half of P4-1 is accepted and not built. |
 | 2026-12-08 | A date written at midnight UTC reads as the day before for a viewer west of UTC, and the toolkit writes Bug and plan dates that way. |
 | 2026-12-08 | Scott ruled that the page keeps the viewer's zone, and the dev copy compares one such Bug with its work item form under a Central profile, so a form that shows another day comes back to Scott. |
+| 2026-12-08 | A plan with hundreds of Bugs, blocked cases or changes drew every one in the band, in Since yesterday and on the printed sheet. |
+| 2026-12-08 | The band now shows 10 of each list with a button to the section that has them all, Since yesterday shows 100 rows of each table with a button for the rest, and the sheet lists 20 Bugs and counts the others. |

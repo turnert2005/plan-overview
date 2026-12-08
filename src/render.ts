@@ -75,7 +75,16 @@ export interface PageView {
   readAt?: string
   // A problem the viewer must see first, such as a read again that failed, in one or two sentences.
   alert?: string
+  // Whether the viewer asked to see every change in Since yesterday.
+  sinceAll?: boolean
 }
+
+// The most items each list of the band of what is needed shows. Its section lists the rest.
+export const NEEDS_SHOWN = 10
+// The most rows each table of Since yesterday shows until the viewer asks for every change.
+export const SINCE_SHOWN = 100
+// The most Bugs that hold the go-live the printed sheet lists. It counts the rest.
+export const PRINT_SHOWN = 20
 
 // How the cases are sorted: worst outcome first, in the suites' order, or by title.
 export type CaseSort = "worst" | "suite" | "title"
@@ -401,17 +410,25 @@ function blockedItem(row: BlockedRow, d: Draw): string {
   return item(link(d.url(row.caseId), row.title), [configuration(row.configuration), ...row.waitsOn.map(w => waitsWords(w, d))], row.waitsOn.map(w => w.owner))
 }
 
-function needsGroup(title: string, items: string[], none: string): string {
-  const badge = items.length ? ` <span class="po-badge">${items.length}</span>` : ""
-  return `<div class="po-need"><h3>${title}${badge}</h3>${items.length ? `<ul class="po-list">${items.join("")}</ul>` : empty(none)}</div>`
+// A list of the band: its first few items, its whole count, and a button that opens the section that
+// lists every one.
+function needsGroup<T>(d: Draw, title: string, rows: readonly T[], drawItem: (row: T, d: Draw) => string, none: string, section: SectionId): string {
+  const badge = rows.length ? ` <span class="po-badge">${rows.length}</span>` : ""
+  if (!rows.length) return `<div class="po-need"><h3>${title}${badge}</h3>${empty(none)}</div>`
+  const where = `${d.v.layout === "tabs" ? "on the" : "in the"} ${SECTIONS.find(s => s.id === section)!.title} ${d.v.layout === "tabs" ? "tab" : "section"}`
+  const more = rows.length > NEEDS_SHOWN
+    ? `<p class="po-more">The first ${NEEDS_SHOWN} of ${rows.length} are shown. ` +
+      `<button type="button" class="po-linkish" data-action="section" data-section="${section}">See all ${rows.length} ${where}</button></p>`
+    : ""
+  return `<div class="po-need"><h3>${title}${badge}</h3><ul class="po-list">${rows.slice(0, NEEDS_SHOWN).map(r => drawItem(r, d)).join("")}</ul>${more}</div>`
 }
 
 function needsSection(d: Draw): string {
   const { o } = d
   const body = `<div class="po-needs">` +
-    needsGroup("Bugs that hold the go-live", o.holding.map(r => holdingItem(r, d)), "No Bug holds the go-live.") +
-    needsGroup("Blocked cases", o.blocked.map(r => blockedItem(r, d)), "No case is blocked.") +
-    needsGroup("Retest queue", o.retest.map(r => retestItem(r, d)), "No case waits for a retest.") +
+    needsGroup(d, "Bugs that hold the go-live", o.holding, holdingItem, "No Bug holds the go-live.", "bugs") +
+    needsGroup(d, "Blocked cases", o.blocked, blockedItem, "No case is blocked.", "blocked") +
+    needsGroup(d, "Retest queue", o.retest, retestItem, "No case waits for a retest.", "retest") +
     "</div>"
   return section("needs", "What is needed", body)
 }
@@ -600,6 +617,15 @@ function linkedBody(d: Draw): string {
   return intro + table(heads("Work item", "Type", "State", "Assigned to"), rows)
 }
 
+// The rows of a table of Since yesterday the page shows, and a line that says how many it leaves out.
+function sinceRows<T>(d: Draw, rows: readonly T[], which: "latest" | "first"): { shown: readonly T[]; more: string } {
+  if (d.v.sinceAll || rows.length <= SINCE_SHOWN) return { shown: rows, more: "" }
+  return {
+    shown: rows.slice(0, SINCE_SHOWN),
+    more: `<p class="po-more">The ${which} ${SINCE_SHOWN} of ${rows.length} are shown. <button type="button" class="po-linkish" data-action="since-all">Show every change</button></p>`,
+  }
+}
+
 function sinceBody(d: Draw): string {
   const { o, v, locale } = d
   const recorded = o.runsSince === 0 ? "No result was recorded." : o.runsSince === 1 ? "1 result was recorded." : `${o.runsSince} results were recorded.`
@@ -607,15 +633,17 @@ function sinceBody(d: Draw): string {
     : o.rolledUpSince === 1 ? " 1 more is in a run that only records again what other runs recorded, such as a roll-up for a sign-off, so it is left out."
       : ` ${o.rolledUpSince} more are in a run that only records again what other runs recorded, such as a roll-up for a sign-off, so they are left out.`
   const intro = `<p class="po-intro">The 24 hours since ${esc(timeWords(o.since, locale, v.timeZone))}. ${recorded}${repeated}</p>`
+  const changed = sinceRows(d, o.outcomeChanges, "latest")
   const outcomes = o.outcomeChanges.length
-    ? table(heads("Case", "Configuration", "Was", "Now", "When"), o.outcomeChanges.map(c =>
+    ? changed.more + table(heads("Case", "Configuration", "Was", "Now", "When"), changed.shown.map(c =>
       `<tr><td>${link(d.url(c.caseId), c.title)}</td><td>${configuration(c.configuration)}</td><td>${outcomeTag(c.from)}</td><td>${outcomeTag(c.to)}</td>` +
       `<td>${projectLink(v.projectUrl, PATHS.result(c.runId, c.resultId), timeWords(c.at, locale, v.timeZone))}</td></tr>`))
     : empty("No point's outcome changed.")
+  const moved = sinceRows(d, o.bugChanges ?? [], "first")
   const bugs = o.bugChanges === null
     ? empty("Azure DevOps could not say what state each Bug was in yesterday, so Bug changes are not shown.")
     : o.bugChanges.length
-      ? table(heads("Bug", "Was", "Now"), o.bugChanges.map(c =>
+      ? moved.more + table(heads("Bug", "Was", "Now"), moved.shown.map(c =>
         `<tr><td>${link(d.url(c.bug.id), c.bug.title)} <span class="po-id">${c.bug.id}</span></td>` +
         `<td>${c.from === null ? `<span class="po-muted">Not filed yet</span>` : esc(c.from)}</td><td>${esc(c.to)}</td></tr>`))
       : empty("No Bug changed state.")
@@ -721,9 +749,13 @@ function printHtml(d: Draw): string {
   const plan = o.facts.plan
   const criteria = (o.gonogo.untested ? `<li>Not met. ${UNTESTED_RULE} ${esc(o.gonogo.untested)}</li>` : "") +
     o.gonogo.criteria.map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")
+  const unlisted = o.holding.length - PRINT_SHOWN
   const holding = o.holding.length
-    ? `<ul>${o.holding.map(r => `<li>Bug ${r.bug.id}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}.` +
-      `${r.bug.under === null ? "" : ` Under ${esc(parentWords(d, r.bug.under))}.`} ${r.bug.assignedTo ? `Assigned to ${esc(r.bug.assignedTo.name)}.` : "Not assigned."}</li>`).join("")}</ul>`
+    ? `<ul>${o.holding.slice(0, PRINT_SHOWN).map(r => `<li>Bug ${r.bug.id}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}.` +
+      `${r.bug.under === null ? "" : ` Under ${esc(parentWords(d, r.bug.under))}.`} ${r.bug.assignedTo ? `Assigned to ${esc(r.bug.assignedTo.name)}.` : "Not assigned."}</li>`).join("")}</ul>` +
+      (unlisted <= 0 ? ""
+        : unlisted === 1 ? "<p>1 more Bug holds the go-live, and the Bugs section of the page lists it.</p>"
+          : `<p>${unlisted} more Bugs hold the go-live, and the Bugs section of the page lists them.</p>`)
     : "<p>No Bug holds the go-live.</p>"
   const signoffs = o.facts.signoffs.length
     ? `<table class="po-table"><thead><tr>${signoffHeads(o.facts.signoffs)}</tr></thead><tbody>${signoffRows(o.facts.signoffs, d).join("")}</tbody></table>`

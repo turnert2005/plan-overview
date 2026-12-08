@@ -29,7 +29,7 @@ import { overview, type Overview, type PlanFacts } from "./overview"
 import { allPages, answered, pacedFetch, READS_AT_ONCE, runProgressWords, runResults, tracked, waitWords, whileAnswering } from "./reads"
 import {
   ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, tabsOf, trendFigure, type CaseFilter, type Layout,
-  type PageView, type TabId,
+  type PageView, type SectionId, type TabId,
 } from "./render"
 import { entriesOf, readRecord, storedNotices, writtenEntry, type PlanRecord, type RecordEntry } from "./record"
 import { makeSignoff } from "./signoff"
@@ -92,6 +92,8 @@ let tab: TabId = "summary"
 let signoffDraft: PageView["signoff"]
 // How the viewer finds and sorts the cases, and the parts they opened, kept across drawings.
 let cases: CaseFilter = ANY_CASE
+// Whether the viewer asked to see every change in Since yesterday, kept until another plan opens.
+let sinceAll = false
 // What the viewer typed in the box that finds a plan, kept across drawings and plans.
 let planFind = ""
 const opened = new Set<string>()
@@ -447,6 +449,7 @@ function view(data: Loaded): PageView {
     timeZone: TIME_ZONE,
     signoff: signoffDraft,
     cases,
+    sinceAll,
     open: [...opened],
     readAt: data.readAt,
     alert: readProblem,
@@ -612,6 +615,21 @@ function showTab(next: TabId): void {
   draw(`#po-tab-${next}`)
 }
 
+// Takes the viewer to a section's heading, which holds the focus until the viewer moves on.
+function goToSection(id: SectionId, keepPlace = false): void {
+  const heading = root().querySelector<HTMLElement>(`#po-h-${id}`)
+  if (!heading) return
+  heading.setAttribute("tabindex", "-1")
+  if (!keepPlace) heading.scrollIntoView({ block: "start" })
+  heading.focus({ preventScroll: true })
+}
+
+// Shows the whole list behind a short one in the band: its tab in the tab view, or its section.
+function showSection(id: SectionId): void {
+  if (layout === "tabs") showTab(id)
+  else goToSection(id)
+}
+
 // Shows the cases with an outcome, from a count on the go/no-go or its legend: opens the list of
 // cases, on the Outcomes tab in the tab view, and takes the viewer to its filter.
 function showCases(outcome: CaseFilter["outcome"]): void {
@@ -641,6 +659,12 @@ function onClick(event: MouseEvent): void {
     showTab(button.dataset.tab)
   } else if (action === "filter" && isCaseOutcome(button.dataset.outcome)) {
     showCases(button.dataset.outcome)
+  } else if (action === "section" && isTabId(button.dataset.section) && button.dataset.section !== "summary") {
+    showSection(button.dataset.section)
+  } else if (action === "since-all") {
+    sinceAll = true
+    draw(undefined, true)
+    goToSection("since", true)
   } else if (action === "refresh") {
     if (plans.isReading()) return
     void plans.load(loaded.facts.plan.id, '[data-action="refresh"]')
@@ -690,6 +714,7 @@ function choosePlan(planId: number): void {
   if (!Number.isInteger(planId) || planId <= 0) return
   signoffDraft = undefined
   cases = ANY_CASE
+  sinceAll = false
   void keepPlanInUrl(planId)
   void plans.load(planId, "[data-plan]")
 }
