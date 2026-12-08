@@ -27,7 +27,8 @@
     { "path": "static/hub.html", "addressable": true },
     { "path": "static/styles.css", "addressable": true },
     { "path": "dist/hub.js", "addressable": true },
-    { "path": "images", "addressable": true }
+    { "path": "images", "addressable": true },
+    { "path": "THIRD-PARTY-NOTICES.txt" }
   ],
   "contributions": [
     {
