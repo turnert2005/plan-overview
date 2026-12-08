@@ -295,7 +295,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 50 | Ask for confirmation before a sign-off, and let a later entry on the record supersede or withdraw a sign-off, for P5-3. | Open, with the new entry forms sent to both sessions that read them before any publish. |
 | 51 | Release 1, with tasks 45 to 50: a dev copy, each repro of the review run again on the same sandbox items, release notes that name which plans may change verdict, then the public version, each publish on Scott's word. | Open. |
 | 52 | Show each date in the viewer's own time zone, as rule 136 says, for P3-4. | Done 2026-12-08 in code, with its live check of Bug 83, plan 119 and a plan whose dates were picked in its form waiting on the release 1 dev copy. |
-| 53 | Retry a read that Azure DevOps throttles, as its Retry-After header asks, and bound the reads of results with a notice, for P4-1. | In progress: since 2026-12-08 every request waits as Azure DevOps asks and goes again when refused, and the bound on the reads of results is next. |
+| 53 | Retry a read that Azure DevOps throttles, as its Retry-After header asks, and bound the reads of results with a notice, for P4-1. | Done 2026-12-08 in code, with no bound by Scott's ruling and its live check of plan 119 and of the headers a throttled answer carries waiting on the next dev copy. |
 | 54 | Cap each long list on the page, with a link to the rest, for P4-2. | Open. |
 | 55 | Pick the ready-for-retest state from the project's Bug states, default it from the Resolved category, and warn when a saved state matches none, for P2-1 and P3-7. | Open. |
 | 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Open. |
@@ -513,3 +513,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | A refusal that names no wait backs off 1, 2, 4, 8 and 16 seconds, no single wait passes five minutes, and a wait counts as an answer for the 60-second guard. |
 | 2026-12-08 | A write goes again only after too many requests, since Azure DevOps did not act on it, while a read also goes again when the service is unavailable. |
 | 2026-12-08 | Whether Azure DevOps lets the page read Retry-After from its own origin is a live check on the dev copy, and without the header a refusal still backs off. |
+| 2026-12-08 | The same live check looks for the header that lets the page read a throttled answer at all, since without it the refusal reaches the page as a failed request and does not go again. |
+| 2026-12-08 | Scott ruled that the page reads every result with no bound, now that a throttled read goes again, so the bound half of P4-1 is accepted and not built. |
+| 2026-12-08 | A date written at midnight UTC reads as the day before for a viewer west of UTC, and the toolkit writes Bug and plan dates that way. |
+| 2026-12-08 | Scott ruled that the page keeps the viewer's zone, and the dev copy compares one such Bug with its work item form under a Central profile, so a form that shows another day comes back to Scott. |
