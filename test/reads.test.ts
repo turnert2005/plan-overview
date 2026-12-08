@@ -5,7 +5,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
-  allPages, allSkipped, MAX_PAGES, READS_AT_ONCE, RESULT_PAGE, RUN_PAGE, runProgressWords, runResults, tracked, whileAnswering, type Paged,
+  allPages, allSkipped, LONGEST_WAIT_MS, MAX_PAGES, pacedFetch, READS_AT_ONCE, RESULT_PAGE, retryAfterMs, RETRIES, RUN_PAGE, runProgressWords, runResults,
+  tracked, waitWords, whileAnswering, type Paged,
 } from "../src/reads"
 
 const page = <T>(items: T[], token?: string): Paged<T> => Object.assign(items, { continuationToken: token })
@@ -150,5 +151,107 @@ describe("a read that goes on while Azure DevOps answers", () => {
     const client = tracked({ read: () => Promise.reject(new Error("Internal error")), name: "fake" })
     expect(client.name).toBe("fake")
     await expect(whileAnswering(client.read(), 60_000)).rejects.toThrow("Internal error")
+  })
+})
+
+// An answer of Azure DevOps with a status and, when given, the Retry-After header.
+const answer = (status: number, retryAfter?: string): Response =>
+  new Response(status === 200 ? "{}" : null, { status, headers: retryAfter === undefined ? {} : { "Retry-After": retryAfter } })
+
+// A fetch that gives these answers in turn, the last again once they run out, and counts its calls.
+function answers(...list: Response[]) {
+  const calls: (string | undefined)[] = []
+  const base = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push(init?.method)
+    return list[Math.min(calls.length - 1, list.length - 1)].clone()
+  })
+  return { base: base as unknown as typeof fetch, calls }
+}
+
+describe("a read that Azure DevOps asks to slow down", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("reads Retry-After as seconds or as a date, and nothing else", () => {
+    const now = Date.UTC(2026, 11, 8, 12)
+    expect(retryAfterMs("5", now)).toBe(5_000)
+    expect(retryAfterMs(" 0.5 ", now)).toBe(500)
+    expect(retryAfterMs("Tue, 08 Dec 2026 12:00:30 GMT", now)).toBe(30_000)
+    expect(retryAfterMs("Tue, 08 Dec 2026 11:59:00 GMT", now)).toBe(0)
+    expect(retryAfterMs("-3", now)).toBe(0)
+    for (const value of [null, "", "soon"]) expect(retryAfterMs(value, now)).toBeNull()
+  })
+
+  it("waits as long as an answer asks before its next read, even when the answer is good", async () => {
+    vi.useFakeTimers()
+    const { base, calls } = answers(answer(200, "10"), answer(200))
+    const paced = pacedFetch(base)
+    expect((await paced("https://example.test/a")).status).toBe(200)
+    const next = paced("https://example.test/b")
+    await vi.advanceTimersByTimeAsync(9_999)
+    expect(calls.length).toBe(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect((await next).status).toBe(200)
+    expect(calls.length).toBe(2)
+  })
+
+  it("reads a refused read again after the wait it asks for, and gives the good answer", async () => {
+    vi.useFakeTimers()
+    const waits: number[] = []
+    const { base, calls } = answers(answer(429, "3"), answer(503, "2"), answer(200))
+    const read = pacedFetch(base, ms => waits.push(ms))("https://example.test/a")
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect((await read).status).toBe(200)
+    expect(calls.length).toBe(3)
+    expect(waits).toEqual([3_000, 2_000])
+  })
+
+  it(`backs off 1, 2, 4, 8 and 16 seconds when no wait is given, then gives the refusal after ${RETRIES} more reads`, async () => {
+    vi.useFakeTimers()
+    const waits: number[] = []
+    const { base, calls } = answers(answer(429))
+    const read = pacedFetch(base, ms => waits.push(ms))("https://example.test/a")
+    await vi.advanceTimersByTimeAsync(31_000)
+    expect((await read).status).toBe(429)
+    expect(calls.length).toBe(RETRIES + 1)
+    expect(waits).toEqual([1_000, 2_000, 4_000, 8_000, 16_000])
+  })
+
+  it("never waits longer than five minutes for one answer", async () => {
+    vi.useFakeTimers()
+    const waits: number[] = []
+    const { base } = answers(answer(429, "86400"), answer(200))
+    const read = pacedFetch(base, ms => waits.push(ms))("https://example.test/a")
+    await vi.advanceTimersByTimeAsync(LONGEST_WAIT_MS)
+    expect((await read).status).toBe(200)
+    expect(waits).toEqual([LONGEST_WAIT_MS])
+  })
+
+  it("sends a write again only when it was refused, since a write the service could not finish may have been made", async () => {
+    vi.useFakeTimers()
+    const unavailable = answers(answer(503, "1"), answer(200))
+    const write = pacedFetch(unavailable.base)("https://example.test/a", { method: "PATCH" })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect((await write).status).toBe(503)
+    expect(unavailable.calls).toEqual(["PATCH"])
+    const refused = answers(answer(429, "1"), answer(200))
+    const again = pacedFetch(refused.base)("https://example.test/a", { method: "PATCH" })
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect((await again).status).toBe(200)
+    expect(refused.calls).toEqual(["PATCH", "PATCH"])
+  })
+
+  it("counts a wait that Azure DevOps asked for as an answer, so a long wait does not stop the read", async () => {
+    vi.useFakeTimers()
+    const { base } = answers(answer(429, "120"), answer(200))
+    const read = whileAnswering(pacedFetch(base)("https://example.test/a"), 60_000)
+    await vi.advanceTimersByTimeAsync(121_000)
+    expect((await read).status).toBe(200)
+  })
+
+  it("says how long it waits", () => {
+    expect(waitWords(1_000)).toBe("Azure DevOps asked the page to slow down, so it reads again in 1 second.")
+    expect(waitWords(2_500)).toBe("Azure DevOps asked the page to slow down, so it reads again in 3 seconds.")
   })
 })

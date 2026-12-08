@@ -84,7 +84,8 @@ The page follows your Azure DevOps theme.
 ## What it reads and stores
 
 - It reads the plan live, with your own access, each time the page opens.
-- It reads a plan with many runs to the end, a few reads at a time, and stops only when Azure DevOps has not answered for 60 seconds.
+- It reads a plan with many runs a few reads at a time, and stops only when Azure DevOps has not answered for 60 seconds.
+- When Azure DevOps asks it to slow down during a read, it says how long it waits, then reads again.
 - It records each sign-off and each change to the exit criteria in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.
 - It reads each plan's exit criteria and sign-offs back from those entries, and stores neither anywhere else.
 - Signing off and changing the exit criteria need permission to edit the plan's work item.

@@ -26,7 +26,7 @@ import { DEFAULT_SETTINGS, type PlanSettings } from "./gonogo"
 import { planLoads } from "./loading"
 import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
-import { allPages, answered, READS_AT_ONCE, runProgressWords, runResults, tracked, whileAnswering } from "./reads"
+import { allPages, answered, pacedFetch, READS_AT_ONCE, runProgressWords, runResults, tracked, waitWords, whileAnswering } from "./reads"
 import {
   ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, tabsOf, trendFigure, type CaseFilter, type Layout,
   type PageView, type TabId,
@@ -752,6 +752,8 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 async function main(): Promise<void> {
+  // Every request of the page, the SDK's included, waits as Azure DevOps asks and goes again when refused.
+  window.fetch = pacedFetch(window.fetch.bind(window), ms => showProgress(waitWords(ms)))
   await SDK.init({ loaded: false, applyTheme: true })
   await SDK.ready()
   followTheme()

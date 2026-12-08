@@ -1,6 +1,6 @@
-// How the page reads a large plan from Azure DevOps: every list page by page, a few reads at once, and
-// for as long as Azure DevOps keeps answering. Nothing here calls Azure DevOps itself. The hub gives
-// each read, so a test can count the calls a large plan makes.
+// How the page reads a large plan from Azure DevOps: every list page by page, a few reads at once, as
+// slowly as Azure DevOps asks, and for as long as it keeps answering. Nothing here calls Azure DevOps
+// itself. The hub gives each read, so a test can count the calls a large plan makes.
 
 import { mapLimit } from "./adapt"
 import { plural } from "./words"
@@ -100,3 +100,59 @@ export function whileAnswering<T>(work: Promise<T>, quietMs: number): Promise<T>
     work.then(v => { clearInterval(timer); resolve(v) }, e => { clearInterval(timer); reject(e) })
   })
 }
+
+// How many more times the page sends a request that Azure DevOps refused for now.
+export const RETRIES = 5
+// The longest the page waits after one answer, whatever the answer asks.
+export const LONGEST_WAIT_MS = 300_000
+// The first wait when a refusal does not say how long to wait. Each later one is twice as long.
+const FIRST_WAIT_MS = 1_000
+
+// The wait a Retry-After header asks for, in milliseconds: a number of seconds, or a date. Null when
+// there is no header or it is neither.
+export function retryAfterMs(value: string | null, now: number): number | null {
+  const text = value?.trim() ?? ""
+  if (text === "") return null
+  if (/^-?\d+(\.\d+)?$/.test(text)) return Math.max(0, Math.round(Number(text) * 1_000))
+  const at = Date.parse(text)
+  return Number.isNaN(at) ? null : Math.max(0, at - now)
+}
+
+// Too many requests means Azure DevOps did not act on the request, so any request can go again. Service
+// unavailable may come after a write was made, so only a read goes again.
+const refusedForNow = (status: number, method: string) =>
+  status === 429 || (status === 503 && (method === "GET" || method === "HEAD"))
+
+// A fetch that waits as long as Azure DevOps asks before its next request, even after a good answer,
+// and sends a refused request again up to RETRIES times. It tells `onWait` each wait it was asked for.
+// Waiting counts as an answer, so a long wait does not trip the quiet guard. Once the retries run out,
+// it gives the last answer, so the caller fails as it would have.
+export function pacedFetch(base: typeof fetch, onWait: (ms: number) => void = () => {}): typeof fetch {
+  let waitUntil = 0
+  const ask = (ms: number) => {
+    const wait = Math.min(ms, LONGEST_WAIT_MS)
+    waitUntil = Math.max(waitUntil, Date.now() + wait)
+    if (wait > 0) onWait(wait)
+  }
+  return async (input, init) => {
+    const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase()
+    for (let retry = 0; ; retry++) {
+      while (Date.now() < waitUntil) {
+        await new Promise(resolve => setTimeout(resolve, Math.min(1_000, waitUntil - Date.now())))
+        answered()
+      }
+      const response = await base(input instanceof Request ? input.clone() : input, init)
+      answered()
+      const asked = retryAfterMs(response.headers.get("Retry-After"), Date.now())
+      if (retry < RETRIES && refusedForNow(response.status, method)) {
+        ask(asked ?? FIRST_WAIT_MS * 2 ** retry)
+        continue
+      }
+      if (asked !== null) ask(asked)
+      return response
+    }
+  }
+}
+
+export const waitWords = (ms: number) =>
+  `Azure DevOps asked the page to slow down, so it reads again in ${plural(Math.max(1, Math.ceil(ms / 1_000)), "second")}.`

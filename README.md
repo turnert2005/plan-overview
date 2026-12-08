@@ -31,7 +31,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Words | `src/words.ts` | Words for days and times in the viewer's time zone with its name, counts and outcomes, and escaping. |
 | Criteria editor | `src/editor.ts` | Draws the exit criteria form and checks it before a save. |
 | Adapter | `src/adapt.ts` | Turns Azure DevOps answers into the plan's facts. |
-| Reads | `src/reads.ts` | Reads every list page by page, a few reads at once, while Azure DevOps keeps answering. |
+| Reads | `src/reads.ts` | Reads every list page by page, a few reads at once, as slowly as Azure DevOps asks, while it keeps answering. |
 | Errors | `src/errors.ts` | Tells a document not saved yet from a lost save race and reads a message fit to show. |
 | Plan reads | `src/loading.ts` | Lets the read started last win, keeps the page when a read fails and offers Try again when the first read fails. |
 | Page | `src/hub.ts` | Reads the plan and its record, draws it, and records criteria changes and sign-offs on the plan's work item. |
