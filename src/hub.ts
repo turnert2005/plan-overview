@@ -24,7 +24,7 @@ import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaD
 import { isMissing, messageOf } from "./errors"
 import { fitChart } from "./fit"
 import { defaultsFor, type PlanSettings } from "./gonogo"
-import { planLoads } from "./loading"
+import { pickerPace, planLoads } from "./loading"
 import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
 import { allPages, answered, pacedFetch, READS_AT_ONCE, runProgressWords, runResults, tracked, waitWords, whileAnswering } from "./reads"
@@ -886,6 +886,14 @@ function findPlan(query: string): void {
   if (count) count.textContent = query.trim() ? planMatchWords(plansMatching(loaded.plans, query).length) : ""
 }
 
+// The picker opens a plan reached by its keys only once the viewer pauses or presses Enter, and does not
+// open again the plan already shown. A key that steps through it sets pickerKeyed until it is let go.
+const picker = pickerPace(planId => {
+  if (planId !== loaded?.facts.plan.id) choosePlan(planId)
+})
+let pickerKeyed = false
+const STEP_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"])
+
 // Opens the plan chosen, from the picker or the find box.
 function choosePlan(planId: number): void {
   if (!Number.isInteger(planId) || planId <= 0) return
@@ -919,7 +927,8 @@ function onChange(event: Event): void {
     return drawCases()
   }
   if (!select.hasAttribute("data-plan")) return
-  choosePlan(Number(select.value))
+  const planId = Number(select.value)
+  return pickerKeyed ? picker.stepped(planId) : picker.picked(planId)
 }
 
 function onSubmit(event: Event): void {
@@ -933,9 +942,16 @@ function onSubmit(event: Event): void {
 
 // Escape closes the exit criteria form, as Cancel does, wherever the focus is, and takes the viewer back
 // to its button. Enter in the find box opens the one plan it found, or else takes the viewer to the
-// picker. Arrow keys, Home and End move between the tabs, as a tab list does.
+// picker, and Enter in the picker opens the plan its keys moved it to. Arrow keys, Home and End move
+// between the tabs, as a tab list does.
 function onKeyDown(event: KeyboardEvent): void {
   const target = event.target as HTMLElement
+  if (target instanceof HTMLSelectElement && target.hasAttribute("data-plan")) {
+    // Alt with an arrow, or Space, opens the list, where a pick opens at once. A letter steps to the
+    // next plan it starts.
+    pickerKeyed = !event.altKey && (STEP_KEYS.has(event.key) || (event.key.length === 1 && event.key !== " "))
+    if (event.key === "Enter") picker.flush()
+  }
   if (event.key === "Enter" && target instanceof HTMLInputElement && target.hasAttribute("data-plan-find") && loaded) {
     event.preventDefault()
     const found = plansMatching(loaded.plans, target.value)
@@ -970,6 +986,7 @@ async function main(): Promise<void> {
   page.addEventListener("toggle", onToggle, true)
   page.addEventListener("submit", onSubmit)
   document.addEventListener("keydown", onKeyDown)
+  document.addEventListener("keyup", () => { pickerKeyed = false })
   const [view, query, hash] = await Promise.all([readView(), queryValues(), hashValue()])
   layout = view
   tab = tabInUrl = tabOfHash(hash) ?? "summary"

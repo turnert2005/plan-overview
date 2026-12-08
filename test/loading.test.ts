@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { readFailureWords } from "../src/errors"
-import { planLoads, type PlanScreen, type ReadPlan } from "../src/loading"
+import { PICKER_PAUSE_MS, pickerPace, planLoads, type PlanScreen, type ReadPlan } from "../src/loading"
 import { messageHtml, noPlansHtml } from "../src/render"
 
 interface Plan {
@@ -53,6 +53,52 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
+})
+
+describe("stepping through the plan picker", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("opens only the plan a viewer stops on after stepping with the keys, once they pause", () => {
+    vi.useFakeTimers()
+    const opened: number[] = []
+    const picker = pickerPace(id => opened.push(id))
+    for (const id of [2, 3, 4, 5]) {
+      picker.stepped(id)
+      vi.advanceTimersByTime(PICKER_PAUSE_MS - 1)
+    }
+    expect(opened).toEqual([])
+    vi.advanceTimersByTime(1)
+    expect(opened).toEqual([5])
+    vi.advanceTimersByTime(PICKER_PAUSE_MS * 3)
+    expect(opened).toEqual([5])
+  })
+
+  it("opens the plan stepped to at once on Enter, and only once", () => {
+    vi.useFakeTimers()
+    const opened: number[] = []
+    const picker = pickerPace(id => opened.push(id))
+    picker.flush()
+    expect(opened).toEqual([])
+    picker.stepped(7)
+    picker.flush()
+    expect(opened).toEqual([7])
+    vi.advanceTimersByTime(PICKER_PAUSE_MS * 2)
+    picker.flush()
+    expect(opened).toEqual([7])
+  })
+
+  it("opens a plan picked from the open list at once, in place of one still waiting", () => {
+    vi.useFakeTimers()
+    const opened: number[] = []
+    const picker = pickerPace(id => opened.push(id))
+    picker.stepped(2)
+    picker.picked(9)
+    expect(opened).toEqual([9])
+    vi.advanceTimersByTime(PICKER_PAUSE_MS * 2)
+    expect(opened).toEqual([9])
+  })
 })
 
 describe("Try again", () => {

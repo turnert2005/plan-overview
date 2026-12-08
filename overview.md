@@ -90,6 +90,7 @@ The page follows your Azure DevOps theme.
 
 - Every control works from the keyboard and shows where the focus is.
 - The tabs move with the arrow keys, Home and End.
+- The plan picker opens the plan its arrow keys reach once you pause or press Enter, so stepping past plans does not read each one.
 - The verdict is a heading, and a screen reader says the new verdict when Refresh changes it.
 - Each chart comes with words or a table, and no outcome is told by color alone.
 - The page fits a narrow window, and a wide table scrolls in its own box.

@@ -310,7 +310,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | In progress: the warning for linked Bugs is done 2026-12-08 in code, with its live check of Bug B4 on plan 45 waiting on the next dev copy, while the lock waits on where an organization default lives and the waiver waits on Scott. |
 | 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | In progress: the workflow that type checks, tests, builds and packages each push to main and each pull request is done 2026-12-08 in code and first runs when Scott lets the commits go up, while each version gets its tag at its release and branch protection waits on Scott. |
 | 59 | Propose to Scott how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Proposed 2026-12-08: each publish uses a Microsoft Entra token for Scott's own account from Azure CLI, which lasts one hour, with a service principal for automated publishing as a later step, while the choice waits on Scott. |
-| 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | In progress: since 2026-12-08, 14 of the 23 Lows it fixes are done in code, as the notes say, with each live check waiting on the next dev copy. |
+| 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | In progress: since 2026-12-08, 15 of the 23 Lows it fixes are done in code, as the notes say, with each live check waiting on the next dev copy. |
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which Scott runs. | Open. |
 
 ## After 1.0.0
@@ -577,6 +577,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | A Bug from another project now takes the state category its own project gives it, read once for each project and Bug type, for P3-15. |
 | 2026-12-08 | When the page cannot read a type's states in that project, it guesses the category from the state's name, as before. |
 | 2026-12-08 | Whether a work item is a Bug still follows the Bug category of the plan's own project. |
+| 2026-12-08 | The plan picker now opens a plan its keys reach only after a pause of 700 ms or on Enter, while a plan picked from the open list opens at once, for P4-3. |
+| 2026-12-08 | The live check of P4-3 must confirm in Edge, Chrome and Firefox that the picker's change event follows the key that moved it, since the page tells a key step from a pick by that order. |
 | 2026-12-08 | Microsoft's page on personal access tokens, updated 2026-11-03, says every global token stops working on 2027-01-27, while an older line on the same page still says 2026-12-01. |
 | 2026-12-08 | No Microsoft source exempts a Marketplace publish token made for all organizations, so the publish token likely stops on 2027-01-27 if it has not expired first. |
 | 2026-12-08 | Microsoft's page on publishing from the command line, updated 2026-11-03, shows tfx publishing with a Microsoft Entra token in place of the personal token. |

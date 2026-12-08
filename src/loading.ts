@@ -33,6 +33,45 @@ export interface PlanLoads {
   isReading(): boolean
 }
 
+// How long the picker waits, after a key moves it, before it opens the plan it stopped on.
+export const PICKER_PAUSE_MS = 700
+
+export interface PickerPace {
+  // A key moved the picker to this plan, which opens once the viewer pauses.
+  stepped(planId: number): void
+  // The viewer picked this plan from the open list, so it opens at once.
+  picked(planId: number): void
+  // Enter: the plan a key moved the picker to opens at once, if one waits.
+  flush(): void
+}
+
+// Opens the plans a viewer chooses in the picker. Stepping past many plans with the keys opens only the
+// one the viewer stops on, so it starts one read instead of one for each plan passed.
+export function pickerPace(open: (planId: number) => void, pauseMs = PICKER_PAUSE_MS): PickerPace {
+  let waiting: number | null = null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const flush = () => {
+    if (timer !== undefined) clearTimeout(timer)
+    timer = undefined
+    if (waiting === null) return
+    const planId = waiting
+    waiting = null
+    open(planId)
+  }
+  return {
+    stepped(planId) {
+      if (timer !== undefined) clearTimeout(timer)
+      waiting = planId
+      timer = setTimeout(flush, pauseMs)
+    },
+    picked(planId) {
+      waiting = planId
+      flush()
+    },
+    flush,
+  }
+}
+
 export function planLoads<T>(read: ReadPlan<T>, screen: PlanScreen<T>): PlanLoads {
   let loads = 0
   let reading = false
