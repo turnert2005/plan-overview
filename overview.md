@@ -46,16 +46,18 @@ The plan picker lists active plans first, and in a project with many plans a box
 Select **Exit criteria** to set what the plan needs to go live.
 Everyone who opens the plan sees the same criteria.
 
-- Every Bug of severity 1 to N is Closed.
+- Every Bug of severity 1 to N, or with no severity, is Closed.
 - At least N% of the points pass.
 - At most N points fail.
 - At most N points are blocked.
 - At most N points are not run.
 
-With nothing saved, the plan has two criteria: no Bug it found of severity 1 or 2 that is not Closed, and no point not run.
+With nothing saved, the plan needs every Bug it found of severity 1 or 2, or with no severity, to be Closed, and every point to have run with none failed or blocked.
 So a plan that has not been tested never reads Go, and neither does a plan with no point that applies.
 A point left out by decision, marked Not applicable in Azure DevOps, counts toward no criterion and no pass rate.
 A Resolved Bug still holds the go-live until it is Closed.
+An Issue in a Basic project has no severity, so an open Issue holds it too.
+A plan whose criteria were saved before 2.0 keeps them as saved, so its Bug criterion holds only a Bug with a severity.
 A Bug counts as Closed when its state is in the Completed or Removed category, so the rule fits any process.
 A Bug holds the go-live only when a test result of this plan is associated with it, or when its parent is a work item linked to the plan.
 A Bug that the cases test or relate to, such as a fix delivered as a Bug or a defect found in production, is listed under test and does not hold it.
