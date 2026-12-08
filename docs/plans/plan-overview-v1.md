@@ -309,7 +309,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | In progress: the warning for linked Bugs is done 2026-12-08 in code, with its live check of Bug B4 on plan 45 waiting on the next dev copy, while the lock waits on where an organization default lives and the waiver waits on Scott. |
 | 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | In progress: the workflow that type checks, tests, builds and packages each push to main and each pull request is done 2026-12-08 in code and first runs when Scott lets the commits go up, while each version gets its tag at its release and branch protection waits on Scott. |
 | 59 | Propose to Scott how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Open. |
-| 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | Open. |
+| 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | In progress: since 2026-12-08, 1 of the 23 Lows it fixes is done in code, as the notes say, with each live check waiting on the next dev copy. |
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which Scott runs. | Open. |
 
 ## After 1.0.0
@@ -553,3 +553,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | The workflow never publishes, so the publish token never reaches GitHub. |
 | 2026-12-08 | Its steps passed on a fresh clone in a Linux container with Node 24, with 483 tests and a package of version 1.5.0. |
 | 2026-12-08 | A pushed tag is public, so each version's tag goes up with its release on Scott's word. |
+| 2026-12-08 | Of the 26 Lows left after P5-5 and P5-8, P6-4 is Scott's call, Scott applies P8-4 and P8-7 waits on Scott, so task 60 fixes the other 23. |
+| 2026-12-08 | The printed sheet names the plan's id, project and organization, for P7-3. |

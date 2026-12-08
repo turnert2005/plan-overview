@@ -461,6 +461,8 @@ function view(data: Loaded): PageView {
     notes: [...data.notes.record, ...data.notes.reads],
     workItemUrl: itemUrl(data),
     projectUrl: projectUrl(data),
+    project: data.project,
+    organization: SDK.getHost().name,
     viewer: SDK.getUser().displayName ?? "",
     viewerId: SDK.getUser().id ?? "",
     viewerLogin: SDK.getUser().name ?? "",

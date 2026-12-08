@@ -876,6 +876,13 @@ describe("the sign-off sheet", () => {
     expect(draw(samplePlan(), { layout: "tabs", tab: "bugs" })).toContain('<div class="po-print">')
   })
 
+  it("names the plan by its id, project and organization, so a printed sheet says which plan it signs", () => {
+    const sheet = (html: string) => html.slice(html.indexOf('<div class="po-print">'))
+    expect(sheet(draw(samplePlan(), { project: "Store", organization: "example-org" }))).toContain("<p>Plan 41 in project Store of organization example-org.</p>")
+    expect(sheet(draw(samplePlan(), { project: "A & B" }))).toContain("<p>Plan 41 in project A &amp; B.</p>")
+    expect(sheet(page)).toContain("<p>Plan 41.</p>")
+  })
+
   it("says which linked work item a Bug that holds is under", () => {
     const sheet = page.slice(page.indexOf('<div class="po-print">'))
     expect(sheet).toContain("<li>Bug 208, Saved card charged twice on retry. Severity 2, New. Under User Story 303. Assigned to Developer B.</li>")

@@ -59,6 +59,9 @@ export interface PageView {
   // The project's web address, ending in a slash, from which the page links to the plan and to its
   // suites, builds and results in Azure DevOps. Without it they show as text.
   projectUrl?: string
+  // The names of the project and the organization, which the printed sheet carries with the plan's id.
+  project?: string
+  organization?: string
   // The viewer's display name, or empty when the page cannot tell.
   viewer: string
   // The id and sign-in name of the viewer's account, which tell the page which sign-offs are theirs.
@@ -887,6 +890,10 @@ function tabsHtml(d: Draw): string {
 
 // ---- The sign-off sheet, shown only in print ----
 
+// Which plan a printed sheet signs: its id, and the project and organization it lives in when known.
+const whereWords = (id: number, v: PageView) =>
+  `Plan ${id}${v.project ? ` in project ${v.project}${v.organization ? ` of organization ${v.organization}` : ""}` : ""}.`
+
 function printHtml(d: Draw): string {
   const { o, v, locale } = d
   const plan = o.facts.plan
@@ -913,7 +920,7 @@ function printHtml(d: Draw): string {
             : `<p>${gone} more were replaced or withdrawn, and the Sign-off section of the page lists them.</p>`)
   const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
-    `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale, v.timeZone))}</p><p>Printed ${zonedDayWords(v.today, locale, v.timeZone)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
+    `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(whereWords(plan.id, v))}</p><p>${esc(metaWords(plan, v.today, locale, v.timeZone))}</p><p>Printed ${zonedDayWords(v.today, locale, v.timeZone)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
     `<h2>${closedWords(plan, v.today, locale, v.timeZone) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.</h2><ul>${criteria}</ul>${unread ? `<p>${unread}</p>` : ""}${linked ? `<p>${linked}</p>` : ""}` +
     `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}${uncountedHtml(o)}` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +
