@@ -44,10 +44,13 @@ export interface WithdrawalEntry {
 export type RecordSignoff = Signoff & Standing & { rev: number; typedName: string }
 
 export interface PlanRecord {
-  // The criteria of the latest change, or the defaults when there is none or it cannot be read.
+  // The criteria of the latest change, or the defaults when there is none or it cannot be read. The
+  // defaults then only start the editor: the page gives no verdict by them.
   settings: PlanSettings
   // The revision of the latest change to the criteria, or null when there is none.
   criteriaRev: number | null
+  // Whether the latest change to the criteria cannot be read, so the page gives no verdict.
+  criteriaUnread: boolean
   // Every change to the criteria the page can read, oldest first.
   history: PlanSettings[]
   // Every sign-off the page can read, oldest first, including those replaced or withdrawn.
@@ -181,11 +184,12 @@ export function readWithdrawalEntry(blocks: readonly string[]): WithdrawalEntry 
 const standingOf = (signoffs: RecordSignoff[], byId: string | undefined) =>
   byId ? signoffs.filter(s => s.byId === byId && !s.replaced && !s.withdrawn) : []
 
-// The criteria and sign-offs on the record. The latest change to the criteria decides them, and when
-// it cannot be read the defaults apply, the project's own when the page gives them, since an earlier
-// change may be the one it undid. A sign-off replaces the earlier one of the same account that stands,
-// and a withdrawal withdraws it, as told by the account id Azure DevOps writes on each revision, never
-// by the name typed in the entry.
+// The criteria and sign-offs on the record. The latest change to the criteria decides them. When it
+// cannot be read, no earlier change and not the defaults may stand in for it, since it may be the one
+// that made them stricter, so the page gives no verdict until someone saves the criteria again; the
+// settings are then the defaults, the project's own when the page gives them, to start the editor.
+// A sign-off replaces the earlier one of the same account that stands, and a withdrawal withdraws it,
+// as told by the account id Azure DevOps writes on each revision, never by the name typed in the entry.
 export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettings = DEFAULT_SETTINGS): PlanRecord {
   const history: PlanSettings[] = []
   const signoffs: RecordSignoff[] = []
@@ -217,9 +221,16 @@ export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettin
       else for (const s of standing) s.withdrawn = { rev: e.rev, at: e.at, reason: w.reason }
     }
   }
-  if (latest && !latest.settings) problems.unshift("The latest change to the exit criteria on the plan's work item cannot be read, so the default criteria apply.")
-  return { settings: latest?.settings ?? defaults, criteriaRev: latest?.rev ?? null, history, signoffs, problems }
+  return { settings: latest?.settings ?? defaults, criteriaRev: latest?.rev ?? null, criteriaUnread: !!latest && !latest.settings, history, signoffs, problems }
 }
+
+export const CRITERIA_UNREAD = "The latest change to the exit criteria on the plan's work item cannot be read, so the page shows no verdict until someone saves the criteria again."
+export const RECORD_UNREAD = "The record of the plan's work item could not be read, so no verdict and no sign-off show until it can be read."
+
+// Why the page gives no verdict on this record, or null when it gives one. The entries are null when
+// the record could not be read.
+export const verdictWithheld = (entries: readonly RecordEntry[] | null, record: PlanRecord): string | null =>
+  !entries ? RECORD_UNREAD : record.criteriaUnread ? CRITERIA_UNREAD : null
 
 type FieldUpdates = Record<string, { newValue?: unknown } | undefined>
 

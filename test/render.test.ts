@@ -23,8 +23,11 @@ const VIEW: PageView = {
   timeZone: "UTC",
 }
 
-const draw = (facts: PlanFacts = samplePlan(), view: Partial<PageView> = {}, settings: PlanSettings = DEFAULT_SETTINGS) =>
-  pageHtml(overview(facts, settings, SAMPLE_SINCE), { ...VIEW, ...view })
+const draw = (facts: PlanFacts = samplePlan(), view: Partial<PageView> = {}, settings: PlanSettings = DEFAULT_SETTINGS, withheld: string | null = null) =>
+  pageHtml(overview(facts, settings, SAMPLE_SINCE, withheld), { ...VIEW, ...view })
+
+// Why the page gives no verdict, as it would say when it cannot read the criteria.
+const WHY = "The criteria cannot be read, so the page shows no verdict."
 
 const page = draw()
 
@@ -298,6 +301,20 @@ describe("the go/no-go", () => {
     expect(sectionOf(draw(withPlan({ active: false, endDate: null })), "gonogo")).toContain("<span>Closed</span></h3>")
   })
 
+  it("shows no verdict and no criterion, with the reason, when the page cannot read the criteria", () => {
+    const withheld = sectionOf(draw(samplePlan(), {}, DEFAULT_SETTINGS, WHY), "gonogo")
+    expect(withheld).toContain('<div class="po-band po-withheld">')
+    expect(withheld).toContain('<h3 class="po-verdict"><svg class="po-icon po-icon-closed"')
+    expect(withheld).toContain("<span>No verdict</span></h3>")
+    expect(withheld).not.toContain("No go")
+    expect(withheld).not.toContain('class="po-criteria"')
+    expect(withheld).toContain(`<p class="po-withheld-why">${WHY}</p>`)
+    expect(withheld).toContain('<p class="po-pass">')
+    const closed = sectionOf(draw(withPlan({ active: false }), {}, DEFAULT_SETTINGS, WHY), "gonogo")
+    expect(closed).toContain("<span>Closed</span></h3>")
+    expect(closed).toContain(`<p class="po-withheld-why">${WHY}</p>`)
+  })
+
   it("gives the verdict as the one heading of the band, so a screen reader can go to it, in tabs as on the page", () => {
     for (const html of [block, sectionOf(draw(samplePlan(), { layout: "tabs" }), "gonogo")]) {
       expect(count(html, /<h3 class="po-verdict">/g)).toBe(1)
@@ -311,6 +328,8 @@ describe("the go/no-go", () => {
     expect(line(samplePlan(), CRITERIA)).toBe("Verdict: No go.")
     expect(line(withPlan({ active: false, endDate: "2026-12-02" }))).toBe("Closed Wed 12/2 UTC.")
     expect(line(withPlan({ active: false }))).toBe("Closed.")
+    expect(verdictLine(overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE, WHY), VIEW)).toBe("No verdict.")
+    expect(verdictLine(overview(withPlan({ active: false }), DEFAULT_SETTINGS, SAMPLE_SINCE, WHY), VIEW)).toBe("Closed.")
   })
 
   it("tells a screen reader the verdict when it changed on the plan that stayed open, and nothing otherwise", () => {
@@ -719,6 +738,15 @@ describe("checking, replacing and withdrawing a sign-off", () => {
   const section = (view: Partial<PageView> = {}, f: PlanFacts = facts) => sectionOf(draw(f, { ...asB, ...view }), "signoff")
   const sheet = (f: PlanFacts) => { const html = draw(f, asB); return html.slice(html.indexOf('<div class="po-print">')) }
 
+  it("offers no sign-off while the page shows no verdict, and still lets the viewer withdraw their own", () => {
+    const withheld = (view: Partial<PageView> = {}) => sectionOf(draw(facts, { ...asB, ...view }, DEFAULT_SETTINGS, WHY), "signoff")
+    expect(withheld()).not.toContain('data-form="signoff"')
+    expect(withheld()).toContain("No sign-off can be recorded while the page shows no verdict.")
+    expect(withheld()).toContain('data-action="withdraw" data-rev="9"')
+    expect(withheld({ signoff: { role: "Test lead", note: "", problems: [], confirm: true } })).not.toContain('data-form="signoff-confirm"')
+    expect(withheld({ withdraw: { rev: 9, reason: "", problems: [] } })).toContain('data-form="withdraw"')
+  })
+
   it("says whether each sign-off stands, was replaced or was withdrawn, and why", () => {
     const s = section()
     expect(s).toContain('<th scope="col">Status</th>')
@@ -937,6 +965,14 @@ describe("a plan with one build and one configuration", () => {
 })
 
 describe("the sign-off sheet", () => {
+  it("says there is no verdict, and why, in place of the verdict and the criteria", () => {
+    const html = draw(samplePlan(), {}, DEFAULT_SETTINGS, WHY)
+    const sheet = html.slice(html.indexOf('<div class="po-print">'))
+    expect(sheet).toContain(`<h2>No verdict.</h2><p>${WHY}</p>`)
+    expect(sheet).not.toContain("Verdict: No go.")
+    expect(sheet).not.toContain("Not met.")
+  })
+
   it("prints the plan, the verdict, the criteria, the counts, the sign-offs and lines to sign on", () => {
     const sheet = page.slice(page.indexOf('<div class="po-print">'))
     for (const words of ["Sign-off sheet", "Checkout release", "Printed Thu 12/3 UTC.", "Verdict: No go.", "Every Bug of severity 1 to 2, or with no severity, is Closed.", "6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable", "Reviewer A", "Signature"]) {

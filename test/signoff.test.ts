@@ -48,6 +48,12 @@ describe("making a sign-off", () => {
     ])
   })
 
+  it("records no sign-off while the page shows no verdict", () => {
+    expect(makeSignoff({ name: "Reviewer A", role: "Test lead", note: "" }, SIGNOFF.at, null, COUNTS, REVIEW)).toEqual({
+      signoff: null, problems: ["The page shows no verdict, so it cannot record a sign-off."],
+    })
+  })
+
   it("needs the signer's name", () => {
     expect(makeSignoff({ name: " ", role: "Test lead", note: "" }, SIGNOFF.at, "go", COUNTS, REVIEW).problems).toEqual(["The page could not tell who you are, so it cannot record a sign-off."])
   })

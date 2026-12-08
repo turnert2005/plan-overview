@@ -37,6 +37,9 @@ export interface GoNoGo {
   criteria: CriterionResult[]
   // Why the plan cannot be Go whatever its criteria say, because no point of it applies; or null.
   untested: string | null
+  // Why the page gives no verdict, when it cannot read the criteria. The verdict is then No go and no
+  // criterion is judged, so a reader that leaves this out still finds no Go.
+  withheld?: string
 }
 
 // The rule every plan must meet before its own criteria can make it Go.
@@ -104,10 +107,12 @@ export function holdingRule(settings: PlanSettings): Holding {
   return { maxSeverity: Math.max(...rules.map(r => r.maxSeverity)), noSeverity: rules.some(r => r.noSeverity) }
 }
 
-// The verdict: Go when a point applies and every criterion is met.
-export function goNoGo(settings: PlanSettings, counts: Counts, bugs: readonly Bug[], review: Waiting): GoNoGo {
-  const criteria = settings.criteria.map(c => evaluate(c, counts, bugs, review))
+// The verdict: Go when a point applies and every criterion is met. None when the page gives why it
+// withholds one.
+export function goNoGo(settings: PlanSettings, counts: Counts, bugs: readonly Bug[], review: Waiting, withheld: string | null = null): GoNoGo {
   const untested = untestedWords(counts)
+  if (withheld !== null) return { verdict: "noGo", criteria: [], untested, withheld }
+  const criteria = settings.criteria.map(c => evaluate(c, counts, bugs, review))
   return { verdict: !untested && criteria.every(c => c.met) ? "go" : "noGo", criteria, untested }
 }
 

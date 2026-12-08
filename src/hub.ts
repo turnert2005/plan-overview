@@ -32,7 +32,7 @@ import {
   ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, noPlansHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, tabHash, tabOfHash, TABS, tabsOf, trendFigure, verdictLine, verdictNews,
   type CaseFilter, type Layout, type PageView, type SectionId, type TabId, type VerdictSeen,
 } from "./render"
-import { entriesOf, readRecord, storedNotices, writtenEntry, type PlanRecord, type RecordEntry } from "./record"
+import { entriesOf, readRecord, storedNotices, verdictWithheld, writtenEntry, type PlanRecord, type RecordEntry } from "./record"
 import { madeBy, makeSignoff, makeWithdrawal } from "./signoff"
 import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
 
@@ -75,6 +75,8 @@ interface Loaded {
   entries: RecordEntry[] | null
   // The revision of the latest change to the criteria on the record, so a save over a newer one stops.
   criteriaRev: number | null
+  // Why the page gives no verdict, when it cannot read the record or its latest change to the criteria.
+  withheld: string | null
   // The documents the extension's data storage holds for the plan, which decide nothing.
   stored: { settings: unknown; signoffs: unknown }
   // The Bug states the project knows, offered for the ready-for-retest state when the page could not
@@ -216,11 +218,10 @@ function applyRecord(data: Loaded, entries: RecordEntry[] | null): void {
   data.entries = entries
   data.settings = record.settings
   data.criteriaRev = record.criteriaRev
+  data.withheld = verdictWithheld(entries, record)
   data.facts.signoffs = record.signoffs
-  data.notes.record = [...(entries ? [] : [UNREAD]), ...record.problems, ...stored.settings, ...stored.signoffs]
+  data.notes.record = [...record.problems, ...stored.settings, ...stored.signoffs]
 }
-
-const UNREAD = "The record of the plan's work item could not be read, so the default criteria apply and no sign-off shows."
 
 async function navigation(): Promise<IHostNavigationService> {
   return SDK.getService<IHostNavigationService>(CommonServiceIds.HostNavigationService)
@@ -481,6 +482,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
     defaults,
     entries: null,
     criteriaRev: null,
+    withheld: null,
     stored: { settings: storedSettings, signoffs: storedSignoffs },
     states: [...(bugStates ?? bugTypes.states)],
     notes,
@@ -560,7 +562,7 @@ function drawCases(): void {
 function draw(focus?: string, keepPlace = false): void {
   if (!loaded) return
   const y = window.scrollY
-  current = overview(loaded.facts, loaded.settings, loaded.since)
+  current = overview(loaded.facts, loaded.settings, loaded.since, loaded.withheld)
   // A plan with one build and one configuration has no Builds and configurations tab.
   if (!tabsOf(current).includes(tab)) tab = "summary"
   root().classList.remove("po-busy")
@@ -623,7 +625,8 @@ async function saveCriteria(form: HTMLFormElement): Promise<void> {
       const latest = readRecord(read.entries)
       if (latest.criteriaRev !== data.criteriaRev) {
         // Criteria the same as these, such as a save whose answer came too late, need no second entry.
-        if (criteriaEntry(latest.settings) === entry) {
+        // An entry the page cannot read is never the same, so the save records these over it.
+        if (!latest.criteriaUnread && criteriaEntry(latest.settings) === entry) {
           applyRecord(data, read.entries)
           break
         }
@@ -660,13 +663,16 @@ function takeNewer(data: Loaded, draft: CriteriaDraft, entries: RecordEntry[], p
   drawEditor(draft, problems)
 }
 
+// The verdict a sign-off records, or null while the page shows none.
+const shownVerdict = (o: Overview) => (o.gonogo.withheld ? null : o.gonogo.verdict)
+
 // Checks the sign-off form, then asks the viewer to check what the sign-off records before it is recorded.
 function signOff(form: HTMLFormElement): void {
   if (!loaded || !current || saving) return
   const values = new FormData(form)
   const role = String(values.get("role") ?? "")
   const note = String(values.get("note") ?? "")
-  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note }, new Date().toISOString(), current.gonogo.verdict, current.counts, current.review)
+  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note }, new Date().toISOString(), shownVerdict(current), current.counts, current.review)
   signoffDraft = made.signoff ? { role, note, problems: [], confirm: true } : { role, note, problems: made.problems }
   draw(made.signoff ? '[data-form="signoff-confirm"] button[type="submit"]' : '[name="role"]')
 }
@@ -675,7 +681,7 @@ function signOff(form: HTMLFormElement): void {
 async function recordSignoff(form: HTMLFormElement): Promise<void> {
   if (!loaded || !current || saving || !signoffDraft) return
   const { role, note } = signoffDraft
-  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note }, new Date().toISOString(), current.gonogo.verdict, current.counts, current.review)
+  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note }, new Date().toISOString(), shownVerdict(current), current.counts, current.review)
   if (!made.signoff) {
     signoffDraft = { role, note, problems: made.problems }
     return draw('[name="role"]')

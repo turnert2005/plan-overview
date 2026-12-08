@@ -207,7 +207,7 @@ The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: t
 | Each viewer's view | A value scoped to the user | `"page"` or `"tabs"` |
 | Exit criteria and sign-offs saved before 2.0 | Collections `plan-settings` and `plan-signoffs`, one document per plan, keyed by the plan id, which the page only reads | `{ version: 1, criteria: [...], readyForRetest: "Resolved" }` and `{ version: 1, signoffs: [...] }` |
 
-The latest criteria entry on the record decides the plan's criteria, and each sign-off entry shows with the account that made it and the time Azure DevOps gave it. An entry the page cannot read is left out with a note, and when the latest criteria entry is one, the defaults apply. A person who cannot edit the plan's work item can therefore neither sign off nor change the criteria.
+The latest criteria entry on the record decides the plan's criteria, and each sign-off entry shows with the account that made it and the time Azure DevOps gave it. An entry the page cannot read is left out with a note. When the latest criteria entry is one, or the record cannot be read, the page shows no verdict and records no sign-off until the criteria are saved again or the record can be read. A person who cannot edit the plan's work item can therefore neither sign off nor change the criteria.
 
 Sign off shows what the entry will record and waits for Record the sign-off. A later sign-off entry replaces the earlier one of the same account that stands, and a withdrawal entry, which opens "Test Plan Overview sign-off withdrawn.", withdraws it with a reason. Both go by the account id Azure DevOps writes on the revision, never by the name typed in the entry, and each sign-off stays on the list with whether it stands. The printed sheet lists only the sign-offs that stand and counts the rest.
 
@@ -612,3 +612,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | The same page lets a service principal publish once it is a member of the publisher, and the service principal must live in the tenant connected to the organization. |
 | 2026-12-08 | Marketplace Trusted Publishing, announced 2026-10-28, names VS Code and Visual Studio extensions and not Azure DevOps extensions, so it waits until Microsoft says it covers them. |
 | 2026-12-08 | Azure CLI is not installed on the machine that publishes, so the proposal needs Scott to install it and sign in, and a dev copy publish proves it before the token expires. |
+| 2026-12-08 | Scott chose Option A for R-1: when the page cannot read the record or its latest change to the exit criteria, it shows no verdict instead of judging by the defaults. |
+| 2026-12-08 | The band then says why in place of the criteria, the Sign-off section records no sign-off, the printed sheet says No verdict, and the plan check prints none. |
+| 2026-12-08 | A viewer can still withdraw their own sign-off while no verdict shows, and a save of the criteria brings the verdict back. |
+| 2026-12-08 | While no verdict shows, the Bugs section still ranks which Bugs hold by the defaults, and whether it should is Scott's call. |
+| 2026-12-08 | The live check of R-1 runs the review's steps on an rv-* plan and shows no verdict until the criteria are saved again. |

@@ -317,7 +317,8 @@ button[aria-disabled="true"] {
   border-left-color: var(--po-passed);
 }
 
-.po-band.po-closed {
+.po-band.po-closed,
+.po-band.po-withheld {
   border-left-color: var(--po-notrun);
 }
 
@@ -418,6 +419,11 @@ button[aria-disabled="true"] {
 
 .po-review-more {
   margin: 4px 0 0;
+}
+
+/* Why the page gives no verdict, in place of the criteria. */
+.po-withheld-why {
+  margin: 0;
 }
 
 /* Each criterion's result first, its rule under it, the unmet ones first. */

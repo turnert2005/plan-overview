@@ -106,6 +106,13 @@ describe("the go/no-go", () => {
     ])
   })
 
+  it("gives no verdict and judges no criterion when the page cannot read the criteria, however the plan stands", () => {
+    const why = "The criteria cannot be read."
+    const result = decide(DEFAULT_SETTINGS, counts({ passed: 10 }), [], review(counts({ passed: 10 })), why)
+    expect(result).toEqual({ verdict: "noGo", criteria: [], untested: null, withheld: why })
+    expect(goNoGo(DEFAULT_SETTINGS, counts({ passed: 10 }), []).withheld).toBeUndefined()
+  })
+
   it("is No go under the default on a plan that has not run, even with no Bug", () => {
     const result = goNoGo(DEFAULT_SETTINGS, counts({ notRun: 10 }), [])
     expect(result.verdict).toBe("noGo")

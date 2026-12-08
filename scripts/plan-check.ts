@@ -20,7 +20,7 @@ import { runsSince } from "../src/changes"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 import { caseRuns, countOutcomes, pushTo, rollUpRuns, type Bug, type Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
-import { entriesOf, readRecord } from "../src/record"
+import { entriesOf, readRecord, RECORD_UNREAD, verdictWithheld } from "../src/record"
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; exitCode?: number }
 
@@ -100,28 +100,32 @@ async function bugTypes(base: string, auth: string) {
   return { types: new Set(types), categories }
 }
 
-// The plan's exit criteria, read from the record of its work item as the page reads them.
-async function recordedSettings(base: string, planId: number, auth: string): Promise<{ settings: PlanSettings; note: string }> {
+// The plan's exit criteria, read from the record of its work item as the page reads them, and why the
+// page gives no verdict when it cannot read them.
+async function recordedSettings(base: string, planId: number, auth: string): Promise<{ settings: PlanSettings; note: string; withheld: string | null }> {
   let updates: unknown[]
   try {
     updates = await allSkipped<unknown>(`${base}/_apis/wit/workItems/${planId}/updates?${API}`, UPDATES_PAGE, auth)
   } catch (error) {
-    return { settings: DEFAULT_SETTINGS, note: `could not be read (${error instanceof Error ? error.message : String(error)}), so the defaults apply` }
+    return { settings: DEFAULT_SETTINGS, note: `could not be read (${error instanceof Error ? error.message : String(error)}), so no verdict shows`, withheld: RECORD_UNREAD }
   }
-  const record = readRecord(entriesOf(updates))
-  if (record.criteriaRev === null) return { settings: DEFAULT_SETTINGS, note: "none on the record of the plan's work item, so the defaults apply" }
+  const entries = entriesOf(updates)
+  const record = readRecord(entries)
+  const withheld = verdictWithheld(entries, record)
+  if (record.criteriaRev === null) return { settings: DEFAULT_SETTINGS, note: "none on the record of the plan's work item, so the defaults apply", withheld }
   const from = `revision ${record.criteriaRev} of the plan's work item`
-  return { settings: record.settings, note: record.problems.length ? `read from ${from}, with problems: ${record.problems.join(" ")}` : `read from ${from}` }
+  if (withheld) return { settings: record.settings, note: `${from} cannot be read, so no verdict shows`, withheld }
+  return { settings: record.settings, note: record.problems.length ? `read from ${from}, with problems: ${record.problems.join(" ")}` : `read from ${from}`, withheld }
 }
 
 const outcomeLine = (c: { passed: number; failed: number; blocked: number; notRun: number; notApplicable: number; total: number }) =>
   `${c.passed} passed, ${c.failed} failed, ${c.blocked} blocked, ${c.notRun} not run, ${c.notApplicable} not applicable, of ${c.total}`
 
-function pageLine(label: string, facts: PlanFacts, settings: PlanSettings, since: string): void {
-  const o = overview(facts, settings, since)
+function pageLine(label: string, facts: PlanFacts, settings: PlanSettings, since: string, withheld: string | null): void {
+  const o = overview(facts, settings, since, withheld)
   const open = o.bugs.filter(r => r.bug.stateCategory !== "Completed" && r.bug.stateCategory !== "Removed").length
   console.log(`  ${label}: ${o.bugs.length} Bugs found, ${open} not Closed, ${o.holding.length} hold the go-live, ${o.underTest.length} under test,`
-    + ` verdict ${o.gonogo.verdict === "go" ? "Go" : "No go"}.`)
+    + ` verdict ${o.gonogo.withheld ? "none" : o.gonogo.verdict === "go" ? "Go" : "No go"}.`)
   for (const c of o.gonogo.criteria) console.log(`    ${c.met ? "met" : "not met"}: ${c.rule} ${c.actual}`)
 }
 
@@ -168,7 +172,7 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
   const facts = (found: Bug[], tested: Bug[]): PlanFacts => ({
     plan: planInfoOf(plan, TIME_ZONE), suites, points, results, bugs: found, underTest: tested, testLinks, bugStatesBefore: null, trend: null, tasks: [], signoffs: [],
   })
-  const now = overview(facts(bugs, underTest), saved.settings, since)
+  const now = overview(facts(bugs, underTest), saved.settings, since, saved.withheld)
 
   console.log(`Plan ${planId}: ${points.length} points, ${runs.length} runs, ${results.length} results.`)
   console.log(`  Exit criteria: ${saved.note}.`)
@@ -198,8 +202,8 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
   console.log(`  Bugs under test that would hold the go-live and a failing case tests: ${now.linkedToFailing.map(b => b.id).join(", ") || "none"}.`)
 
   console.log("  The page:")
-  pageLine("1.0.0", facts(bugsBefore, []), saved.settings, since)
-  pageLine("Now", facts(bugs, underTest), saved.settings, since)
+  pageLine("1.0.0", facts(bugsBefore, []), saved.settings, since, null)
+  pageLine("Now", facts(bugs, underTest), saved.settings, since, saved.withheld)
 
   // A run that records outcomes again, such as a roll-up for a sign-off, repeats results. 1.0.0
   // counted them again in the Builds table, each case's runs and since yesterday. Now a run with a

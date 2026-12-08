@@ -78,7 +78,8 @@ export interface Overview {
   configurations: ConfigurationRow[]
 }
 
-export function overview(facts: PlanFacts, settings: PlanSettings, since: string): Overview {
+// The withheld words say why the page gives no verdict, when it cannot read the criteria.
+export function overview(facts: PlanFacts, settings: PlanSettings, since: string, withheld: string | null = null): Overview {
   const counts = countOutcomes(facts.points)
   const holding = holdingRule(settings)
   const bugs = rankBugs(facts.bugs, facts.points, holding, facts.results)
@@ -94,7 +95,7 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
     review,
     waiting: waitingPoints(facts.points, ran),
     uncounted: uncountedMentions(facts.points, ran),
-    gonogo: goNoGo(settings, counts, facts.bugs, review),
+    gonogo: goNoGo(settings, counts, facts.bugs, review, withheld),
     suites: suiteRows(facts.suites, facts.points, ran),
     bugs,
     holding: bugs.filter(b => b.holds),

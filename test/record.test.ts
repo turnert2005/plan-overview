@@ -8,7 +8,9 @@ import { describe, expect, it } from "vitest"
 import { criteriaEntry, signoffEntry, withdrawalEntry } from "../src/audit"
 import { DEFAULT_SETTINGS, defaultsFor, type PlanSettings } from "../src/gonogo"
 import type { Counts } from "../src/model"
-import { entriesOf, entryBlocks, readCriteriaEntry, readRecord, readSignoffEntry, readWithdrawalEntry, storedNotices, writtenEntry, type RecordEntry } from "../src/record"
+import {
+  CRITERIA_UNREAD, entriesOf, entryBlocks, readCriteriaEntry, readRecord, readSignoffEntry, readWithdrawalEntry, RECORD_UNREAD, storedNotices, verdictWithheld, writtenEntry, type RecordEntry,
+} from "../src/record"
 import type { Signoff } from "../src/signoff"
 
 const COUNTS: Counts = { passed: 9, failed: 1, blocked: 0, notRun: 0, notApplicable: 0, total: 10 }
@@ -134,7 +136,7 @@ describe("an entry for a sign-off", () => {
 
 describe("the record of a plan", () => {
   it("has the default criteria and no sign-off when nothing is on it", () => {
-    expect(readRecord([])).toEqual({ settings: DEFAULT_SETTINGS, criteriaRev: null, history: [], signoffs: [], problems: [] })
+    expect(readRecord([])).toEqual({ settings: DEFAULT_SETTINGS, criteriaRev: null, criteriaUnread: false, history: [], signoffs: [], problems: [] })
   })
 
   it("has the project's own defaults when the page gives them and no change to the criteria is on it", () => {
@@ -151,11 +153,29 @@ describe("the record of a plan", () => {
     expect(record.problems).toEqual([])
   })
 
-  it("applies the defaults when the latest change cannot be read", () => {
-    const record = readRecord([entry(3, criteriaEntry(CUSTOM)), entry(4, criteriaEntry(CUSTOM).replace("No point is blocked.", "Nothing is blocked.").replace("At most 1 point is blocked.", "Few."))])
-    expect(record.settings).toEqual(DEFAULT_SETTINGS)
+  it("withholds the verdict, and does not judge by the defaults, when the latest change cannot be read", () => {
+    const entries = [entry(3, criteriaEntry(CUSTOM)), entry(4, criteriaEntry(CUSTOM).replace("No point is blocked.", "Nothing is blocked.").replace("At most 1 point is blocked.", "Few."))]
+    const record = readRecord(entries)
+    expect(record.criteriaUnread).toBe(true)
     expect(record.criteriaRev).toBe(4)
-    expect(record.problems).toEqual(["The latest change to the exit criteria on the plan's work item cannot be read, so the default criteria apply."])
+    expect(record.problems).toEqual([])
+    expect(verdictWithheld(entries, record)).toBe(CRITERIA_UNREAD)
+  })
+
+  it("withholds the verdict when a reply starts with the opening of a change to the criteria", () => {
+    const reply = "<div>Test Plan Overview exit criteria changed.</div><div>Why was severity 3 added?</div>"
+    const entries = [entry(3, criteriaEntry(CUSTOM)), entry(5, reply)]
+    const record = readRecord(entries)
+    expect(record.criteriaUnread).toBe(true)
+    expect(verdictWithheld(entries, record)).toBe(CRITERIA_UNREAD)
+  })
+
+  it("gives a verdict when the latest change can be read or there is none, and none when the record cannot be read", () => {
+    const entries = [entry(4, criteriaEntry(CUSTOM))]
+    expect(readRecord(entries).criteriaUnread).toBe(false)
+    expect(verdictWithheld(entries, readRecord(entries))).toBeNull()
+    expect(verdictWithheld([], readRecord([]))).toBeNull()
+    expect(verdictWithheld(null, readRecord([]))).toBe(RECORD_UNREAD)
   })
 
   it("takes the signer's name and the time from the revision Azure DevOps made", () => {

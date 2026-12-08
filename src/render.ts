@@ -239,9 +239,10 @@ function closedWords(plan: PlanInfo, today: string, locale: string, timeZone: st
   return plan.endDate && plan.endDate <= today ? `Closed ${zonedDayWords(plan.endDate, locale, timeZone)}` : "Closed"
 }
 
-// The verdict in one line, "Verdict: No go." or "Closed Wed 12/2 CST.", as its heading reads it.
+// The verdict in one line, "Verdict: No go.", "No verdict." or "Closed Wed 12/2 CST.", as its heading
+// reads it.
 export const verdictLine = (o: Overview, v: PageView) =>
-  `${closedWords(o.facts.plan, v.today, v.locale ?? "en-US", v.timeZone) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.`
+  `${closedWords(o.facts.plan, v.today, v.locale ?? "en-US", v.timeZone) ?? (o.gonogo.withheld ? "No verdict" : `Verdict: ${verdictWords(o.gonogo.verdict)}`)}.`
 
 // The verdict for one plan, as the page last drew it.
 export interface VerdictSeen {
@@ -427,7 +428,8 @@ function waitingHtml(d: Draw): string {
 // A band with the verdict, the plan's dates and a chip when its end has passed, beside the pass line,
 // the bar and how many outcomes wait for review, and under it the criteria, the unmet ones first. A
 // plan its team has closed shows that in place of the verdict and has no chip, its criteria as they
-// stood. In the tab view the tab names the section, so its heading is kept only for a screen reader.
+// stood. When the page cannot read the criteria it says why in place of them, with no verdict. In the
+// tab view the tab names the section, so its heading is kept only for a screen reader.
 function gonogoSection(d: Draw): string {
   const { o, v, locale } = d
   const plan = o.facts.plan
@@ -436,9 +438,11 @@ function gonogoSection(d: Draw): string {
   const past = closed ? 0 : daysPast(plan, v.today)
   const chip = past ? `<span class="po-chip">${plural(past, "day")} past end</span>` : ""
   const criteria = [...o.gonogo.criteria.filter(c => !c.met), ...o.gonogo.criteria.filter(c => c.met)]
+  const withheld = o.gonogo.withheld
   const verdict = closed ? `${mark("closed")}<span>${closed}</span>`
-    : `<span class="po-hidden">Verdict: </span>${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>`
-  const band = `<div class="po-band ${closed ? "po-closed" : go ? "po-go" : "po-nogo"}">` +
+    : withheld ? `${mark("closed")}<span>No verdict</span>`
+      : `<span class="po-hidden">Verdict: </span>${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>`
+  const band = `<div class="po-band ${closed ? "po-closed" : withheld ? "po-withheld" : go ? "po-go" : "po-nogo"}">` +
     `<div class="po-decision"><h3 class="po-verdict">${verdict}${chip}</h3>` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p></div>` +
     `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${notRunRateHtml(o)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}${linkedHtml(d)}</div></div>`
@@ -446,7 +450,8 @@ function gonogoSection(d: Draw): string {
     ? `<li class="po-unmet">${icon(false)}<div class="po-criterion"><div class="po-actual"><span class="po-hidden">Not met: </span>${esc(o.gonogo.untested)}</div>` +
       `<div class="po-rule">${UNTESTED_RULE}</div></div></li>`
     : ""
-  const list = criteria.length || untested ? `<ul class="po-criteria">${untested}${criteria.map(c => criterionHtml(c, d)).join("")}</ul>` : ""
+  const list = withheld ? `<p class="po-withheld-why">${esc(withheld)}</p>`
+    : criteria.length || untested ? `<ul class="po-criteria">${untested}${criteria.map(c => criterionHtml(c, d)).join("")}</ul>` : ""
   return section("gonogo", "Go/no-go", band + list, v.layout === "tabs")
 }
 
@@ -881,14 +886,16 @@ function signoffBody(d: Draw): string {
     ? empty("The page could not tell who you are, so it cannot record a sign-off.")
     : v.withdraw && own && own.rev === v.withdraw.rev
       ? withdrawHtml(d, own, v.withdraw)
-      : draft.confirm
-        ? confirmHtml(d, draft, viewer)
-        : `<form class="po-form" data-form="signoff" novalidate><h3>Sign off as ${esc(viewer)}</h3>${problemsHtml(draft.problems)}` +
-          `<p class="po-muted">The sign-off records the verdict, ${verdictWords(o.gonogo.verdict)}, ${o.review.waiting ? "the counts and the outcomes waiting for review, as they stand now" : "and the counts as they stand now"}.</p>` +
-          reviewHtml(o, "po-review") + uncountedHtml(o, "po-review") +
-          `<label class="po-field"><span>Role</span><input name="role" type="text" maxlength="100" autocomplete="organization-title" value="${esc(draft.role)}"></label>` +
-          `<label class="po-field"><span>Note</span><textarea name="note" maxlength="1000" rows="3">${esc(draft.note)}</textarea></label>` +
-          `<div class="po-actions"><button type="submit" class="po-primary">Sign off</button></div></form>`
+      : o.gonogo.withheld
+        ? empty("No sign-off can be recorded while the page shows no verdict.")
+        : draft.confirm
+          ? confirmHtml(d, draft, viewer)
+          : `<form class="po-form" data-form="signoff" novalidate><h3>Sign off as ${esc(viewer)}</h3>${problemsHtml(draft.problems)}` +
+            `<p class="po-muted">The sign-off records the verdict, ${verdictWords(o.gonogo.verdict)}, ${o.review.waiting ? "the counts and the outcomes waiting for review, as they stand now" : "and the counts as they stand now"}.</p>` +
+            reviewHtml(o, "po-review") + uncountedHtml(o, "po-review") +
+            `<label class="po-field"><span>Role</span><input name="role" type="text" maxlength="100" autocomplete="organization-title" value="${esc(draft.role)}"></label>` +
+            `<label class="po-field"><span>Note</span><textarea name="note" maxlength="1000" rows="3">${esc(draft.note)}</textarea></label>` +
+            `<div class="po-actions"><button type="submit" class="po-primary">Sign off</button></div></form>`
   return `<p class="po-intro">Who signed off on the plan, at what verdict and pass rate. A later sign-off replaces the same person's earlier one, and each person can withdraw their own. ` +
     `Each sign-off is also recorded in the Discussion of the plan's work item, which keeps who made it and when.</p>` +
     `${list}${form}<div class="po-actions"><button type="button" data-action="print">Print the sign-off sheet</button></div>`
@@ -946,8 +953,9 @@ const whereWords = (id: number, v: PageView) =>
 function printHtml(d: Draw): string {
   const { o, v, locale } = d
   const plan = o.facts.plan
-  const criteria = (o.gonogo.untested ? `<li>Not met. ${UNTESTED_RULE} ${esc(o.gonogo.untested)}</li>` : "") +
-    o.gonogo.criteria.map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")
+  const criteria = o.gonogo.withheld ? `<p>${esc(o.gonogo.withheld)}</p>`
+    : `<ul>${o.gonogo.untested ? `<li>Not met. ${UNTESTED_RULE} ${esc(o.gonogo.untested)}</li>` : ""}` +
+      `${o.gonogo.criteria.map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")}</ul>`
   const unread = unreadWords(o.facts.unread, String)
   const linked = linkedWords(o.linkedToFailing, String)
   const unlisted = o.holding.length - PRINT_SHOWN
@@ -970,7 +978,7 @@ function printHtml(d: Draw): string {
   const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
     `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(whereWords(plan.id, v))}</p><p>${esc(metaWords(plan, v.today, locale, v.timeZone))}</p><p>Printed ${zonedDayWords(v.today, locale, v.timeZone)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
-    `<h2>${verdictLine(o, v)}</h2><ul>${criteria}</ul>${unread ? `<p>${unread}</p>` : ""}${linked ? `<p>${linked}</p>` : ""}` +
+    `<h2>${verdictLine(o, v)}</h2>${criteria}${unread ? `<p>${unread}</p>` : ""}${linked ? `<p>${linked}</p>` : ""}` +
     `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}${uncountedHtml(o)}` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +
     `<h2>Sign-offs recorded</h2>${signoffs}` +

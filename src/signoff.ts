@@ -23,14 +23,15 @@ export interface Signoff {
 export const MAX_ROLE = 100
 export const MAX_NOTE = 1000
 
-// A sign-off from the form, or the problems that stop it.
+// A sign-off from the form, or the problems that stop it. The verdict is null while the page shows none.
 export function makeSignoff(
   input: { name: string; role: string; note: string },
   at: string,
-  verdict: GoNoGo["verdict"],
+  verdict: GoNoGo["verdict"] | null,
   counts: Counts,
   review: Waiting,
 ): { signoff: Signoff | null; problems: string[] } {
+  if (verdict === null) return { signoff: null, problems: ["The page shows no verdict, so it cannot record a sign-off."] }
   const name = input.name.trim()
   const role = input.role.trim()
   const note = input.note.trim()
