@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { addSignoff, makeSignoff, readSignoffs, type Signoff } from "../src/signoff"
+import { makeSignoff, readSignoffs, type Signoff } from "../src/signoff"
 import type { Counts } from "../src/model"
 import type { Waiting } from "../src/review"
 
@@ -73,22 +73,5 @@ describe("reading the saved sign-offs", () => {
     expect(readSignoffs("x")).toEqual({ signoffs: [], problems: ["The saved sign-offs cannot be read."] })
     expect(readSignoffs({ version: 1, signoffs: "x" })).toEqual({ signoffs: [], problems: ["The saved sign-offs cannot be read."] })
     expect(readSignoffs({ version: 2, signoffs: [] })).toEqual({ signoffs: [], problems: ["The saved sign-offs are from a newer version of this page."] })
-  })
-})
-
-describe("adding a sign-off", () => {
-  const later = { ...SIGNOFF, name: "Reviewer B", at: "2026-12-04T09:00:00.000Z" }
-
-  it("adds it to the end of the plan's saved record, or starts one", () => {
-    expect(addSignoff({ id: "41", __etag: 3, version: 1, signoffs: [SIGNOFF] }, later)).toEqual({ version: 1, signoffs: [SIGNOFF, later] })
-    expect(addSignoff(undefined, later)).toEqual({ version: 1, signoffs: [later] })
-  })
-
-  it("keeps a saved sign-off it cannot read, so saving loses nothing", () => {
-    expect(addSignoff({ version: 1, signoffs: [SIGNOFF, "x"] }, later)).toEqual({ version: 1, signoffs: [SIGNOFF, "x", later] })
-  })
-
-  it("does not write over a record from a newer version of the page", () => {
-    expect(addSignoff({ version: 2, signoffs: [] }, later)).toBeNull()
   })
 })

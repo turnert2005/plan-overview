@@ -8,8 +8,10 @@ import { reviewWords } from "./review"
 import type { Signoff } from "./signoff"
 import { countsWords, escapeHtml as esc, passWords } from "./words"
 
-// The number of the REST client's Operation.Add, which the service took live in place of "add".
+// The numbers of the REST client's Operation.Add, which the service took live in place of "add", and
+// Operation.Test.
 const PATCH_ADD = 0
+const PATCH_TEST = 5
 const NO_POINTS: Counts = { passed: 0, failed: 0, blocked: 0, notRun: 0, notApplicable: 0, total: 0 }
 
 // Text a person typed, safe in HTML, with each line break kept.
@@ -33,7 +35,10 @@ export function criteriaEntry(settings: PlanSettings): string {
     `<p>A Bug in ${typed(settings.readyForRetest)} puts its failed or blocked cases in the retest queue.</p>`
 }
 
-// The change that adds an entry to the work item's Discussion.
-export function historyPatch(entry: string): { op: number; path: string; value: string }[] {
-  return [{ op: PATCH_ADD, path: "/fields/System.History", value: entry }]
+// The change that adds an entry to the work item's Discussion. Given the revision the page read, it
+// first tests that the work item is still at it, so Azure DevOps refuses the change when someone else
+// changed the work item meanwhile.
+export function historyPatch(entry: string, rev?: number): { op: number; path: string; value: string | number }[] {
+  const test = rev === undefined ? [] : [{ op: PATCH_TEST, path: "/rev", value: rev }]
+  return [...test, { op: PATCH_ADD, path: "/fields/System.History", value: entry }]
 }

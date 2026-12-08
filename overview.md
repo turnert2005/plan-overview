@@ -78,8 +78,8 @@ The page follows your Azure DevOps theme.
 
 - It reads the plan live, with your own access, each time the page opens.
 - It reads a plan with many runs to the end, a few reads at a time, and stops only when Azure DevOps has not answered for 60 seconds.
-- It stores each plan's exit criteria and sign-offs in the extension's own data storage in your organization.
-- It first records each sign-off and each change to the exit criteria in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.
+- It records each sign-off and each change to the exit criteria in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.
+- It reads each plan's exit criteria and sign-offs back from those entries, and stores neither anywhere else.
 - Signing off and changing the exit criteria need permission to edit the plan's work item.
 - It stores your choice of view for you alone.
 - It sends no data anywhere else, and it has no telemetry.

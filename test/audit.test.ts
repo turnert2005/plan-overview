@@ -71,4 +71,12 @@ describe("the change to the work item", () => {
     // 0 is the REST client's Operation.Add, which the service took live in place of "add".
     expect(historyPatch("<p>x</p>")).toEqual([{ op: 0, path: "/fields/System.History", value: "<p>x</p>" }])
   })
+
+  it("first tests the revision it read, so a change made meanwhile stops it", () => {
+    // 5 is the REST client's Operation.Test.
+    expect(historyPatch("<p>x</p>", 12)).toEqual([
+      { op: 5, path: "/rev", value: 12 },
+      { op: 0, path: "/fields/System.History", value: "<p>x</p>" },
+    ])
+  })
 })

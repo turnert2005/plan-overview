@@ -8,16 +8,17 @@
 //
 // It reads a token from ADO_TOKEN (a bearer token, such as `az account get-access-token` gives for
 // the resource 499b84ac-1321-427f-aa17-267ca6975798) or a personal access token from ADO_PAT or
-// AZURE_DEVOPS_EXT_PAT. The token needs read access to test plans, work items and extension data.
+// AZURE_DEVOPS_EXT_PAT. The token needs read access to test plans and work items.
 
 import {
   bugIdsOf, bugsOf, caseLinksOf, childrenOf, chunks, linkedIdsOf, mapLimit, planInfoOf, pointsOf, resultsOf, suitesOf, underTestOf,
   type PlanLike, type PointLike, type ResultLike, type SuiteLike, type WorkItemLike,
 } from "../src/adapt"
 import { runsSince } from "../src/changes"
-import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "../src/gonogo"
+import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 import { caseRuns, countOutcomes, pushTo, rollUpRuns, type Bug, type Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
+import { entriesOf, readRecord } from "../src/record"
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; exitCode?: number }
 
@@ -27,6 +28,7 @@ const RUN_PAGE = 100
 const RESULT_PAGE = 200
 const ID_BATCH = 200
 const MAX_PAGES = 200
+const UPDATES_PAGE = 200
 const DAY_MS = 86_400_000
 const RELATED = "System.LinkTypes.Related"
 const TEST_RESULT = /^vstfs:\/\/\/TestManagement\/TcmResult\//i
@@ -95,23 +97,18 @@ async function bugTypes(base: string, auth: string) {
   return { types: new Set(types), categories }
 }
 
-// The plan's saved exit criteria, read from the extension's data storage, or the defaults.
-async function savedSettings(org: string, planId: number, auth: string): Promise<{ settings: PlanSettings; note: string }> {
-  const host = new URL(org)
-  if (host.hostname !== "dev.azure.com") return { settings: DEFAULT_SETTINGS, note: "not read for this kind of URL, so the defaults apply" }
-  const name = host.pathname.split("/").filter(Boolean)[0]
-  const url = `https://extmgmt.dev.azure.com/${name}/_apis/ExtensionManagement/InstalledExtensions/scott-turner/plan-overview`
-    + `/Data/Scopes/Default/Current/Collections/plan-settings/Documents/${planId}?api-version=7.1-preview.1`
-  let answer: Answer
+// The plan's exit criteria, read from the record of its work item as the page reads them.
+async function recordedSettings(base: string, planId: number, auth: string): Promise<{ settings: PlanSettings; note: string }> {
+  let updates: unknown[]
   try {
-    answer = await get(url, auth)
+    updates = await allSkipped<unknown>(`${base}/_apis/wit/workItems/${planId}/updates?${API}`, UPDATES_PAGE, auth)
   } catch (error) {
     return { settings: DEFAULT_SETTINGS, note: `could not be read (${error instanceof Error ? error.message : String(error)}), so the defaults apply` }
   }
-  if (answer.status === 404) return { settings: DEFAULT_SETTINGS, note: "none saved, so the defaults apply" }
-  if (answer.status !== 200) return { settings: DEFAULT_SETTINGS, note: `could not be read (${answer.status}), so the defaults apply` }
-  const read = readPlanSettings(answer.body)
-  return { settings: read.settings, note: read.problems.length ? `read, with problems: ${read.problems.join(" ")}` : "read" }
+  const record = readRecord(entriesOf(updates))
+  if (record.criteriaRev === null) return { settings: DEFAULT_SETTINGS, note: "none on the record of the plan's work item, so the defaults apply" }
+  const from = `revision ${record.criteriaRev} of the plan's work item`
+  return { settings: record.settings, note: record.problems.length ? `read from ${from}, with problems: ${record.problems.join(" ")}` : `read from ${from}` }
 }
 
 const outcomeLine = (c: { passed: number; failed: number; blocked: number; notRun: number; notApplicable: number; total: number }) =>
@@ -137,7 +134,7 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
       : Promise.resolve([]),
     allSkipped<{ id: number }>(`${base}/_apis/test/runs?planId=${planId}&includeRunDetails=false&${API}`, RUN_PAGE, auth),
     bugTypes(base, auth),
-    savedSettings(org, planId, auth),
+    recordedSettings(base, planId, auth),
   ])
   const perRun = await mapLimit(runs, READS_AT_ONCE, async run =>
     resultsOf(await allSkipped<ResultLike>(`${base}/_apis/test/Runs/${run.id}/results?detailsToInclude=WorkItems&${API}`, RESULT_PAGE, auth), run.id))
@@ -164,7 +161,7 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
   const now = overview(facts(bugs, underTest), saved.settings, since)
 
   console.log(`Plan ${planId}: ${points.length} points, ${runs.length} runs, ${results.length} results.`)
-  console.log(`  Saved exit criteria: ${saved.note}.`)
+  console.log(`  Exit criteria: ${saved.note}.`)
   console.log(`  Outcomes: ${outcomeLine(now.counts)}; ${now.passPercent}% pass.`)
 
   console.log("  Bug candidates, the work items the plan's cases link, its results are associated with and the work items linked to the plan are parents of:")

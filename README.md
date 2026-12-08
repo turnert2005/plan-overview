@@ -20,8 +20,9 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Review | `src/review.ts` | Finds and counts the outcomes whose latest result's comment says they wait for review, by outcome. |
 | Trend | `src/trend.ts` | Reads the Analytics trend and forecasts the points that pass by the end date. |
 | Changes | `src/changes.ts` | Finds what changed since yesterday and counts each point's latest outcome by build and by configuration. |
-| Sign-off | `src/signoff.ts` | Makes, reads and adds sign-offs, each with the outcomes waiting for review when it was made. |
-| Record | `src/audit.ts` | Writes the entries the page adds to the Discussion of the plan's work item. |
+| Sign-off | `src/signoff.ts` | Makes sign-offs, each with the outcomes waiting for review when it was made. |
+| Entries | `src/audit.ts` | Writes the entries the page adds to the Discussion of the plan's work item. |
+| Record | `src/record.ts` | Reads the criteria and sign-offs back from those entries, and names any stored document they do not back. |
 | Overview | `src/overview.ts` | Gathers every section from the plan's facts. |
 | Drawing | `src/render.ts` | Draws the one-page view, the tab view and the print sheet. |
 | Charts | `src/chart.ts` | Draws the outcome bar and the trend, with each line named at its end. |
@@ -33,11 +34,12 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Reads | `src/reads.ts` | Reads every list page by page, a few reads at once, while Azure DevOps keeps answering. |
 | Errors | `src/errors.ts` | Tells a document not saved yet from a lost save race and reads a message fit to show. |
 | Plan reads | `src/loading.ts` | Lets the read started last win, keeps the page when a read fails and offers Try again when the first read fails. |
-| Page | `src/hub.ts` | Reads the plan, draws it and saves settings and sign-offs. |
+| Page | `src/hub.ts` | Reads the plan and its record, draws it, and records criteria changes and sign-offs on the plan's work item. |
 | Preview | `src/preview.ts` | Draws the page with an invented plan, for a check on screen. |
 
-A team's exit criteria are stored once per plan in the extension's own data storage, as `{ version: 1, criteria: [...], readyForRetest: "Resolved" }`.
-Each change to them, and each sign-off, is first recorded in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.
+A team's exit criteria and sign-offs live on the record of the plan's work item, as entries in its Discussion, so Azure DevOps keeps who made each and when.
+The page reads them back from those entries and writes nothing to the extension's data storage.
+Versions before 2.0 kept them in that storage, and the page ignores a stored document that no entry backs and says so.
 With nothing saved, the plan has two criteria: no Bug the plan found of severity 1 or 2 that is not Closed, and no point not run.
 A Resolved Bug still holds the go-live until it is Closed.
 The plan found a Bug when one of its test results is associated with it, or when its parent is a work item linked to the plan.
@@ -56,7 +58,7 @@ npm run plan-check -- https://dev.azure.com/<organization> <project> <plan id>
 
 `npm run plan-check` reads one or more plans by REST, with GET requests only, and prints what the page counts for each: the Bugs found and under test, the go/no-go, the runs it sets aside as roll-ups and the Builds table.
 It prints ids and counts, never titles or names.
-It reads a bearer token from `ADO_TOKEN`, or a personal access token from `ADO_PAT`, with read access to test plans, work items and extension data.
+It reads a bearer token from `ADO_TOKEN`, or a personal access token from `ADO_PAT`, with read access to test plans and work items.
 
 `npm run preview` uses the installed Google Chrome through Playwright, headless.
 

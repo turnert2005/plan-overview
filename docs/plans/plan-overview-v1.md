@@ -13,7 +13,7 @@ owner: Scott Turner
 
 Scott asked on 2026-12-03 for a page in Azure DevOps that shows the reality of one test plan and what it still needs. The built-in Progress report shows a pass rate, but not whether the plan can go live, which Bugs hold it, or who owes the next step. Test Plan Overview is a public extension that adds a hub to the Test Plans group for any plan in any organization.
 
-The page reads Azure DevOps live with the viewer's own access, through the REST clients of the extension SDK and through Analytics. It needs no outside service. A team saves its exit criteria and its sign-offs once per plan in the extension's own data storage.
+The page reads Azure DevOps live with the viewer's own access, through the REST clients of the extension SDK and through Analytics. It needs no outside service. A team's exit criteria and sign-offs are entries in the Discussion of the plan's work item, which keeps who made each and when.
 
 ## Decisions
 
@@ -126,7 +126,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 
 | # | Section | Source |
 | --- | --- | --- |
-| 1 | Go/no-go | The test plan, its points and its Bugs, with the criteria from extension data storage. |
+| 1 | Go/no-go | The test plan, its points and its Bugs, with the criteria from the record of the plan's work item. |
 | 2 | Outcomes | The plan's suites and test points, and the results of the plan's test runs. |
 | 3 | Trend | The Analytics entity set `TestPointHistorySnapshot`, filtered by plan and date and grouped by day and outcome. |
 | 4 | Bugs | The links of the plan's test cases, the Bugs associated with the plan's results and the children of the work items linked to the plan. |
@@ -135,7 +135,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | 7 | Linked work items | The links of the test plan's own work item. |
 | 8 | Since yesterday | The plan's results by completed date, and each Bug's state as of 24 hours ago. |
 | 9 | Builds and configurations | The build of each result and the configuration of each point. |
-| 10 | Sign-off | The sign-off record from extension data storage. |
+| 10 | Sign-off | The sign-off entries on the record of the plan's work item. |
 
 ## Rules
 
@@ -192,14 +192,13 @@ The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: t
 
 | What | Where | Shape |
 | --- | --- | --- |
-| Exit criteria and the ready-for-retest state | Collection `plan-settings`, one document per plan, keyed by the plan id | `{ version: 1, criteria: [...], readyForRetest: "Resolved" }` |
-| Sign-offs | Collection `plan-signoffs`, one document per plan, keyed by the plan id | `{ version: 1, signoffs: [...] }` |
+| Exit criteria, the ready-for-retest state and sign-offs | The Discussion of the plan's work item, through its field `System.History` | An HTML entry from `src/audit.ts`, in a revision of that work item, which `src/record.ts` reads back |
 | Each viewer's view | A value scoped to the user | `"page"` or `"tabs"` |
-| Who signed off or changed the criteria, and when | The Discussion of the plan's work item, through its field `System.History` | An HTML entry from `src/audit.ts`, in a revision of that work item |
+| Exit criteria and sign-offs saved before 2.0 | Collections `plan-settings` and `plan-signoffs`, one document per plan, keyed by the plan id, which the page only reads | `{ version: 1, criteria: [...], readyForRetest: "Resolved" }` and `{ version: 1, signoffs: [...] }` |
 
-The page records a sign-off or a change to the criteria on the plan's work item before it saves it in storage. A person who cannot edit that work item can therefore neither sign off nor change the criteria. When the record is made but the save then fails, the page says so.
+The latest criteria entry on the record decides the plan's criteria, and each sign-off entry shows with the account that made it and the time Azure DevOps gave it. An entry the page cannot read is left out with a note, and when the latest criteria entry is one, the defaults apply. A person who cannot edit the plan's work item can therefore neither sign off nor change the criteria.
 
-A saved document can be old or edited by hand, so the page checks it and names each problem in one sentence. A document it cannot read shows the default, with the problems above it. Decision 38 replaces this section once built.
+A criteria save reads the record again first, and stops when someone else changed the criteria meanwhile. It sends the revision it read, so Azure DevOps refuses the entry when the work item changed after that read. The page writes nothing to extension storage for a plan, and names a stored document that no entry backs as not on the record and ignores it.
 
 ## Scopes
 
@@ -286,7 +285,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 43 | Apply the retest rule to the blocked list and show a plan set Inactive as Closed, as decisions 36 and 37 rule. | Done 2026-12-06 in code, as version 1.5.0. |
 | 44 | Publish a dev copy of 1.5.0 to the sandbox and retake the Bugs listing screenshot from it. | Done 2026-12-06 in commit `81cbd60`. |
 | 45 | Make the default exit criteria fail closed and let a Bug with no severity hold, as decision 39 rules, for P3-1. | Done 2026-12-07 in code, with its live check on plan 66 waiting on the release 1 dev copy. |
-| 46 | Keep each change to the criteria and each sign-off on the record of the plan's work item, with storage as a cache that never decides the verdict, as decision 38 rules, for P5-1, P5-2, P5-5 and P5-8. | Open. |
+| 46 | Keep each change to the criteria and each sign-off on the record of the plan's work item, with storage as a cache that never decides the verdict, as decision 38 rules, for P5-1, P5-2, P5-5 and P5-8. | Done 2026-12-07 in code, with its live checks waiting on the release 1 dev copy. |
 | 47 | Prove live that no stored document holds a name, a role or a note, by one read of each collection with the sandbox owner account, for P5-2. | Open. |
 | 48 | Add a criterion that no outcome waits for review and put it in the defaults, as decision 39 rules, for P3-2. | Open. |
 | 49 | Mark an outcome that waits for review with a fixed marker in place of a match on free text, for P3-3. | Open, waiting on Scott's choice of marker and the answer of both sessions that write it. |
@@ -488,3 +487,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-07 | A finding Scott accepts in place of a fix is recorded here in Scott's own words. |
 | 2026-12-07 | In the sample plan, Bug 205 has no severity and now holds the go-live, so the listing screenshots and the words about the defaults change with release 1. |
 | 2026-12-07 | A Bug criterion saved before 2.0 keeps holding only Bugs with a severity, so only a plan with no saved criteria can turn from Go to No go on upgrade, as decision 39 says. |
+| 2026-12-07 | Task 46 is built: the page reads each plan's criteria and sign-offs only from the entries on the plan's work item, and each sign-off names the account that made its entry. |
+| 2026-12-07 | As built, the page writes nothing to extension storage for a plan and reads it only to name a stored document that no entry backs, which is stricter than the cache decision 38 allows, so Scott confirms it or overrides it. |
+| 2026-12-07 | `npm run plan-check` now reads a plan's criteria from the record of its work item, as the page does, and no longer needs read access to extension data. |
+| 2026-12-07 | Task 46's live checks wait on the release 1 dev copy: the entries survive the Discussion's cleaning of HTML, Azure DevOps refuses a stale entry, and the stored documents of plan 79 show only as not on the record. |

@@ -1,8 +1,10 @@
 // Test Plan Overview: a page in the Test Plans group that shows one test plan, whether it can go live and
-// what it still needs. It reads the plan live with the viewer's own access, draws it with
-// src/render.ts, and keeps each plan's exit criteria and sign-offs in the extension's data storage,
-// after recording each change in the Discussion of the plan's work item, which keeps who and when.
-// The URL keeps the plan as the query value planId, and each viewer's choice of view is saved for them.
+// what it still needs. It reads the plan live with the viewer's own access and draws it with
+// src/render.ts. Each plan's exit criteria and sign-offs are on the record of the plan's work item, as
+// entries in its Discussion, which Azure DevOps keeps with who made each and when (src/record.ts). The
+// page writes nothing to the extension's data storage for a plan, and reads it only to name a document
+// that no entry backs. The URL keeps the plan as the query value planId, and each viewer's choice of
+// view is saved for them.
 
 import * as SDK from "azure-devops-extension-sdk"
 import {
@@ -18,9 +20,9 @@ import {
 } from "./adapt"
 import { criteriaEntry, historyPatch, signoffEntry } from "./audit"
 import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaDraft } from "./editor"
-import { isConflict, isMissing, messageOf } from "./errors"
+import { isMissing, messageOf } from "./errors"
 import { fitChart } from "./fit"
-import { DEFAULT_SETTINGS, readPlanSettings, type PlanSettings } from "./gonogo"
+import { DEFAULT_SETTINGS, type PlanSettings } from "./gonogo"
 import { planLoads } from "./loading"
 import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
@@ -29,12 +31,17 @@ import {
   ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, tabsOf, trendFigure, type CaseFilter, type Layout,
   type PageView, type TabId,
 } from "./render"
-import { addSignoff, makeSignoff, readSignoffs } from "./signoff"
+import { entriesOf, readRecord, storedNotices, writtenEntry, type PlanRecord, type RecordEntry } from "./record"
+import { makeSignoff } from "./signoff"
 import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
 
-// The collections of the extension's data storage, each with one document per plan, keyed by its id.
+// The collections of the extension's data storage where versions before 2.0 kept one document per plan,
+// keyed by its id. The page only reads them now.
 const SETTINGS = "plan-settings"
 const SIGNOFFS = "plan-signoffs"
+// The updates of a plan's work item read at a time, and the most the page reads.
+const UPDATES_PAGE = 200
+const MOST_UPDATES = 20_000
 // The viewer's own choice of view, saved for them alone.
 const VIEW_KEY = "view"
 
@@ -58,11 +65,16 @@ interface Loaded {
   plans: PlanChoice[]
   facts: PlanFacts
   settings: PlanSettings
-  settingsEtag: number | undefined
+  // The entries on the record of the plan's work item, or null when they could not be read.
+  entries: RecordEntry[] | null
+  // The revision of the latest change to the criteria on the record, so a save over a newer one stops.
+  criteriaRev: number | null
+  // The documents the extension's data storage holds for the plan, which decide nothing.
+  stored: { settings: unknown; signoffs: unknown }
   // The Bug states the project knows, offered for the ready-for-retest state.
   states: string[]
-  // What the page could not read, by where it came from, one sentence each.
-  notes: { reads: string[]; settings: string[]; signoffs: string[] }
+  // What the page could not read or does not trust, by where it came from, one sentence each.
+  notes: { reads: string[]; record: string[] }
   since: string
   today: string
   // When the read began, so the page can say how fresh its numbers are.
@@ -142,9 +154,7 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   })
 }
 
-const etagOf = (doc: unknown) => (doc && typeof doc === "object" ? (doc as { __etag?: number }).__etag : undefined)
-
-// A saved document, or null when there is none yet.
+// A saved document, or null when there is none.
 async function readDoc(collection: string, id: string): Promise<unknown> {
   try {
     return (await (await dataManager()).getDocument(collection, id, { defaultValue: null })) ?? null
@@ -154,18 +164,50 @@ async function readDoc(collection: string, id: string): Promise<unknown> {
   }
 }
 
-// Saves a document over the one read with its etag, or as a new one when none was read, so a save
-// never writes over a change it has not seen.
-async function writeDoc(collection: string, doc: { id: string; [key: string]: unknown }, etag: number | undefined): Promise<unknown> {
-  const m = await dataManager()
-  return withTimeout(etag === undefined ? m.createDocument(collection, doc) : m.setDocument(collection, { ...doc, __etag: etag }), SAVE_TIMEOUT_MS)
+// The entries on the record of a plan's work item, and the work item's latest revision. A test plan is
+// a work item with the plan's id.
+async function readEntries(wit: WorkItemTrackingRestClient, project: string, planId: number): Promise<{ entries: RecordEntry[]; rev: number }> {
+  const updates: { rev?: number }[] = []
+  for (let skip = 0; skip < MOST_UPDATES; skip += UPDATES_PAGE) {
+    const page = await wit.getUpdates(planId, project, UPDATES_PAGE, skip)
+    updates.push(...page)
+    if (page.length < UPDATES_PAGE) return { entries: entriesOf(updates), rev: Math.max(0, ...updates.map(u => u.rev ?? 0)) }
+  }
+  throw new Error(`the plan's work item has more than ${MOST_UPDATES} revisions.`)
 }
 
+// The record of the plan the page shows, read again from its work item.
+const readRecordOf = (data: Loaded) => readEntries(getClient(WorkItemTrackingRestClient), data.project, data.facts.plan.id)
+
+const readRecordNow = (data: Loaded) => withTimeout(readRecordOf(data), SAVE_TIMEOUT_MS)
+
 // Adds an entry to the Discussion of the plan's work item, whose new revision keeps who made it and
-// when. A test plan is a work item with the plan's id.
-async function recordOnPlan(data: Loaded, entry: string): Promise<void> {
-  await withTimeout(getClient(WorkItemTrackingRestClient).updateWorkItem(historyPatch(entry), data.facts.plan.id, data.project), SAVE_TIMEOUT_MS)
+// when, and gives the entries the record now holds. Given the record the page read, Azure DevOps
+// refuses the entry when the work item has changed since.
+async function recordOnPlan(data: Loaded, entry: string, read?: { entries: RecordEntry[]; rev: number }): Promise<RecordEntry[] | null> {
+  const item = await withTimeout(getClient(WorkItemTrackingRestClient).updateWorkItem(historyPatch(entry, read?.rev), data.facts.plan.id, data.project), SAVE_TIMEOUT_MS)
+  // The record is read again, so an entry someone else made meanwhile shows too. When that read fails,
+  // the entry just made joins the record the page knew.
+  const known = read?.entries ?? data.entries
+  return readRecordNow(data).then(r => r.entries, () => {
+    const written = writtenEntry(item, entry)
+    return written && known ? [...known, written] : null
+  })
 }
+
+// The record as the page shows it: the criteria, the sign-offs and what the page says of each, with the
+// documents storage holds named when no entry backs them.
+function applyRecord(data: Loaded, entries: RecordEntry[] | null): void {
+  const record: PlanRecord = readRecord(entries ?? [])
+  const stored = entries ? storedNotices(record, data.stored.settings, data.stored.signoffs) : { settings: [], signoffs: [] }
+  data.entries = entries
+  data.settings = record.settings
+  data.criteriaRev = record.criteriaRev
+  data.facts.signoffs = record.signoffs
+  data.notes.record = [...(entries ? [] : [UNREAD]), ...record.problems, ...stored.settings, ...stored.signoffs]
+}
+
+const UNREAD = "The record of the plan's work item could not be read, so the default criteria apply and no sign-off shows."
 
 async function navigation(): Promise<IHostNavigationService> {
   return SDK.getService<IHostNavigationService>(CommonServiceIds.HostNavigationService)
@@ -279,7 +321,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   const [project, collection] = await Promise.all([projectName(), collectionUrl()])
   const testPlans = tracked(getClient(TestPlanRestClient))
   const wit = tracked(getClient(WorkItemTrackingRestClient))
-  const notes: Loaded["notes"] = { reads: [], settings: [], signoffs: [] }
+  const notes: Loaded["notes"] = { reads: [], record: [] }
   const cut = (what: keyof typeof CUT_WORDS) => () => notes.reads.push(CUT_WORDS[what])
 
   const { plans, defaultId } = planChoices(await allPages(token => testPlans.getTestPlans(project, undefined, token, false, false), cut("plans")))
@@ -309,7 +351,10 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   const since = new Date(now.getTime() - DAY_MS)
   const rootSuiteId = plan.rootSuite?.id
 
-  const [suites, points, results, bugTypes, planItem, trend, savedSettings, savedSignoffs] = await Promise.all([
+  // A record that cannot be read gets its own note when the page applies it. Storage decides nothing,
+  // so a document it cannot give is not worth one.
+  const unsaid: string[] = []
+  const [suites, points, results, bugTypes, planItem, trend, onRecord, storedSettings, storedSignoffs] = await Promise.all([
     allPages(token => testPlans.getTestSuitesForPlan(project, planId, 0, token, false), cut("suites")).then(suitesOf),
     rootSuiteId
       ? allPages(token => testPlans.getPointsList(project, planId, rootSuiteId, undefined, undefined, token, true, true, true), cut("points")).then(p => pointsOf(p, rootSuiteId))
@@ -319,8 +364,9 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
       "The project's Bug types could not be read, so only work items of type Bug count as Bugs.", notes.reads),
     optional(() => wit.getWorkItem(planId, undefined, undefined, undefined, WITH_RELATIONS), null, "The work items linked to the plan could not be read.", notes.reads),
     optional(() => readAnalytics(analyticsBase(collection), project, info, today), null, "The trend could not be read from Analytics, so it is left out.", notes.reads),
-    optional(() => readDoc(SETTINGS, String(planId)), null, "The plan's saved exit criteria could not be read, so the default criteria apply.", notes.settings),
-    optional(() => readDoc(SIGNOFFS, String(planId)), null, "The plan's sign-offs could not be read.", notes.signoffs),
+    optional(() => readEntries(wit, project, planId), null, "The record of the plan's work item could not be read.", unsaid),
+    optional(() => readDoc(SETTINGS, String(planId)), null, "The stored exit criteria could not be read.", unsaid),
+    optional(() => readDoc(SIGNOFFS, String(planId)), null, "The stored sign-offs could not be read.", unsaid),
   ])
 
   // The work items linked to the plan are read with their links, since a Bug that is a child of one
@@ -341,28 +387,26 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   const bugStatesBefore = await optional(async () => statesBeforeOf(await workItems(bugIds, ids => wit.getWorkItems(ids, undefined, ["System.State"], since, undefined, OMIT_MISSING))),
     null, "The Bugs' states of yesterday could not be read.", notes.reads)
 
-  const settings = readPlanSettings(savedSettings)
-  notes.settings.push(...settings.problems)
-  const signoffs = readSignoffs(savedSignoffs)
-  notes.signoffs.push(...signoffs.problems)
   notes.reads = [...new Set(notes.reads)]
 
-  const states = [...bugTypes.states]
-  for (const name of [...bugs, ...underTest].map(b => b.state).concat(settings.settings.readyForRetest)) if (name && !states.includes(name)) states.push(name)
-
-  return {
+  const data: Loaded = {
     project,
     collectionUrl: collection,
     plans,
-    facts: { plan: info, suites, points, results, bugs, underTest, bugStatesBefore, trend, tasks: tasksOf(linked), signoffs: signoffs.signoffs },
-    settings: settings.settings,
-    settingsEtag: etagOf(savedSettings),
-    states,
+    facts: { plan: info, suites, points, results, bugs, underTest, bugStatesBefore, trend, tasks: tasksOf(linked), signoffs: [] },
+    settings: DEFAULT_SETTINGS,
+    entries: null,
+    criteriaRev: null,
+    stored: { settings: storedSettings, signoffs: storedSignoffs },
+    states: [...bugTypes.states],
     notes,
     since: since.toISOString(),
     today,
     readAt,
   }
+  applyRecord(data, onRecord?.entries ?? null)
+  for (const name of [...bugs, ...underTest].map(b => b.state).concat(data.settings.readyForRetest)) if (name && !data.states.includes(name)) data.states.push(name)
+  return data
 }
 
 // Reads a plan and draws it, as src/loading.ts says. A page already drawn stays on screen while it
@@ -392,7 +436,7 @@ function view(data: Loaded): PageView {
     tab,
     plans: data.plans,
     planFind,
-    notes: [...data.notes.settings, ...data.notes.signoffs, ...data.notes.reads],
+    notes: [...data.notes.record, ...data.notes.reads],
     workItemUrl: itemUrl(data),
     projectUrl: projectUrl(data),
     viewer: SDK.getUser().displayName ?? "",
@@ -468,27 +512,41 @@ async function saveCriteria(form: HTMLFormElement): Promise<void> {
   saving = true
   busy(form, "Saving")
   const data = loaded
-  const id = String(data.facts.plan.id)
-  let recorded = false
+  const entry = criteriaEntry(settings)
+  let step: "reading" | "recording" = "reading"
   try {
-    // A save over criteria someone else saved meanwhile stops here, before the work item records it.
-    const latest = await readDoc(SETTINGS, id)
-    if (etagOf(latest) !== data.settingsEtag) return takeNewer(data, draft, latest, [THEIRS])
-    try {
-      await recordOnPlan(data, criteriaEntry(settings))
-    } catch (error) {
-      return drawEditor(draft, [`The exit criteria were not saved, because the plan's work item could not record the change: ${messageOf(error)}`])
+    // Each try reads the record afresh. A save over criteria someone else changed meanwhile stops
+    // before the work item records it, and the work item refuses the entry when it changed after the read.
+    for (let tries = 1; ; tries++) {
+      step = "reading"
+      const read = await readRecordNow(data)
+      const latest = readRecord(read.entries)
+      if (latest.criteriaRev !== data.criteriaRev) {
+        // Criteria the same as these, such as a save whose answer came too late, need no second entry.
+        if (criteriaEntry(latest.settings) === entry) {
+          applyRecord(data, read.entries)
+          break
+        }
+        return takeNewer(data, draft, read.entries, [THEIRS])
+      }
+      step = "recording"
+      try {
+        applyRecord(data, await recordOnPlan(data, entry, read))
+        break
+      } catch (error) {
+        // A refused entry is tried again when the work item changed since the read for another reason.
+        const now = await readRecordNow(data).catch(() => null)
+        if (tries < 3 && now && now.rev !== read.rev) continue
+        throw error
+      }
     }
-    recorded = true
-    const saved = await writeDoc(SETTINGS, { id, ...settings }, data.settingsEtag)
-    data.settings = settings
-    data.settingsEtag = etagOf(saved)
-    data.notes.settings = []
     draw('[data-action="edit"]')
   } catch (error) {
-    const lead = recorded ? ["The plan's work item recorded the change, but the exit criteria were not saved."] : []
-    if (isConflict(error)) takeNewer(data, draft, await readDoc(SETTINGS, id).catch(() => null), [...lead, THEIRS])
-    else drawEditor(draft, [...lead, `The exit criteria were not saved: ${messageOf(error)}`])
+    const why = messageOf(error)
+    drawEditor(draft, [{
+      reading: `The exit criteria were not saved, because the record of the plan's work item could not be read: ${why}`,
+      recording: `The exit criteria were not saved, because the plan's work item could not record the change: ${why}`,
+    }[step]])
   } finally {
     saving = false
   }
@@ -496,10 +554,9 @@ async function saveCriteria(form: HTMLFormElement): Promise<void> {
 
 const THEIRS = "Someone else saved this plan's exit criteria while you edited them. Save again to replace theirs with yours, or cancel to see theirs."
 
-// Takes the criteria someone else saved, so a second save replaces them knowingly.
-function takeNewer(data: Loaded, draft: CriteriaDraft, newer: unknown, problems: string[]): void {
-  data.settings = readPlanSettings(newer).settings
-  data.settingsEtag = etagOf(newer)
+// Takes the record with the criteria someone else saved, so a second save replaces them knowingly.
+function takeNewer(data: Loaded, draft: CriteriaDraft, entries: RecordEntry[], problems: string[]): void {
+  applyRecord(data, entries)
   drawEditor(draft, problems)
 }
 
@@ -516,43 +573,13 @@ async function signOff(form: HTMLFormElement): Promise<void> {
   saving = true
   busy(form, "Signing off")
   const data = loaded
-  const signoff = made.signoff
-  const id = String(data.facts.plan.id)
-  let step: "reading" | "recording" | "saving" = "reading"
   try {
-    // Each try reads the record afresh, so a sign-off made by someone else meanwhile is kept.
-    for (let tries = 1; ; tries++) {
-      const saved = await readDoc(SIGNOFFS, id)
-      const record = addSignoff(saved, signoff)
-      if (!record) throw new Error("the saved sign-offs are from a newer version of this page.")
-      // The plan's work item records the sign-off once, after the record here is known to be readable.
-      if (step === "reading") {
-        step = "recording"
-        await recordOnPlan(data, signoffEntry(signoff))
-        step = "saving"
-      }
-      try {
-        // Shows the record as written: the save's answer turns each time into a Date.
-        await writeDoc(SIGNOFFS, { id, ...record }, etagOf(saved))
-        const read = readSignoffs(record)
-        data.facts.signoffs = read.signoffs
-        data.notes.signoffs = read.problems
-        break
-      } catch (error) {
-        if (tries < 3 && isConflict(error)) continue
-        throw error
-      }
-    }
+    // Each sign-off is an entry of its own, so one made by someone else meanwhile is kept too.
+    applyRecord(data, await recordOnPlan(data, signoffEntry(made.signoff)))
     signoffDraft = undefined
     draw('[data-action="print"]')
   } catch (error) {
-    const why = messageOf(error)
-    const problem = {
-      reading: `The sign-off was not saved: ${why}`,
-      recording: `The sign-off was not saved, because the plan's work item could not record it: ${why}`,
-      saving: `The plan's work item recorded the sign-off, but the page could not save it: ${why}`,
-    }[step]
-    signoffDraft = { role, note, problems: [problem] }
+    signoffDraft = { role, note, problems: [`The sign-off was not saved, because the plan's work item could not record it: ${messageOf(error)}`] }
     draw('[name="role"]')
   } finally {
     saving = false

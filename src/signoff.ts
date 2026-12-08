@@ -1,6 +1,7 @@
-// The sign-off record of a plan: who signed off, when, at what verdict, on what counts and with how
-// many outcomes waiting for review. Saved once per plan in the extension's data storage. Pure: no SDK,
-// no DOM, no clock.
+// A sign-off of a plan: who signed off, when, at what verdict, on what counts and with how many
+// outcomes waiting for review. The plan's work item keeps each one (src/record.ts). Versions before 2.0
+// also kept them in the extension's data storage, which the page now only reads. Pure: no SDK, no DOM,
+// no clock.
 
 import type { GoNoGo } from "./gonogo"
 import { passPercent, type Counts } from "./model"
@@ -17,12 +18,6 @@ export interface Signoff {
   // The outcomes waiting for review when it was made. A sign-off saved before 1.3.0 has none.
   review?: Waiting
   note: string
-}
-
-// The saved record. It may hold a sign-off this page cannot read, which it keeps as it is.
-export interface SignoffRecord {
-  version: 1
-  signoffs: unknown[]
 }
 
 export const MAX_ROLE = 100
@@ -113,12 +108,4 @@ export function readSignoffs(raw: unknown): { signoffs: Signoff[]; problems: str
     else problems.push(`Sign-off ${i + 1} cannot be read, so it is left out.`)
   })
   return { signoffs, problems }
-}
-
-// The saved record with the sign-off added at its end, keeping every saved item as it is, or null
-// when the record is from a newer version of the page and must not be written over.
-export function addSignoff(saved: unknown, signoff: Signoff): SignoffRecord | null {
-  const r = saved && typeof saved === "object" ? (saved as Record<string, unknown>) : {}
-  if (typeof r.version === "number" && r.version > 1) return null
-  return { version: 1, signoffs: [...(Array.isArray(r.signoffs) ? r.signoffs : []), signoff] }
 }
