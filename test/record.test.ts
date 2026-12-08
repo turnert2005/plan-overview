@@ -181,6 +181,11 @@ describe("the entries of a plan's work item", () => {
       { rev: 3, at: "2026-12-03T08:00:00.000Z", by: "Reviewer C", html: "<p>Again.</p>" },
     ])
   })
+
+  it("gives no time to a revision with no time of its change, since the time it was replaced is not when it was made", () => {
+    const update = { id: 4, rev: 4, revisedBy: { displayName: "Reviewer D" }, revisedDate: "2026-12-05T09:00:00Z", fields: { "System.History": { newValue: "<p>Late.</p>" } } }
+    expect(entriesOf([update])).toEqual([{ rev: 4, at: "", by: "Reviewer D", html: "<p>Late.</p>" }])
+  })
 })
 
 describe("the entry a save just wrote", () => {

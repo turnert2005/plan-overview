@@ -203,12 +203,14 @@ export function entriesOf(updates: readonly unknown[]): RecordEntry[] {
   const entries: RecordEntry[] = []
   for (const u of updates) {
     if (!u || typeof u !== "object") continue
-    const update = u as { rev?: unknown; revisedBy?: unknown; revisedDate?: unknown; fields?: FieldUpdates }
+    const update = u as { rev?: unknown; revisedBy?: unknown; fields?: FieldUpdates }
     const html = update.fields?.["System.History"]?.newValue
     if (typeof update.rev !== "number" || typeof html !== "string" || !html.trim()) continue
     entries.push({
       rev: update.rev,
-      at: timeOf(update.fields?.["System.ChangedDate"]?.newValue) ?? timeOf(update.revisedDate) ?? "",
+      // The time of the change. An update's revisedDate is when a later revision replaced it, so it is
+      // never the time an entry was made, and with no time of the change the entry shows none.
+      at: timeOf(update.fields?.["System.ChangedDate"]?.newValue) ?? "",
       by: nameOf(update.revisedBy) ?? nameOf(update.fields?.["System.ChangedBy"]?.newValue) ?? "",
       html,
     })
