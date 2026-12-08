@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { caseRuns, countOutcomes, outcomeOf, passPercent, rollUpRuns, suiteRows, suiteTotals, withoutRollUps, type Point, type Result, type Suite } from "../src/model"
+import { caseRuns, countOutcomes, outcomeNameOf, outcomeOf, passPercent, rollUpRuns, suiteRows, suiteTotals, withoutRollUps, type Point, type Result, type Suite } from "../src/model"
 
 const SUITES: Suite[] = [
   { id: 1, name: "Release 4", parentId: null, requirementId: null },
@@ -46,6 +46,14 @@ describe("an outcome as Azure DevOps names it", () => {
     expect(outcomeOf("Blocked")).toBe("blocked")
     expect(outcomeOf("NotApplicable")).toBe("notApplicable")
     for (const name of ["Unspecified", "None", "NotExecuted", "InProgress", "Paused", "NotImpacted", "", undefined]) expect(outcomeOf(name)).toBe("notRun")
+  })
+
+  it("keeps the name of an outcome counted as failed that is not Failed itself, by name or by number", () => {
+    for (const name of ["Error", "Timeout", "Aborted", "Inconclusive", "Warning"]) expect(outcomeNameOf(name)).toBe(name)
+    expect(outcomeNameOf("inconclusive")).toBe("Inconclusive")
+    expect(outcomeNameOf(4)).toBe("Inconclusive")
+    expect(outcomeNameOf(5)).toBe("Timeout")
+    for (const name of ["Failed", "Passed", "Blocked", "NotApplicable", "NotExecuted", "constructor", "", undefined]) expect(outcomeNameOf(name)).toBeUndefined()
   })
 
   // The SDK's REST client asks for enumsAsNumbers, so a test point's outcome arrives as the number of

@@ -544,6 +544,17 @@ describe("the sections", () => {
     expect(none).toContain("No case tests a Bug that this plan did not find.")
   })
 
+  it("keeps the name of an outcome counted as failed, such as Inconclusive, in the retest queue", () => {
+    const facts = samplePlan()
+    const inconclusive = { ...facts, points: facts.points.map(p => (p.outcome === "failed" ? { ...p, outcomeName: "Inconclusive" } : p)) }
+    const html = draw(inconclusive)
+    const retest = sectionOf(html, "retest")
+    expect(retest).toContain('<span class="po-swatch po-failed"></span>Inconclusive</span>')
+    expect(retest).not.toContain('<span class="po-swatch po-failed"></span>Failed</span>')
+    expect(sectionOf(html, "needs")).toContain(", inconclusive. ")
+    expect(sectionOf(html, "needs")).not.toContain(", failed. ")
+  })
+
   it("lists the retest queue with the state that fills it", () => {
     const retest = sectionOf(page, "retest")
     expect(retest).toContain("Failed or blocked cases whose Bug is Resolved, ready for a retest. A Bug a test found is retested only on the configurations where it was found.")

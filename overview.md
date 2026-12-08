@@ -62,6 +62,7 @@ With nothing saved, the plan needs every Bug it found of severity 1 or 2, or wit
 An outcome waits for review while the band counts it as provisional.
 So a plan that has not been tested never reads Go, and neither does a plan with no point that applies, whose run row says nothing has run.
 A point left out by decision, marked Not applicable in Azure DevOps, counts toward no criterion and no pass rate.
+An Inconclusive, Timeout, Aborted, Error or Warning result counts as failed, and the retest queue, the outcomes waiting for review and Since yesterday show it by its own name.
 The pass rate counts each point not run, so it can differ from the Progress report in Test Plans, which counts only the points that ran, and the page says so under the bar.
 A Resolved Bug still holds the go-live until it is Closed.
 An Issue in a Basic project has no severity, so an open Issue holds it too.

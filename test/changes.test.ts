@@ -52,6 +52,13 @@ describe("the outcomes that changed since yesterday", () => {
     ])
   })
 
+  it("keeps the name of an outcome counted as failed, such as Inconclusive", () => {
+    const named = { ...result(10, 4, 104, "failed", "2026-12-02T15:00:00.000Z"), outcomeName: "Inconclusive" }
+    const before = { ...result(11, 4, 104, "failed", "2026-12-01T15:00:00.000Z"), outcomeName: "Timeout" }
+    expect(outcomeChanges([named], POINTS, SINCE)[0]).toMatchObject({ from: "notRun", to: "failed", toName: "Inconclusive" })
+    expect(outcomeChanges([before, result(12, 4, 104, "passed", "2026-12-02T15:00:00.000Z")], POINTS, SINCE)[0]).toMatchObject({ from: "failed", fromName: "Timeout", to: "passed" })
+  })
+
   it("leaves out a point run again with the same outcome", () => {
     expect(changes.some(c => c.pointId === 3)).toBe(false)
   })

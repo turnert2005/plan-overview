@@ -177,6 +177,15 @@ describe("suites and points", () => {
     ])
   })
 
+  it("keeps the name of an outcome counted as failed that is not Failed, such as Inconclusive", () => {
+    expect(pointsOf([
+      { id: 5, testSuite: { id: 2 }, testCaseReference: { id: 105, name: "Pay by card" }, results: { outcome: "Inconclusive" } },
+      { id: 6, testSuite: { id: 2 }, testCaseReference: { id: 106, name: "Pay by voucher" }, results: { outcome: 5 } },
+    ], 1).map(p => [p.outcome, p.outcomeName])).toEqual([["failed", "Inconclusive"], ["failed", "Timeout"]])
+    expect(resultsOf([{ id: 100002, testCase: { id: "105" }, outcome: "Inconclusive", completedDate: "2026-12-03T09:00:00Z" }], 12)[0]).toMatchObject({ outcome: "failed", outcomeName: "Inconclusive" })
+    expect("outcomeName" in resultsOf([{ id: 100003, testCase: { id: "105" }, outcome: "Failed", completedDate: "2026-12-03T09:00:00Z" }], 12)[0]).toBe(false)
+  })
+
   it("leaves out a point with no case", () => {
     expect(pointsOf([{ id: 4, testSuite: { id: 2 }, results: { outcome: "passed" } }], 1)).toEqual([])
   })

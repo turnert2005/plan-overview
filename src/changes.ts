@@ -12,6 +12,9 @@ export interface OutcomeChange {
   from: Outcome
   // The outcome of its latest result since.
   to: Outcome
+  // The own names of those outcomes when counted as failed but not Failed, such as Inconclusive.
+  fromName?: string
+  toName?: string
   // When that latest result was completed, and its run and its id, so the page can link to it.
   at: string
   runId: number
@@ -55,8 +58,14 @@ export function outcomeChanges(results: readonly Result[], points: readonly Poin
     const own = byPoint.get(p.id) ?? []
     const now = latest(own.filter(r => r.completed >= since))
     if (!now) continue
-    const from = latest(own.filter(r => r.completed < since))?.outcome ?? "notRun"
-    if (from !== now.outcome) changes.push({ pointId: p.id, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, from, to: now.outcome, at: now.completed, runId: now.runId, resultId: now.id })
+    const before = latest(own.filter(r => r.completed < since))
+    const from = before?.outcome ?? "notRun"
+    if (from === now.outcome) continue
+    changes.push({
+      pointId: p.id, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, from, to: now.outcome,
+      ...(before?.outcomeName ? { fromName: before.outcomeName } : {}), ...(now.outcomeName ? { toName: now.outcomeName } : {}),
+      at: now.completed, runId: now.runId, resultId: now.id,
+    })
   }
   return changes.sort((a, b) => (a.at === b.at ? a.pointId - b.pointId : a.at > b.at ? -1 : 1))
 }

@@ -3,7 +3,7 @@
 // objects, and each one leaves out what it cannot read rather than guess.
 
 import { severityOf } from "./gonogo"
-import { outcomeOf, type Bug, type LinkedItem, type OtherItem, type Person, type PlanChoice, type PlanInfo, type Point, type Result, type StateCategory, type Suite } from "./model"
+import { outcomeNameOf, outcomeOf, type Bug, type LinkedItem, type OtherItem, type Person, type PlanChoice, type PlanInfo, type Point, type Result, type StateCategory, type Suite } from "./model"
 import { dayIn } from "./words"
 
 type When = Date | string | null | undefined
@@ -159,6 +159,7 @@ export function pointsOf(points: readonly PointLike[], suiteId: number): Point[]
       configuration: p.configuration?.name ?? "",
       tester: personOf(p.tester),
       outcome: outcomeOf(p.results?.outcome),
+      ...named(p.results?.outcome),
     }]
   })
 }
@@ -179,6 +180,12 @@ export interface ResultLike {
 
 const unique = (ids: readonly number[]) => [...new Set(ids)]
 
+// The outcome's own name, as a field only when there is one, such as Inconclusive.
+function named(outcome: string | number | undefined): { outcomeName?: string } {
+  const name = outcomeNameOf(outcome)
+  return name ? { outcomeName: name } : {}
+}
+
 // Each result of a run with a case and a time. A result not yet completed counts from its start.
 export function resultsOf(results: readonly ResultLike[], runId: number): Result[] {
   return results.flatMap(r => {
@@ -192,6 +199,7 @@ export function resultsOf(results: readonly ResultLike[], runId: number): Result
       pointId: idOf(r.testPoint?.id),
       caseId,
       outcome: outcomeOf(r.outcome),
+      ...named(r.outcome),
       completed,
       configuration: r.configuration?.name ?? "",
       build: buildId === null ? null : { id: buildId, number: r.build?.name?.trim() || String(buildId) },

@@ -20,6 +20,8 @@ export interface RetestRow {
   title: string
   configuration: string
   outcome: Outcome
+  // The outcome's own name when it is counted as failed but is not Failed, such as Inconclusive.
+  outcomeName?: string
   // The point's Bugs in the ready-for-retest state.
   bugs: Bug[]
   owner: Person | null
@@ -118,7 +120,7 @@ export function retestQueue(points: readonly Point[], bugs: readonly Bug[], read
   const rows: RetestRow[] = []
   for (const p of points.filter(isHeld)) {
     const ready = bugs.filter(b => sameState(b.state, readyForRetest) && isPointsBug(b, p, pinned))
-    if (ready.length) rows.push({ caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, outcome: p.outcome, bugs: ready, owner: p.tester })
+    if (ready.length) rows.push({ caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, outcome: p.outcome, ...(p.outcomeName ? { outcomeName: p.outcomeName } : {}), bugs: ready, owner: p.tester })
   }
   return rows
 }

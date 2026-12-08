@@ -26,6 +26,8 @@ export interface Point {
   configuration: string
   tester: Person | null
   outcome: Outcome
+  // The name Azure DevOps gives an outcome counted as failed that is not Failed, such as Inconclusive.
+  outcomeName?: string
 }
 
 // One result of one test run.
@@ -35,6 +37,8 @@ export interface Result {
   pointId: number | null
   caseId: number
   outcome: Outcome
+  // The name Azure DevOps gives an outcome counted as failed that is not Failed, such as Inconclusive.
+  outcomeName?: string
   // When the result was completed, as an ISO 8601 time in UTC as toISOString writes it, so two
   // times compare as strings.
   completed: string
@@ -136,6 +140,15 @@ const FAILED = new Set(["failed", "error", "timeout", "aborted", "inconclusive",
 
 // The names of the Outcome enum of azure-devops-extension-api/TestPlan, by number.
 const OUTCOME_NAMES = ["Unspecified", "None", "Passed", "Failed", "Inconclusive", "Timeout", "Aborted", "Blocked", "NotExecuted", "Warning", "Error", "NotApplicable", "Paused", "InProgress", "NotImpacted"]
+
+// The outcomes counted as failed that keep their own name in lists, by the key outcomeOf reads.
+const FAILED_NAMES = new Map([["error", "Error"], ["timeout", "Timeout"], ["aborted", "Aborted"], ["inconclusive", "Inconclusive"], ["warning", "Warning"]])
+
+// The name of an outcome counted as failed that is not Failed itself, such as Inconclusive, so a list
+// can show it while the counts sort it as failed. Nothing for any other outcome.
+export function outcomeNameOf(name: string | number | undefined): string | undefined {
+  return FAILED_NAMES.get((typeof name === "number" ? OUTCOME_NAMES[name] ?? "" : name ?? "").toLowerCase())
+}
 
 // Sorts an outcome as Azure DevOps names it, or as the number of its enum, into the five the page
 // shows. A result that never ran, is running or is paused counts as not run.

@@ -14,6 +14,8 @@ export interface WaitingPoint {
   title: string
   configuration: string
   outcome: "passed" | "failed" | "blocked"
+  // The outcome's own name when it is counted as failed but is not Failed, such as Inconclusive.
+  outcomeName?: string
 }
 
 export interface Waiting {
@@ -56,7 +58,7 @@ export function waitingPoints(points: readonly Point[], results: readonly Result
   const byPoint = resultsByPoint(points, results)
   return points.filter(isReviewable)
     .filter(p => isPendingReview(latestResult(byPoint.get(p.id) ?? [])?.comment ?? ""))
-    .map(p => ({ pointId: p.id, suiteId: p.suiteId, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, outcome: p.outcome }))
+    .map(p => ({ pointId: p.id, suiteId: p.suiteId, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, outcome: p.outcome, ...(p.outcomeName ? { outcomeName: p.outcomeName } : {}) }))
 }
 
 // How many points passed, failed or were blocked, and how many of those wait for review, by outcome.

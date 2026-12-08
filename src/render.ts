@@ -183,7 +183,9 @@ const heads = (...names: string[]) => names.map(n => `<th scope="col">${n}</th>`
 
 const empty = (text: string) => `<p class="po-empty">${text}</p>`
 
-const outcomeTag = (outcome: Outcome) => `<span class="po-tag"><span class="po-swatch ${OUTCOME_CLASS[outcome]}"></span>${OUTCOME_WORDS[outcome]}</span>`
+// An outcome's words: its own name when it has one, such as Inconclusive, or else the one of the five.
+const outcomeWords = (outcome: Outcome, name?: string) => esc(name ?? OUTCOME_WORDS[outcome])
+const outcomeTag = (outcome: Outcome, name?: string) => `<span class="po-tag"><span class="po-swatch ${OUTCOME_CLASS[outcome]}"></span>${outcomeWords(outcome, name)}</span>`
 
 const ICON_PATHS = { yes: "M4.6 8.4l2.2 2.2 4.6-4.9", no: "M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8", closed: "M4.8 8h6.4" }
 
@@ -417,7 +419,7 @@ function waitingHtml(d: Draw): string {
   if (!o.waiting.length) return ""
   if (o.waiting.length > WAITING_LISTED) return d.cases ? `<p class="po-review-more">${filterButton("waiting", "Show the cases with an outcome waiting for review", "Show their cases")}</p>` : ""
   const many = o.configurations.length > 1
-  const items = o.waiting.map(w => `<li>${link(d.url(w.caseId), w.title)}${many ? ` on ${configuration(w.configuration)}` : ""}, ${OUTCOME_WORDS[w.outcome].toLowerCase()}</li>`)
+  const items = o.waiting.map(w => `<li>${link(d.url(w.caseId), w.title)}${many ? ` on ${configuration(w.configuration)}` : ""}, ${outcomeWords(w.outcome, w.outcomeName).toLowerCase()}</li>`)
   return `<ul class="po-waiting">${items.join("")}</ul>`
 }
 
@@ -491,7 +493,7 @@ const bugRefs = (bugs: readonly { id: number }[], d: Draw) => bugs.map(b => link
 
 function retestItem(row: RetestRow, d: Draw): string {
   const ready = `${bugRefs(row.bugs, d)} ${row.bugs.length === 1 ? "is" : "are"} ${esc(d.o.settings.readyForRetest)}`
-  return item(link(d.url(row.caseId), row.title), [`${configuration(row.configuration)}, ${OUTCOME_WORDS[row.outcome].toLowerCase()}. ${ready}.`], [row.owner])
+  return item(link(d.url(row.caseId), row.title), [`${configuration(row.configuration)}, ${outcomeWords(row.outcome, row.outcomeName).toLowerCase()}. ${ready}.`], [row.owner])
 }
 
 function waitsWords(w: WaitsOn, d: Draw): string {
@@ -704,7 +706,7 @@ function retestBody(d: Draw): string {
   const intro = `<p class="po-intro">Failed or blocked cases ${whose}. A Bug a test found is retested only on the configurations where it was found.</p>`
   if (!o.retest.length) return intro + noRetest(o)
   const rows = o.retest.map(r =>
-    `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${configuration(r.configuration)}</td><td>${outcomeTag(r.outcome)}</td>` +
+    `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${configuration(r.configuration)}</td><td>${outcomeTag(r.outcome, r.outcomeName)}</td>` +
     `<td>${r.bugs.map(b => `${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span>`).join("<br>")}</td><td>${who(r.owner)}</td></tr>`)
   return intro + table(heads("Case", "Configuration", "Outcome", "Bug", "Tester"), rows)
 }
@@ -752,7 +754,7 @@ function sinceBody(d: Draw): string {
   const changed = sinceRows(d, o.outcomeChanges, "latest")
   const outcomes = o.outcomeChanges.length
     ? changed.more + table(heads("Case", "Configuration", "Was", "Now", "When"), changed.shown.map(c =>
-      `<tr><td>${link(d.url(c.caseId), c.title)}</td><td>${configuration(c.configuration)}</td><td>${outcomeTag(c.from)}</td><td>${outcomeTag(c.to)}</td>` +
+      `<tr><td>${link(d.url(c.caseId), c.title)}</td><td>${configuration(c.configuration)}</td><td>${outcomeTag(c.from, c.fromName)}</td><td>${outcomeTag(c.to, c.toName)}</td>` +
       `<td>${projectLink(v.projectUrl, PATHS.result(c.runId, c.resultId), timeWords(c.at, locale, v.timeZone))}</td></tr>`))
     : empty("No point's outcome changed.")
   const moved = sinceRows(d, o.bugChanges ?? [], "first")
