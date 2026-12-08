@@ -14,4 +14,9 @@ describe("the listing", () => {
     expect(listing).toContain("Azure DevOps grants the scope **Work items (read and write)** for every work item you can edit, not only the plan's.")
     expect(listing).toContain("It writes to work items only to add those Discussion entries to the plan's own work item.")
   })
+
+  it("says the extension runs on Azure DevOps Services only, as the manifest targets", () => {
+    expect(manifest.targets).toEqual([{ id: "Microsoft.VisualStudio.Services.Cloud" }])
+    expect(listing).toContain("It runs on Azure DevOps Services only, not on Azure DevOps Server.")
+  })
 })
