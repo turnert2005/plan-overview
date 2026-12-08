@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest"
 import { DEFAULT_SETTINGS, defaultsFor, type PlanSettings } from "../src/gonogo"
 import type { Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
-import { ANY_CASE, caseTable, pageHtml, PLAN_FIND_FROM, planMatchWords, planOptionsHtml, plansMatching, SECTIONS, TABS, verdictLine, verdictNews, type CaseFilter, type PageView, type TabId } from "../src/render"
+import { ANY_CASE, caseTable, pageHtml, PLAN_FIND_FROM, planMatchWords, planOptionsHtml, plansMatching, SECTIONS, tabHash, tabOfHash, TABS, verdictLine, verdictNews, type CaseFilter, type PageView, type TabId } from "../src/render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "../src/sample"
 import { escapeHtml } from "../src/words"
 
@@ -816,6 +816,19 @@ describe("links into Azure DevOps", () => {
 })
 
 describe("the tab view", () => {
+  it("keeps the tab in the URL's hash, so a reload, a shared link and back and forward open it", () => {
+    for (const tab of TABS) {
+      expect(tabHash(tab)).toBe(`tab=${tab}`)
+      expect(tabOfHash(tabHash(tab))).toBe(tab)
+      expect(tabOfHash(`#${tabHash(tab)}`)).toBe(tab)
+    }
+    expect(tabOfHash("x=1&tab=bugs")).toBe("bugs")
+    expect(tabOfHash("tab=nothing")).toBeNull()
+    expect(tabOfHash("bugs")).toBeNull()
+    expect(tabOfHash("")).toBeNull()
+    expect(tabOfHash(undefined)).toBeNull()
+  })
+
   it("has a Summary tab and one tab for each section, with one selected, and every tab controls the panel", () => {
     for (const tab of TABS) {
       const html = draw(samplePlan(), { layout: "tabs", tab })

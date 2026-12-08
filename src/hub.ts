@@ -28,7 +28,7 @@ import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
 import { allPages, answered, pacedFetch, READS_AT_ONCE, runProgressWords, runResults, tracked, waitWords, whileAnswering } from "./reads"
 import {
-  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, TABS, tabsOf, trendFigure, verdictLine, verdictNews,
+  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, tabHash, tabOfHash, TABS, tabsOf, trendFigure, verdictLine, verdictNews,
   type CaseFilter, type Layout, type PageView, type SectionId, type TabId, type VerdictSeen,
 } from "./render"
 import { entriesOf, readRecord, storedNotices, writtenEntry, type PlanRecord, type RecordEntry } from "./record"
@@ -231,6 +231,37 @@ async function queryValues(): Promise<Record<string, string>> {
   } catch {
     return {}
   }
+}
+
+// The tab the host's URL holds. Each tab the viewer picks goes in as a new history entry, so back
+// and forward step through the tabs, while a move with the arrow keys only replaces the entry.
+let tabInUrl: TabId = "summary"
+
+async function hashValue(): Promise<string> {
+  try {
+    return (await (await navigation()).getHash()) ?? ""
+  } catch {
+    return ""
+  }
+}
+
+function keepTabInUrl(replace: boolean): void {
+  if (layout !== "tabs" || tab === tabInUrl) return
+  tabInUrl = tab
+  const hash = tabHash(tab)
+  void navigation()
+    .then(nav => (replace ? nav.replaceHash(hash) : nav.setHash(hash)))
+    .catch((error: unknown) => console.warn("Test Plan Overview could not put the tab in the URL.", error))
+}
+
+// Opens the tab the URL holds after back or forward. It asks the host for the hash as it is now, so
+// the echo of a tab picked a moment ago cannot open that tab again over a newer one.
+async function followTabInUrl(): Promise<void> {
+  const next = tabOfHash(await hashValue()) ?? "summary"
+  tabInUrl = next
+  if (next === tab) return
+  tab = next
+  if (layout === "tabs") draw()
 }
 
 async function keepPlanInUrl(planId: number): Promise<void> {
@@ -718,9 +749,10 @@ async function readView(): Promise<Layout> {
 
 // ---- Controls ----
 
-function showTab(next: TabId): void {
+function showTab(next: TabId, replace = false): void {
   tab = next
   draw(`#po-tab-${next}`)
+  keepTabInUrl(replace)
 }
 
 // Takes the viewer to a section's heading, which holds the focus until the viewer moves on.
@@ -745,6 +777,7 @@ function showCases(outcome: CaseFilter["outcome"]): void {
   opened.add("cases")
   if (layout === "tabs") tab = "outcomes"
   draw()
+  keepTabInUrl(false)
   const filter = root().querySelector<HTMLElement>('[data-cases="outcome"]')
   filter?.scrollIntoView({ block: "start" })
   filter?.focus({ preventScroll: true })
@@ -896,7 +929,7 @@ function onKeyDown(event: KeyboardEvent): void {
   const next = moves[event.key]
   if (next === undefined) return
   event.preventDefault()
-  showTab(tabs[next])
+  showTab(tabs[next], true)
 }
 
 async function main(): Promise<void> {
@@ -913,8 +946,12 @@ async function main(): Promise<void> {
   page.addEventListener("toggle", onToggle, true)
   page.addEventListener("submit", onSubmit)
   document.addEventListener("keydown", onKeyDown)
-  const [view, query] = await Promise.all([readView(), queryValues()])
+  const [view, query, hash] = await Promise.all([readView(), queryValues(), hashValue()])
   layout = view
+  tab = tabInUrl = tabOfHash(hash) ?? "summary"
+  void navigation()
+    .then(nav => nav.onHashChanged(() => void followTabInUrl()))
+    .catch((error: unknown) => console.warn("Test Plan Overview could not follow the URL's hash.", error))
   linkProblem = planLinkProblemOf(query)
   const first = plans.load(planIdOf(query))
   await Promise.race([first, new Promise(resolve => setTimeout(resolve, SHOW_PAGE_AFTER_MS))])

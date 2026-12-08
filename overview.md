@@ -42,7 +42,8 @@ Refresh keeps the page on screen, where it was, while it reads the plan again.
 
 Select **Tabs** for a Summary tab with the verdict and what is needed, and one tab per section.
 The page remembers each viewer's choice of view.
-The link keeps the plan, so a shared link opens the same plan.
+The link keeps the plan and the tab, so a shared link opens the same plan on the same tab.
+Back and forward in the browser step through the tabs a viewer picked.
 The plan picker lists active plans first, and in a project with many plans a box finds one by name or id.
 
 ## Set the exit criteria

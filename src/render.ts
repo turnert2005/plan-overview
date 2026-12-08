@@ -34,6 +34,14 @@ export const TABS: readonly TabId[] = ["summary", ...SECTIONS.map(s => s.id)]
 
 export const isTabId = (value: unknown): value is TabId => typeof value === "string" && (TABS as readonly string[]).includes(value)
 
+// The hash of the host's URL that holds a tab, and the tab a hash holds, so that a reload, a shared
+// link and the browser's back and forward each open the tab the viewer had.
+export const tabHash = (id: TabId) => `tab=${id}`
+export function tabOfHash(hash: unknown): TabId | null {
+  const value = typeof hash === "string" ? new URLSearchParams(hash.replace(/^#/, "")).get("tab") : null
+  return isTabId(value) ? value : null
+}
+
 // The sections a plan shows. Builds and configurations is left out when every result is in one build,
 // or in none, and every point is on one configuration, since its tables would only repeat the outcomes.
 function sectionsOf(o: Overview): SectionId[] {
