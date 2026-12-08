@@ -71,6 +71,7 @@ A plan whose criteria were saved before 2.0 keeps them as saved, so its Bug crit
 A Bug is a work item whose type is in the project's Bug category.
 The page names each by its own type, so an Issue in a Basic project reads as Issue 68.
 It counts as Closed when its state is in the Completed or Removed category of its type.
+A Bug from another project takes the category its own project gives its state.
 A Bug holds the go-live only when a test result of this plan is associated with it, or when its parent is a work item linked to the plan.
 A Bug that the cases test or relate to, such as a fix delivered as a Bug or a defect found in production, is listed under test and does not hold it.
 When a case that fails tests such a Bug and the Bug would hold the go-live, the verdict band warns of it.

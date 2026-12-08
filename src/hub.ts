@@ -16,7 +16,8 @@ import { WorkItemTrackingRestClient, type WorkItem } from "azure-devops-extensio
 
 import {
   analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, isDarkBackground, linkedIdsOf, localDay, mapLimit, othersOf, planChoices, planIdOf, planLinkProblemOf,
-  planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, statesBeforeOf, suitesOf, tasksOf, testLinksOf, trendUrl, underTestOf, unreadOf, type StateCategories,
+  otherProjectTypesOf, planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, statesBeforeOf, suitesOf, tasksOf, testLinksOf, trendUrl, underTestOf, unreadOf,
+  type OtherCategories, type StateCategories,
 } from "./adapt"
 import { criteriaEntry, historyPatch, signoffEntry, withdrawalEntry } from "./audit"
 import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaDraft } from "./editor"
@@ -343,6 +344,26 @@ async function readBugTypes(project: string): Promise<{ types: Set<string>; cate
   return { types: new Set(types), categories, states }
 }
 
+// The category of each state of the Bug types in each other project a Bug comes from. A type whose
+// states could not be read is left out, so its states are guessed from their names.
+async function readOtherCategories(wanted: ReadonlyMap<string, ReadonlySet<string>>): Promise<OtherCategories> {
+  const wit = tracked(getClient(WorkItemTrackingRestClient))
+  const read = new Map<string, StateCategories>()
+  await Promise.all([...wanted].map(async ([project, types]) => {
+    const categories = new Map<string, Map<string, string>>()
+    read.set(project, categories)
+    await Promise.all([...types].map(async type => {
+      try {
+        const list = await wit.getWorkItemTypeStates(project, type)
+        categories.set(type, new Map(list.map(s => [s.name, s.category])))
+      } catch (error) {
+        console.warn(`Test Plan Overview could not read the states of ${type} in another project.`, error)
+      }
+    }))
+  }))
+  return read
+}
+
 async function readAnalytics(base: string, project: string, plan: { id: number; startDate: string | null }, today: string): Promise<TrendDay[]> {
   const token = await SDK.getAccessToken()
   const apply = trendApply(plan.id, trendStart(plan.startDate, today), today)
@@ -431,8 +452,10 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   const under = childrenOf(linked ?? [])
   const candidateIds = bugIdsOf(caseLinks, results, under)
   const candidates = await workItems(candidateIds, ids => wit.getWorkItems(ids, undefined, undefined, undefined, undefined, OMIT_MISSING))
-  const bugs = bugsOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under, TIME_ZONE)
-  const underTest = underTestOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under, TIME_ZONE)
+  // A Bug from another project takes the category its own project gives its state.
+  const elsewhere = await readOtherCategories(otherProjectTypesOf(candidates, bugTypes.types, project))
+  const bugs = bugsOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under, TIME_ZONE, elsewhere)
+  const underTest = underTestOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under, TIME_ZONE, elsewhere)
   const others = othersOf(candidates, bugTypes.types, results)
   // Each work item a read asked for and did not get, which was deleted or which this viewer may not
   // read, so another viewer may see a different verdict. A read that failed whole has its own note.

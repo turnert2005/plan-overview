@@ -300,6 +300,25 @@ export function bugStatesOf(types: Iterable<string>, categories: StateCategories
   return states
 }
 
+// The category of each state of the Bug types of each project other than the plan's that a Bug comes
+// from, by the project's name. A project with no categories could not be read, so its states are
+// guessed from their names.
+export type OtherCategories = ReadonlyMap<string, StateCategories>
+
+// The Bug types to read in each project other than the plan's that the work items given come from, by
+// the project's name, so each Bug's state takes the category its own project gives it.
+export function otherProjectTypesOf(items: readonly (WorkItemLike | null)[], bugTypes: ReadonlySet<string>, home: string): Map<string, Set<string>> {
+  const wanted = new Map<string, Set<string>>()
+  for (const item of items) {
+    const fields = item?.fields ?? {}
+    const project = textField(fields["System.TeamProject"])
+    const type = textField(fields["System.WorkItemType"])
+    if (!project || project.toLowerCase() === home.toLowerCase() || !bugTypes.has(type)) continue
+    wanted.set(project, (wanted.get(project) ?? new Set()).add(type))
+  }
+  return wanted
+}
+
 type BugReader = (
   items: readonly (WorkItemLike | null)[],
   bugTypes: ReadonlySet<string>,
@@ -308,6 +327,7 @@ type BugReader = (
   results: readonly Result[],
   under: ReadonlyMap<number, number>,
   timeZone: string,
+  elsewhere?: OtherCategories,
 ) => Bug[]
 
 // The Bugs among the work items, each with the cases of the plan linked to it: those that link it and
@@ -315,7 +335,7 @@ type BugReader = (
 // a result of this plan is associated with or a work item linked to the plan is the parent of, or the
 // others.
 function bugsWhere(found: boolean): BugReader {
-  return (items, bugTypes, categories, caseLinks, results, under, timeZone) => items.flatMap(item => {
+  return (items, bugTypes, categories, caseLinks, results, under, timeZone, elsewhere = new Map()) => items.flatMap(item => {
     const fields = item?.fields ?? {}
     const type = textField(fields["System.WorkItemType"])
     if (!item?.id || !bugTypes.has(type)) return []
@@ -329,7 +349,7 @@ function bugsWhere(found: boolean): BugReader {
       type,
       title: textField(fields["System.Title"]),
       state,
-      stateCategory: stateCategoryOf(type, state, categories),
+      stateCategory: stateCategoryOf(type, state, elsewhere.get(textField(fields["System.TeamProject"])) ?? categories),
       severity: severityOf(fields["Microsoft.VSTS.Common.Severity"]),
       assignedTo: personOf(fields["System.AssignedTo"]),
       targetDate: dayOf((fields["Microsoft.VSTS.Scheduling.TargetDate"] ?? fields["Microsoft.VSTS.Scheduling.DueDate"]) as When, timeZone),

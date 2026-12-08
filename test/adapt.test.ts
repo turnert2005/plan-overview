@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, othersOf,
-  personOf, planChoices, planIdOf, planInfoOf, planLinkProblemOf, pointsOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
+  otherProjectTypesOf, personOf, planChoices, planIdOf, planInfoOf, planLinkProblemOf, pointsOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
   testLinksOf, underTestOf, unreadOf,
 } from "../src/adapt"
 import type { Bug, Result } from "../src/model"
@@ -304,6 +304,27 @@ describe("Bugs", () => {
     const read = (timeZone: string) => bugsOf(items, new Set(["Bug"]), new Map(), new Map(), [results([83], 101)], new Map(), timeZone)[0].targetDate
     expect(read("America/Chicago")).toBe("2026-12-20")
     expect(read("Pacific/Auckland")).toBe("2026-12-21")
+  })
+
+  it("puts the state of a Bug from another project in the category that project gives it", () => {
+    // The plan's project has Verified as a state in progress, while the other project has it as Completed.
+    const home = new Map([["Bug", new Map([["Verified", "InProgress"]])]])
+    const elsewhere = new Map([["Other", new Map([["Bug", new Map([["Verified", "Completed"], ["Approved", "Proposed"]])]])], ["Unread", new Map()]])
+    const bug = (id: number, project: string, state: string) =>
+      ({ id, fields: { "System.WorkItemType": "Bug", "System.Title": `Bug ${id}`, "System.State": state, "System.TeamProject": project } })
+    const items = [bug(61, "Home", "Verified"), bug(62, "Other", "Verified"), bug(63, "Other", "Approved"), bug(64, "Unread", "Verified"), bug(65, "Unread", "Done")]
+    const found = [results([61, 62, 63, 64, 65], 101)]
+    const categories = bugsOf(items, new Set(["Bug"]), home, new Map(), found, new Map(), "UTC", elsewhere).map(b => [b.id, b.stateCategory])
+    expect(categories).toEqual([[61, "InProgress"], [62, "Completed"], [63, "Proposed"], [64, "InProgress"], [65, "Completed"]])
+    const tested = underTestOf([items[1]], new Set(["Bug"]), home, new Map([[62, [101]]]), [], new Map(), "UTC", elsewhere)
+    expect(tested.map(b => [b.id, b.stateCategory])).toEqual([[62, "Completed"]])
+  })
+
+  it("names the Bug types to read in each project other than the plan's that a Bug comes from", () => {
+    const item = (id: number, project: string, type: string) => ({ id, fields: { "System.WorkItemType": type, "System.TeamProject": project } })
+    const items = [item(61, "home", "Bug"), item(62, "Other", "Bug"), item(63, "Other", "Task"), item(64, "Other", "Defect"), item(65, "Third", "Bug"), item(66, "", "Bug"), null]
+    const wanted = otherProjectTypesOf(items, new Set(["Bug", "Defect"]), "Home")
+    expect([...wanted].map(([project, types]) => [project, [...types]])).toEqual([["Other", ["Bug", "Defect"]], ["Third", ["Bug"]]])
   })
 
   it("holds a Bug a result of this plan found, and lists apart the Bugs the cases only test or relate to", () => {
