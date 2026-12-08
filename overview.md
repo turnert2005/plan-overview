@@ -110,6 +110,7 @@ The page follows your Azure DevOps theme.
 - It sends no data anywhere else, and it has no telemetry.
 - It needs the scopes **Test management (read)**, **Work items (read and write)** and **Analytics (read)**.
 - It writes to work items only to add those Discussion entries to the plan's own work item.
+- Azure DevOps grants the scope **Work items (read and write)** for every work item you can edit, not only the plan's.
 
 ## Source
 
