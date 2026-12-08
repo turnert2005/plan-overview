@@ -79,6 +79,9 @@ The private copy has its own id, `plan-overview-dev`, and name, Test Plan Overvi
 It goes public only with `--public`.
 It reads the publish token from `.env`, as `.env.example` shows.
 
+GitHub runs the type check, the tests, the build and the package on each push to `main` and each pull request, as `.github/workflows/ci.yml` says.
+It never publishes.
+
 ## Provenance
 
 An independent implementation by Scott Turner, MIT license.

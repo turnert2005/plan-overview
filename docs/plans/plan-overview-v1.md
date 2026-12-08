@@ -307,7 +307,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 55 | Pick the ready-for-retest state from the project's Bug states, default it from the Resolved category, and warn when a saved state matches none, for P2-1 and P3-7. | Done 2026-12-08 in code, with its live check on plans 66, 95 and 72 waiting on the next dev copy. |
 | 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Done 2026-12-08 in code, with its live check of Defect 76 on plan 72 and with a second account waiting on the next dev copy. |
 | 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | In progress: the warning for linked Bugs is done 2026-12-08 in code, with its live check of Bug B4 on plan 45 waiting on the next dev copy, while the lock waits on where an organization default lives and the waiver waits on Scott. |
-| 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | Open. |
+| 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | In progress: the workflow that type checks, tests, builds and packages each push to main and each pull request is done 2026-12-08 in code and first runs when Scott lets the commits go up, while each version gets its tag at its release and branch protection waits on Scott. |
 | 59 | Propose to Scott how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Open. |
 | 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | Open. |
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which Scott runs. | Open. |
@@ -549,3 +549,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | The warning changes no verdict, and it says to associate the Bug with a failed result to count it. |
 | 2026-12-08 | The check before a sign-off and the printed sheet carry the same words, since a sign-off is where the risk matters. |
 | 2026-12-08 | The waiver needs a rule for which states close a Bug without a fix and a new entry form, so it goes to Scott before it is built. |
+| 2026-12-08 | The workflow pins each action to a commit, reads the repository with no write permission and keeps no credential after checkout. |
+| 2026-12-08 | The workflow never publishes, so the publish token never reaches GitHub. |
+| 2026-12-08 | Its steps passed on a fresh clone in a Linux container with Node 24, with 483 tests and a package of version 1.5.0. |
+| 2026-12-08 | A pushed tag is public, so each version's tag goes up with its release on Scott's word. |
