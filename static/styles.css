@@ -24,11 +24,14 @@ body,
 .po-theme {
   --po-passed: #257de0;
   --po-failed: #dc3c3d;
-  --po-blocked: #f2a600;
-  --po-notrun: #8a8a8a;
+  /* Each outcome color reaches 3 to 1 on a light page, and not run stays darker than not applicable. */
+  --po-blocked: #b57a00;
+  --po-notrun: #6b6b6b;
   /* A fill under white text: darker than failed, so a count on it reads at 5.2 to 1. */
   --po-alert: #c93636;
-  --po-na: rgba(var(--palette-neutral-20, 200, 200, 200), 1);
+  --po-na: #8f8f8f;
+  /* The amber of a warning, under dark text. */
+  --po-warn: #f2a600;
   --po-text: var(--text-primary-color, rgba(0, 0, 0, 0.9));
   --po-muted: var(--text-secondary-color, rgba(0, 0, 0, 0.55));
   --po-line: rgba(var(--palette-neutral-8, 234, 234, 234), 1);
@@ -43,9 +46,13 @@ body,
   --po-type: 13px;
 }
 
+/* A dark theme keeps the outcome colors it had before the light ones were darkened. */
 .po-dark {
   --po-passed: #338ced;
   --po-blocked: #d28e05;
+  --po-notrun: #8a8a8a;
+  --po-na: rgba(var(--palette-neutral-20, 200, 200, 200), 1);
+  --po-warn: #d28e05;
 }
 
 .po-status {
@@ -362,11 +369,11 @@ button[aria-disabled="true"] {
   stroke-linejoin: round;
 }
 
-/* The days past the end date, in the amber of a warning, with dark text that reads at 6 to 1 or more. */
+/* The days past the end date, in the amber of a warning, with dark text that reads at 5.9 to 1 or more. */
 .po-chip {
   padding: 2px 10px;
   border-radius: 12px;
-  background: var(--po-blocked);
+  background: var(--po-warn);
   color: #1f1f1f;
   font-size: var(--po-type);
   line-height: 18px;
