@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-06
+lastUpdated: 2026-12-07
 owner: Scott Turner
 ---
 
@@ -23,22 +23,22 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 2 | Who can install it | Scott, 2026-12-03: a public listing under the publisher `scott-turner`, as Sprint Timeline and Tall Text are. |
 | 3 | Views | Scott, 2026-12-03: a toggle between one scrolling page and tabs, opening in the one-page view. |
 | 4 | Where the view choice lives | Scott, 2026-12-03: in extension data storage, scoped to the user. |
-| 5 | The default exit criteria | Scott, 2026-12-04: no linked Bug of Severity `1 - Critical` or `2 - High` that is not Closed, and no point not run. |
+| 5 | The default exit criteria | Scott, 2026-12-04: no linked Bug of Severity `1 - Critical` or `2 - High` that is not Closed, and no point not run. Decision 39 replaces it once built. |
 | 6 | Scopes | Scott, 2026-12-03: every scope is set in the first version, because a scope change forces a new install consent. |
 | 7 | Data | Scott, 2026-12-03: the page reads Azure DevOps live with the viewer's own access and calls no outside service. |
 | 8 | Hub target | Verified 2026-12-03 in Microsoft's extensibility points reference: the Test Plans hub group is `ms.vss-test-web.test-hub-group`. |
 | 9 | Scope for extension data | Default: none, because Microsoft's manifest reference says an extension with no scopes still has access to "user profile and extension data". |
 | 10 | Scope for builds | Default: none, because test read already gives each result's build id and build number. |
-| 11 | Which Bugs a case fails | Default, from 1.0.1: a Bug that one of the plan's results is associated with, while a Bug the case links by Tests, Tested By or Related is listed under test. |
+| 11 | Which Bugs a case fails | Default, from 1.0.1: a Bug that one of the plan's results is associated with, while a Bug the case links by Tests, Tested By or Related is listed under test. Decision 40 changes it once built. |
 | 12 | When a Bug is Closed | Default: its state is in the Completed or Removed category of its work item type, so the rule fits any process. |
-| 13 | Who can change criteria and settings | Default, after decision 20: anyone who can open the hub and edit the plan's work item, saved once per plan. |
+| 13 | Who can change criteria and settings | Default, after decision 20: anyone who can open the hub and edit the plan's work item, saved once per plan. Decision 40 replaces it once built. |
 | 14 | What "since yesterday" means | Default: the 24 hours before the page loaded. |
 | 15 | Sample data in tests | Default: unit tests use invented sample data, and every fixture of an Azure DevOps response is captured from the sandbox organization. |
 | 16 | Private by default | Default: `npm run publish:dev` publishes a private copy, and only `--public` publishes the listing, because the manifest carries the Public flag. |
 | 17 | Analytics version | Default: `v4.0-preview`, then `v3.0-preview` when it is refused, because Microsoft's sample query needs `v3.0-preview` or later. |
 | 18 | How far back the trend reaches | Default: the plan's start, or at most 60 days, to keep the query small. |
 | 19 | Products | Scott, 2026-12-04: Azure DevOps Services only, through the target `Microsoft.VisualStudio.Services.Cloud`, which Microsoft's manifest reference says installs into Azure DevOps Services. |
-| 20 | Who did what, and when | Scott, 2026-12-04: each sign-off and each change to the exit criteria is recorded in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when, at the cost of the scope Work items (read and write). |
+| 20 | Who did what, and when | Scott, 2026-12-04: each sign-off and each change to the exit criteria is recorded in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when, at the cost of the scope Work items (read and write). Decision 38 replaces it once built. |
 | 21 | Features for 1.0.0 | Scott, 2026-12-04: none from the review, so real teams' use decides which come first. |
 | 22 | Roll-up runs | Scott, 2026-12-05: fixed before 1.0.1 ships, so the Builds table, each case's runs and since yesterday leave out a run that only records again what other runs recorded. |
 | 23 | Enterprise readiness | Scott, 2026-12-05, relayed by the Claude session that asked for the page: all 32 items of its two reviews of 1.0.1 stand, and they ship as 1.1.0. |
@@ -55,7 +55,42 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 34 | Configurations in the Bugs view | Scott, 2026-12-06: when a plan has more than one configuration, the Bugs view names, case by case, the configurations where a test found each Bug. |
 | 35 | The review line | Scott, 2026-12-06: the band says "N of M outcomes are provisional until someone reviews them", by outcome, then that a result leaves this count when its comment says who decided it, and lists the waiting cases, linked, when there are ten or fewer, or past ten links to them under a new Waiting for review filter. |
 | 36 | Blocked by configuration | Scott, 2026-12-06: the blocked list takes decision 33's rule, so a blocked point waits only on the open Bugs a result of that point found, or on an open Bug only linked to its case. |
-| 37 | A closed plan | Scott, 2026-12-06: when a plan's state is Inactive, the band says "Closed" and the end date in place of Go or No go, with the criteria still listed as they stood. This settles the No go on a plan already released that decision 32 left open, while a waiver per Bug and which sign-off is the one of record stay undecided and unbuilt. |
+| 37 | A closed plan | Scott, 2026-12-06: when a plan's state is Inactive, the band says "Closed" and the end date in place of Go or No go, with the criteria still listed as they stood. This settles the No go on a plan already released that decision 32 left open, while a waiver per Bug and which sign-off is the one of record stay undecided and unbuilt. Decision 40 rules on the waiver per Bug. |
+| 38 | The record | Scott, 2026-12-07, choosing "Discussion is the record": the Discussion entries on the plan's work item are the record of its criteria and sign-offs, and extension storage becomes a cache, which replaces decision 20 and the Storage section. |
+| 39 | The default exit criteria | Scott, 2026-12-07, choosing "Fail-closed defaults": a plan with no saved criteria needs every Bug of severity 1 to 2 Closed, with a Bug of no severity holding, no point not run, failed or blocked, and no outcome waiting for review, which replaces decision 5 and rule 113. |
+| 40 | Locks, waivers and linked Bugs | Scott, 2026-12-07, choosing all three of "Org defaults with a lock", "Waiver for unfixed Bugs" and "Warn on linked Bugs", which replaces decision 13 and decision 11 and settles the waiver that decision 37 and rule 110 left open. |
+| 41 | A second sandbox account | Scott, 2026-12-07, choosing "Add a second account": Scott adds one more Microsoft account to the sandbox at the lowest access level each check needs, for the checks that one account cannot run. |
+
+Decisions 38 to 41 hold these parts, as Scott chose them on 2026-12-07.
+
+Decision 38, the record:
+
+- Azure DevOps sets the author and date of each Discussion entry, and project security guards it.
+- Storage never decides the verdict or which sign-off shows.
+- A stored document that no entry backs shows as "not on the record" and is ignored.
+- Saved documents are matched against the entries the page already wrote, and no work item is written to migrate them.
+- Names, roles and notes stop going into extension storage.
+
+Decision 39, the default exit criteria:
+
+- Every Bug of severity 1 to 2 is Closed, and a Bug with no severity holds, so in a Basic project every open Issue holds.
+- No point is not run, no point fails and no point is blocked.
+- A new kind of criterion requires that no outcome waits for review.
+- A plan with saved criteria keeps its own.
+- A plan with no saved criteria can turn from Go to No go on upgrade, and the release notes say so.
+
+Decision 40, locks, waivers and linked Bugs:
+
+- An organization and a project can set default criteria, with an option to lock them so a team cannot loosen them.
+- Before the lock is built, Scott approves where an organization default lives so that only an administrator can change it.
+- A Bug closed without a fix, such as Deferred, keeps holding the go-live until someone records a waiver on the record.
+- The verdict band warns when an open Bug at a criterion's level is linked by Tested By to a failing case.
+
+Decision 41, a second sandbox account:
+
+- It checks a Bug the viewer cannot read, a member who cannot edit the plan's work item, a Stakeholder's view and two saves at once.
+- Scott signs it in to its own Chrome profile and says when to switch browsers.
+- Any paid access level waits on Scott's word.
 
 ## Layout
 
