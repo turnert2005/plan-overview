@@ -43,5 +43,5 @@ for (const id of ["light", "dark"]) {
   el.classList.toggle("po-dark", id === "dark")
   el.classList.toggle("po-printing", query.has("print"))
   el.innerHTML = html
-  fitChart(el.querySelector(".po-chart"), width => trendFigure(o, "en-US", width))
+  fitChart(el.querySelector(".po-chart"), width => trendFigure(o, "en-US", "UTC", width))
 }

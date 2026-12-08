@@ -20,18 +20,43 @@ const TESTED_BY = "Microsoft.VSTS.Common.TestedBy-Forward"
 const TESTS = "Microsoft.VSTS.Common.TestedBy-Reverse"
 
 describe("dates", () => {
-  it("reads the day picked, which Azure DevOps stores at midnight in the picker's time zone", () => {
-    expect(dayOf("2026-12-10T00:00:00Z")).toBe("2026-12-10")
-    expect(dayOf("2026-12-10T07:00:00Z")).toBe("2026-12-10")
-    expect(dayOf("2026-12-09T14:00:00Z")).toBe("2026-12-10")
-    expect(dayOf(new Date("2026-12-10T05:00:00Z"))).toBe("2026-12-10")
+  // Each row is a time Azure DevOps gives, the viewer's time zone and the day that zone gives it. The
+  // zones reach 12 hours either side of UTC and past it, and the times fall on both sides of midnight.
+  const DAYS: [string, string, string][] = [
+    // Noon CST on December 20, as Bug 83's target date was set.
+    ["2026-12-20T18:00:00Z", "America/Chicago", "2026-12-20"],
+    ["2026-12-20T18:00:00Z", "UTC", "2026-12-20"],
+    ["2026-12-20T18:00:00Z", "Etc/GMT+12", "2026-12-20"],
+    ["2026-12-20T18:00:00Z", "Pacific/Auckland", "2026-12-21"],
+    ["2026-12-20T18:00:00Z", "Pacific/Kiritimati", "2026-12-21"],
+    // Midnight in Chicago, as a day picked under a profile in that zone is kept, and a second before it.
+    ["2026-12-20T06:00:00Z", "America/Chicago", "2026-12-20"],
+    ["2026-12-20T05:59:59Z", "America/Chicago", "2026-12-19"],
+    ["2026-07-04T05:00:00Z", "America/Chicago", "2026-07-04"],
+    // Midnight in UTC is still the evening before west of it.
+    ["2026-12-20T00:00:00Z", "UTC", "2026-12-20"],
+    ["2026-12-20T00:00:00Z", "America/Chicago", "2026-12-19"],
+    ["2026-12-20T00:00:00Z", "Pacific/Pago_Pago", "2026-12-19"],
+    ["2026-12-20T00:00:00Z", "Pacific/Kiritimati", "2026-12-20"],
+    // The first and last minutes of a day 12 hours behind UTC, 14 hours ahead and half an hour off.
+    ["2026-12-20T11:59:00Z", "Etc/GMT+12", "2026-12-19"],
+    ["2026-12-20T12:00:00Z", "Etc/GMT+12", "2026-12-20"],
+    ["2026-12-19T09:59:00Z", "Pacific/Kiritimati", "2026-12-19"],
+    ["2026-12-19T10:00:00Z", "Pacific/Kiritimati", "2026-12-20"],
+    ["2026-12-19T18:29:00Z", "Asia/Kolkata", "2026-12-19"],
+    ["2026-12-19T18:30:00Z", "Asia/Kolkata", "2026-12-20"],
+  ]
+
+  it.each(DAYS)("reads %s as the day %s gives it, %s", (when, timeZone, day) => {
+    expect(dayOf(when, timeZone)).toBe(day)
+    expect(dayOf(new Date(when), timeZone)).toBe(day)
   })
 
   it("has no day for a missing, unreadable or placeholder date", () => {
-    expect(dayOf(undefined)).toBeNull()
-    expect(dayOf("")).toBeNull()
-    expect(dayOf("not a date")).toBeNull()
-    expect(dayOf("0001-01-01T00:00:00")).toBeNull()
+    expect(dayOf(undefined, "UTC")).toBeNull()
+    expect(dayOf("", "UTC")).toBeNull()
+    expect(dayOf("not a date", "UTC")).toBeNull()
+    expect(dayOf("0001-01-01T00:00:00", "UTC")).toBeNull()
   })
 
   it("writes a time as toISOString does, so two times compare as strings", () => {
@@ -41,8 +66,11 @@ describe("dates", () => {
   })
 
   it("names today in the viewer's own time zone", () => {
-    expect(localDay(new Date(2026, 11, 3, 12))).toBe("2026-12-03")
-    expect(localDay(new Date(2026, 0, 5, 0, 1))).toBe("2026-01-05")
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    expect(localDay(new Date(2026, 11, 3, 12), zone)).toBe("2026-12-03")
+    expect(localDay(new Date(2026, 0, 5, 0, 1), zone)).toBe("2026-01-05")
+    expect(localDay(new Date("2026-12-04T03:00:00Z"), "America/Chicago")).toBe("2026-12-03")
+    expect(localDay(new Date("2026-12-03T11:00:00Z"), "Pacific/Kiritimati")).toBe("2026-12-04")
   })
 })
 
@@ -60,9 +88,15 @@ describe("the plan and the picker", () => {
     expect(planInfoOf({
       id: 41, name: "Checkout release", description: "<p>Pay by card.</p>",
       startDate: "2026-11-23T00:00:00Z", endDate: new Date("2026-12-11T00:00:00Z"), iteration: "Store\\Release 4", owner: { displayName: "Tester A" }, state: "Active",
-    })).toEqual({ id: 41, name: "Checkout release", description: "<p>Pay by card.</p>", startDate: "2026-11-23", endDate: "2026-12-11", active: true, iteration: "Store\\Release 4", owner: { name: "Tester A" } })
-    expect(planInfoOf({ id: 42, name: "Old release", state: "Inactive" }).active).toBe(false)
-    expect(planInfoOf({ id: 43, name: "New release" }).active).toBe(true)
+    }, "UTC")).toEqual({ id: 41, name: "Checkout release", description: "<p>Pay by card.</p>", startDate: "2026-11-23", endDate: "2026-12-11", active: true, iteration: "Store\\Release 4", owner: { name: "Tester A" } })
+    expect(planInfoOf({ id: 42, name: "Old release", state: "Inactive" }, "UTC").active).toBe(false)
+    expect(planInfoOf({ id: 43, name: "New release" }, "UTC").active).toBe(true)
+  })
+
+  it("reads a plan's dates as the days the viewer's time zone gives them", () => {
+    const plan = { id: 119, name: "Large plan", startDate: "2026-12-14T18:00:00Z", endDate: "2026-12-20T18:00:00Z" }
+    expect(planInfoOf(plan, "America/Chicago")).toMatchObject({ startDate: "2026-12-14", endDate: "2026-12-20" })
+    expect(planInfoOf(plan, "Pacific/Auckland")).toMatchObject({ startDate: "2026-12-15", endDate: "2026-12-21" })
   })
 
   it("offers every plan, the active ones first, each by name, and opens the active plan changed last", () => {
@@ -202,10 +236,17 @@ describe("Bugs", () => {
       null,
     ]
     const categories = new Map([["Bug", new Map([["Resolved", "Resolved"], ["Active", "InProgress"]])]])
-    expect(bugsOf(items, new Set(["Bug"]), categories, new Map([[201, [101, 102]]]), [results([201], 103), results([202], 104)], new Map())).toEqual([
+    expect(bugsOf(items, new Set(["Bug"]), categories, new Map([[201, [101, 102]]]), [results([201], 103), results([202], 104)], new Map(), "UTC")).toEqual([
       { id: 201, title: "Card form rejects a valid card", state: "Resolved", stateCategory: "Resolved", severity: 2, assignedTo: { name: "Developer A" }, targetDate: "2026-12-08", caseIds: [101, 102, 103], under: null },
       { id: 202, title: "Receipt prints twice", state: "Active", stateCategory: "InProgress", severity: null, assignedTo: null, targetDate: "2026-12-09", caseIds: [104], under: null },
     ])
+  })
+
+  it("reads a Bug's target date as the day the viewer's time zone gives it", () => {
+    const items = [{ id: 83, fields: { "System.WorkItemType": "Bug", "System.Title": "Bug", "System.State": "Active", "Microsoft.VSTS.Scheduling.TargetDate": "2026-12-20T18:00:00Z" } }]
+    const read = (timeZone: string) => bugsOf(items, new Set(["Bug"]), new Map(), new Map(), [results([83], 101)], new Map(), timeZone)[0].targetDate
+    expect(read("America/Chicago")).toBe("2026-12-20")
+    expect(read("Pacific/Auckland")).toBe("2026-12-21")
   })
 
   it("holds a Bug a result of this plan found, and lists apart the Bugs the cases only test or relate to", () => {
@@ -233,8 +274,8 @@ describe("Bugs", () => {
     const caseLinks = new Map([[211, [101]], [212, [102]], [213, [103]], [214, [104]], [216, [105]]])
     const found = [results([213], 106), results([215, 213], 107)]
     const ids = (bugs: Bug[]) => bugs.map(b => [b.id, b.caseIds])
-    expect(ids(bugsOf(items, new Set(["Bug"]), new Map(), caseLinks, found, new Map()))).toEqual([[213, [103, 106, 107]], [215, [107]]])
-    expect(ids(underTestOf(items, new Set(["Bug"]), new Map(), caseLinks, found, new Map()))).toEqual([[211, [101]], [212, [102]], [214, [104]]])
+    expect(ids(bugsOf(items, new Set(["Bug"]), new Map(), caseLinks, found, new Map(), "UTC"))).toEqual([[213, [103, 106, 107]], [215, [107]]])
+    expect(ids(underTestOf(items, new Set(["Bug"]), new Map(), caseLinks, found, new Map(), "UTC"))).toEqual([[211, [101]], [212, [102]], [214, [104]]])
   })
 
   it("finds each child of the work items linked to the plan, with the work item it sits under", () => {
@@ -261,8 +302,8 @@ describe("Bugs", () => {
     const caseLinks = new Map([[213, [103]], [218, [101]], [219, [102]]])
     const found = [results([213], 106)]
     const rows = (bugs: Bug[]) => bugs.map(b => [b.id, b.caseIds, b.under])
-    expect(rows(bugsOf(items, new Set(["Bug"]), new Map(), caseLinks, found, under))).toEqual([[213, [103, 106], 303], [217, [], 303], [218, [101], 304]])
-    expect(rows(underTestOf(items, new Set(["Bug"]), new Map(), caseLinks, found, under))).toEqual([[219, [102], null]])
+    expect(rows(bugsOf(items, new Set(["Bug"]), new Map(), caseLinks, found, under, "UTC"))).toEqual([[213, [103, 106], 303], [217, [], 303], [218, [101], 304]])
+    expect(rows(underTestOf(items, new Set(["Bug"]), new Map(), caseLinks, found, under, "UTC"))).toEqual([[219, [102], null]])
   })
 
   it("reads each Bug's state as it was, leaving out one that did not exist then", () => {

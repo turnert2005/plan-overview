@@ -111,7 +111,7 @@ describe("labels spread apart", () => {
 describe("the trend chart", () => {
   const o = overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE)
   const days = o.facts.trend!
-  const svg = trendChart(days, o.forecast, "2026-12-11")
+  const svg = trendChart(days, o.forecast, "2026-12-11", "en-US", "UTC")
 
   it("draws a line for passed, failed, blocked and not run, with a dot at each end", () => {
     expect(count(svg, /<path class="po-line po-(passed|failed|blocked|notrun)"/g)).toBe(4)
@@ -121,7 +121,7 @@ describe("the trend chart", () => {
   it("draws the forecast as a dashed line to the end date, labeled with its count", () => {
     expect(svg).toContain('<path class="po-forecast"')
     expect(svg).toContain(">9 forecast</text>")
-    expect(svg).toContain(">End Fri 12/11</text>")
+    expect(svg).toContain(">End Fri 12/11 UTC</text>")
   })
 
   it("names every line at its end, so no line is told by color alone", () => {
@@ -166,7 +166,16 @@ describe("the trend chart", () => {
   })
 
   it("is one image for a screen reader, with the table for the numbers", () => {
-    expect(svg).toMatch(/^<svg class="po-trend" viewBox="0 0 \d+ \d+" role="img" aria-label="Outcomes by day from Mon 11\/23 to Thu 12\/3\./)
+    expect(svg).toMatch(/^<svg class="po-trend" viewBox="0 0 \d+ \d+" role="img" aria-label="Outcomes by day from Mon 11\/23 to Thu 12\/3, in the organization&#39;s time zone\./)
+  })
+
+  // The days come from Analytics, which counts them in the organization's time zone, while the end
+  // date and its forecast are days of the viewer's own time zone, so each says which zone it is in.
+  it("names the viewer's time zone on the end date and the forecast, and the organization's on the days", () => {
+    const zoned = trendChart(days, o.forecast, "2026-12-11", "en-US", "America/Chicago")
+    expect(zoned).toContain(">End Fri 12/11 CST</text>")
+    expect(zoned).toContain("are forecast to pass by Fri 12/11 CST.")
+    expect(zoned).toContain("<title>Mon 11/30: ")
   })
 
   it("draws no forecast when there is none, and ends at the last day with no end date", () => {
@@ -181,7 +190,7 @@ describe("the trend chart", () => {
   })
 
   it("is drawn at the width it is given, a unit to a pixel, and no narrower than 400", () => {
-    const viewBox = (width?: number) => /viewBox="0 0 (\d+) (\d+)"/.exec(trendChart(days, o.forecast, "2026-12-11", "en-US", width))!.slice(1).map(Number)
+    const viewBox = (width?: number) => /viewBox="0 0 (\d+) (\d+)"/.exec(trendChart(days, o.forecast, "2026-12-11", "en-US", "UTC", width))!.slice(1).map(Number)
     expect(viewBox()).toEqual([960, 240])
     expect(viewBox(1400)).toEqual([1400, 320])
     expect(viewBox(640.4)).toEqual([640, 220])
@@ -189,7 +198,7 @@ describe("the trend chart", () => {
   })
 
   it("shows fewer dates on a narrow chart, so none run into another", () => {
-    const dates = (width: number) => count(trendChart(days, o.forecast, "2026-12-11", "en-US", width), /<text class="po-axis" x="[\d.]+" y="\d+" text-anchor="middle">/g)
+    const dates = (width: number) => count(trendChart(days, o.forecast, "2026-12-11", "en-US", "UTC", width), /<text class="po-axis" x="[\d.]+" y="\d+" text-anchor="middle">/g)
     expect(dates(400)).toBeLessThan(dates(960))
     expect(dates(400)).toBeGreaterThanOrEqual(2)
   })

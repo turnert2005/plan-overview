@@ -46,6 +46,8 @@ const MOST_UPDATES = 20_000
 const VIEW_KEY = "view"
 
 const DAY_MS = 86_400_000
+// The viewer's own time zone, as the browser gives it. The page shows every day and time in it.
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 const SAVE_TIMEOUT_MS = 15_000
 // A read of the plan stops when Azure DevOps has not answered for this long, however long it has run.
 const QUIET_MS = 60_000
@@ -346,8 +348,8 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   const planId = plan.id
   if (planId !== requested) void keepPlanInUrl(planId)
 
-  const info = planInfoOf(plan)
-  const today = localDay(now)
+  const info = planInfoOf(plan, TIME_ZONE)
+  const today = localDay(now, TIME_ZONE)
   const since = new Date(now.getTime() - DAY_MS)
   const rootSuiteId = plan.rootSuite?.id
 
@@ -380,8 +382,8 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   const caseLinks = caseLinksOf(cases)
   const under = childrenOf(linked)
   const candidates = await workItems(bugIdsOf(caseLinks, results, under), ids => wit.getWorkItems(ids, undefined, undefined, undefined, undefined, OMIT_MISSING))
-  const bugs = bugsOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under)
-  const underTest = underTestOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under)
+  const bugs = bugsOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under, TIME_ZONE)
+  const underTest = underTestOf(candidates, bugTypes.types, bugTypes.categories, caseLinks, results, under, TIME_ZONE)
 
   const bugIds = bugs.map(b => b.id)
   const bugStatesBefore = await optional(async () => statesBeforeOf(await workItems(bugIds, ids => wit.getWorkItems(ids, undefined, ["System.State"], since, undefined, OMIT_MISSING))),
@@ -442,6 +444,7 @@ function view(data: Loaded): PageView {
     viewer: SDK.getUser().displayName ?? "",
     today: data.today,
     locale: navigator.language,
+    timeZone: TIME_ZONE,
     signoff: signoffDraft,
     cases,
     open: [...opened],
@@ -475,7 +478,7 @@ function draw(focus?: string, keepPlace = false): void {
   root().innerHTML = pageHtml(current, view(loaded))
   chartWatch?.disconnect()
   const shown = current
-  chartWatch = fitChart(root().querySelector(".po-chart"), width => trendFigure(shown, navigator.language, width))
+  chartWatch = fitChart(root().querySelector(".po-chart"), width => trendFigure(shown, navigator.language, TIME_ZONE, width))
   if (focus) root().querySelector<HTMLElement>(focus)?.focus({ preventScroll: keepPlace })
   if (keepPlace) window.scrollTo(0, y)
 }

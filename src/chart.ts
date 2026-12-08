@@ -4,7 +4,7 @@
 
 import type { Counts, Outcome } from "./model"
 import { addDays, daysBetween, type Forecast, type TrendDay } from "./trend"
-import { OUTCOME_WORDS, OUTCOMES, countsWords, dayWords, escapeHtml, percentWords, shortDate } from "./words"
+import { OUTCOME_WORDS, OUTCOMES, countsWords, dayWords, escapeHtml, percentWords, shortDate, zonedDayWords } from "./words"
 
 // The class that colors each outcome in the stylesheet.
 export const OUTCOME_CLASS: Record<Outcome, string> = {
@@ -180,8 +180,9 @@ export const trendLegend = (forecast: boolean): string =>
 
 // The plan's outcomes by day as one line each, reaching to the end date with the forecast of passed
 // points dashed. A day's counts show on hover, and the table beside the chart holds every number.
-// Nothing is drawn with fewer than two days.
-export function trendChart(days: readonly TrendDay[], forecast: Forecast | null, endDate: string | null, locale = "en-US", width = TREND_WIDTH): string {
+// Analytics counts each day in the organization's time zone, while the end date and the forecast are
+// days of the viewer's time zone, so each names its zone. Nothing is drawn with fewer than two days.
+export function trendChart(days: readonly TrendDay[], forecast: Forecast | null, endDate: string | null, locale = "en-US", timeZone?: string, width = TREND_WIDTH): string {
   if (days.length < 2) return ""
   const W = Math.max(NARROWEST, Math.round(width))
   // A quarter as high as it is wide, between 220 and 320, so a wide chart is not flat.
@@ -212,7 +213,7 @@ export function trendChart(days: readonly TrendDay[], forecast: Forecast | null,
 
   const endLine = endDate && endDate >= first
     ? `<line class="po-end" x1="${num(x(endDate))}" x2="${num(x(endDate))}" y1="${TOP}" y2="${bottom}"/>` +
-      `<text class="po-axis" x="${num(x(endDate))}" y="${TOP - 8}" text-anchor="end">End ${escapeHtml(dayWords(endDate, locale))}</text>`
+      `<text class="po-axis" x="${num(x(endDate))}" y="${TOP - 8}" text-anchor="end">End ${escapeHtml(zonedDayWords(endDate, locale, timeZone))}</text>`
     : ""
 
   const lines = LINES.map(o => {
@@ -263,8 +264,8 @@ export function trendChart(days: readonly TrendDay[], forecast: Forecast | null,
       `<line class="po-cross" x1="${num(cx)}" x2="${num(cx)}" y1="${TOP}" y2="${bottom}"/></g>`
   }).join("")
 
-  const summary = `Outcomes by day from ${dayWords(first, locale)} to ${dayWords(last.date, locale)}. On the last day ${lineWords(last.counts)}.` +
-    (forecast ? ` ${forecast.passed} of ${forecast.applicable} are forecast to pass by ${dayWords(forecast.date, locale)}.` : "")
+  const summary = `Outcomes by day from ${dayWords(first, locale)} to ${dayWords(last.date, locale)}, in the organization's time zone. On the last day ${lineWords(last.counts)}.` +
+    (forecast ? ` ${forecast.passed} of ${forecast.applicable} are forecast to pass by ${zonedDayWords(forecast.date, locale, timeZone)}.` : "")
 
   return `<svg class="po-trend" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(summary)}">` +
     grid + axis + endLine + lines + projected + dots + passedLabel + endLabels + hits + "</svg>"

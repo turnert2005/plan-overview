@@ -12,7 +12,7 @@ import type { Overview } from "./overview"
 import { REVIEW_RULE, reviewWords } from "./review"
 import type { Signoff } from "./signoff"
 import { daysBetween } from "./trend"
-import { configurationName, countsWords, dayWords, escapeHtml as esc, OUTCOME_WORDS, passWords, percentWords, plural, spanWords, timeWords } from "./words"
+import { configurationName, countsWords, escapeHtml as esc, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords, zonedSpanWords } from "./words"
 
 export const SECTIONS = [
   { id: "outcomes", title: "Outcomes" },
@@ -175,22 +175,22 @@ const severityWords = (severity: number | null) => (severity === null ? "No seve
 // The days since the plan's end date, or 0 when it has not passed or there is none.
 const daysPast = (plan: PlanInfo, today: string) => (plan.endDate ? Math.max(0, -daysBetween(today, plan.endDate)) : 0)
 
-// "Mon 11/23 to Fri 12/11, 8 days left." On the screen a chip beside the verdict counts the days past
-// the end, so with a chip the line gives only the dates, as it does for a closed plan.
-function datesWords(plan: PlanInfo, today: string, locale: string, chip = false): string {
+// "Mon 11/23 to Fri 12/11 CST, 8 days left." On the screen a chip beside the verdict counts the days
+// past the end, so with a chip the line gives only the dates, as it does for a closed plan.
+function datesWords(plan: PlanInfo, today: string, locale: string, timeZone: string | undefined, chip = false): string {
   const { startDate: start, endDate: end } = plan
   if (!start && !end) return "The plan has no start or end date."
-  if (!end) return `From ${dayWords(start!, locale)}, with no end date.`
+  if (!end) return `From ${zonedDayWords(start!, locale, timeZone)}, with no end date.`
   const left = daysBetween(today, end)
-  const dates = start ? spanWords(start, end, locale) : `Ends ${dayWords(end, locale)}`
+  const dates = start ? zonedSpanWords(start, end, locale, timeZone) : `Ends ${zonedDayWords(end, locale, timeZone)}`
   if (!plan.active || (left < 0 && chip)) return `${dates}.`
   const standing = left > 0 ? `${plural(left, "day")} left` : left === 0 ? "ending today" : `${plural(-left, "day")} past its end date`
   return `${dates}, ${standing}.`
 }
 
-function metaWords(plan: PlanInfo, today: string, locale: string, chip = false): string {
+function metaWords(plan: PlanInfo, today: string, locale: string, timeZone: string | undefined, chip = false): string {
   return [
-    datesWords(plan, today, locale, chip),
+    datesWords(plan, today, locale, timeZone, chip),
     plan.iteration.trim() ? `Iteration ${plan.iteration.trim()}.` : "",
     plan.owner ? `Owner ${plan.owner.name}.` : "",
   ].filter(Boolean).join(" ")
@@ -198,11 +198,11 @@ function metaWords(plan: PlanInfo, today: string, locale: string, chip = false):
 
 const verdictWords = (verdict: "go" | "noGo") => (verdict === "go" ? "Go" : "No go")
 
-// The words in place of the verdict when the team has closed the plan, "Closed Wed 12/2", with the end
-// date once it has come, or null while the plan is active.
-function closedWords(plan: PlanInfo, today: string, locale: string): string | null {
+// The words in place of the verdict when the team has closed the plan, "Closed Wed 12/2 CST", with the
+// end date once it has come, or null while the plan is active.
+function closedWords(plan: PlanInfo, today: string, locale: string, timeZone: string | undefined): string | null {
   if (plan.active) return null
-  return plan.endDate && plan.endDate <= today ? `Closed ${dayWords(plan.endDate, locale)}` : "Closed"
+  return plan.endDate && plan.endDate <= today ? `Closed ${zonedDayWords(plan.endDate, locale, timeZone)}` : "Closed"
 }
 
 // ---- Header ----
@@ -320,14 +320,14 @@ function gonogoSection(d: Draw): string {
   const { o, v, locale } = d
   const plan = o.facts.plan
   const go = o.gonogo.verdict === "go"
-  const closed = closedWords(plan, v.today, locale)
+  const closed = closedWords(plan, v.today, locale, v.timeZone)
   const past = closed ? 0 : daysPast(plan, v.today)
   const chip = past ? `<span class="po-chip">${plural(past, "day")} past end</span>` : ""
   const criteria = [...o.gonogo.criteria.filter(c => !c.met), ...o.gonogo.criteria.filter(c => c.met)]
   const verdict = closed ? `${mark("closed")}<span>${closed}</span>` : `${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>`
   const band = `<div class="po-band ${closed ? "po-closed" : go ? "po-go" : "po-nogo"}">` +
     `<div class="po-decision"><p class="po-verdict">${verdict}${chip}</p>` +
-    `<p class="po-meta">${esc(metaWords(plan, v.today, locale, true))}</p></div>` +
+    `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p></div>` +
     `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reviewHtml(o, "po-review")}${waitingHtml(d)}</div></div>`
   const untested = o.gonogo.untested
     ? `<li class="po-unmet">${icon(false)}<div class="po-criterion"><div class="po-actual"><span class="po-hidden">Not met: </span>${esc(o.gonogo.untested)}</div>` +
@@ -370,7 +370,7 @@ function holdingItem(row: BugRow, d: Draw): string {
     `Bug ${b.id}`,
     severityWords(b.severity).toLowerCase(),
     esc(b.state),
-    b.targetDate ? `target ${dayWords(b.targetDate, d.locale)}` : "",
+    b.targetDate ? `target ${zonedDayWords(b.targetDate, d.locale, d.v.timeZone)}` : "",
     row.held ? `${plural(row.held, "case")} failed or blocked` : "",
     b.under === null ? "" : `under ${esc(parentWords(d, b.under))}`,
   ].filter(Boolean)
@@ -497,11 +497,11 @@ function casesHtml(d: Draw): string {
 }
 
 // The trend chart alone at a given width, so the hub can draw it again to fit its room.
-export const trendFigure = (o: Overview, locale: string, width = TREND_WIDTH): string =>
-  o.facts.trend ? trendChart(o.facts.trend, o.forecast, o.facts.plan.endDate, locale, width) : ""
+export const trendFigure = (o: Overview, locale: string, timeZone: string | undefined, width = TREND_WIDTH): string =>
+  o.facts.trend ? trendChart(o.facts.trend, o.forecast, o.facts.plan.endDate, locale, timeZone, width) : ""
 
 function trendBody(d: Draw): string {
-  const { o, locale } = d
+  const { o, v, locale } = d
   const days = o.facts.trend
   if (days === null) return empty("Analytics could not be read, so the trend is not shown.")
   if (days.length === 0) return empty("Analytics has no daily snapshot of this plan yet.")
@@ -509,11 +509,12 @@ function trendBody(d: Draw): string {
   const end = o.facts.plan.endDate
   const f = o.forecast
   const words = f
-    ? `At the pace of the last 7 days, ${f.passed} of ${f.applicable} applicable points pass by ${dayWords(f.date, locale)}.`
+    ? `At the pace of the last 7 days, ${f.passed} of ${f.applicable} applicable points pass by ${zonedDayWords(f.date, locale, v.timeZone)}.`
     : end
       ? "The plan's end date has passed, so there is no forecast."
       : "The plan has no end date, so there is no forecast."
-  return `<p class="po-intro">${words}</p>${trendLegend(f !== null)}<div class="po-chart">${trendFigure(o, locale)}</div>${trendTable(days, locale)}`
+  return `<p class="po-intro">${words} Analytics counts each day in the organization's time zone.</p>${trendLegend(f !== null)}` +
+    `<div class="po-chart">${trendFigure(o, locale, v.timeZone)}</div>${trendTable(days, locale)}`
 }
 
 // A Bug's cases one to a line, and past three behind a count that opens, so a long list does not
@@ -532,7 +533,7 @@ function bugRow(d: Draw, r: BugRow, goLive: boolean): string {
   const under = b.under === null ? "" : `<div class="po-under">Under ${link(d.url(b.under), parentWords(d, b.under))}</div>`
   return `<tr><td class="po-bugtitle">${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span>${under}</td>` +
     `<td class="po-nowrap">${severityWords(b.severity)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
-    `<td class="po-nowrap">${b.targetDate ? dayWords(b.targetDate, d.locale) : `<span class="po-muted">No target date</span>`}</td>` +
+    `<td class="po-nowrap">${b.targetDate ? zonedDayWords(b.targetDate, d.locale, d.v.timeZone) : `<span class="po-muted">No target date</span>`}</td>` +
     (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
     `${numCell(r.held)}<td class="po-bugcases">${bugCases(d, r)}</td></tr>`
 }
@@ -722,8 +723,8 @@ function printHtml(d: Draw): string {
     : "<p>No one has signed off on this plan yet.</p>"
   const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
-    `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale))}</p><p>Printed ${dayWords(v.today, locale)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
-    `<h2>${closedWords(plan, v.today, locale) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.</h2><ul>${criteria}</ul>` +
+    `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(metaWords(plan, v.today, locale, v.timeZone))}</p><p>Printed ${zonedDayWords(v.today, locale, v.timeZone)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
+    `<h2>${closedWords(plan, v.today, locale, v.timeZone) ?? `Verdict: ${verdictWords(o.gonogo.verdict)}`}.</h2><ul>${criteria}</ul>` +
     `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +
     `<h2>Sign-offs recorded</h2>${signoffs}` +

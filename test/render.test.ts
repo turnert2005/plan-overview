@@ -241,21 +241,21 @@ describe("the go/no-go", () => {
   })
 
   it("shows the plan's dates, days left, iteration and owner", () => {
-    expect(block).toContain("Mon 11/23 to Fri 12/11, 8 days left. Iteration Store\\Release 4. Owner Tester A.")
+    expect(block).toContain("Mon 11/23 to Fri 12/11 UTC, 8 days left. Iteration Store\\Release 4. Owner Tester A.")
   })
 
   it("says how the dates stand when the plan ends today, has ended or has none", () => {
-    expect(sectionOf(draw(withPlan({ endDate: "2026-12-04" })), "gonogo")).toContain("Mon 11/23 to Fri 12/4, 1 day left.")
-    expect(sectionOf(draw(withPlan({ endDate: "2026-12-03" })), "gonogo")).toContain("Mon 11/23 to Thu 12/3, ending today.")
+    expect(sectionOf(draw(withPlan({ endDate: "2026-12-04" })), "gonogo")).toContain("Mon 11/23 to Fri 12/4 UTC, 1 day left.")
+    expect(sectionOf(draw(withPlan({ endDate: "2026-12-03" })), "gonogo")).toContain("Mon 11/23 to Thu 12/3 UTC, ending today.")
     expect(sectionOf(draw(withPlan({ startDate: null, endDate: null })), "gonogo")).toContain("The plan has no start or end date.")
-    expect(sectionOf(draw(withPlan({ startDate: null })), "gonogo")).toContain("Ends Fri 12/11, 8 days left.")
-    expect(sectionOf(draw(withPlan({ endDate: null })), "gonogo")).toContain("From Mon 11/23, with no end date.")
+    expect(sectionOf(draw(withPlan({ startDate: null })), "gonogo")).toContain("Ends Fri 12/11 UTC, 8 days left.")
+    expect(sectionOf(draw(withPlan({ endDate: null })), "gonogo")).toContain("From Mon 11/23 UTC, with no end date.")
   })
 
   it("marks a plan past its end date beside the verdict", () => {
     const past = sectionOf(draw(withPlan({ endDate: "2026-12-01" })), "gonogo")
     expect(past).toMatch(/<span>No go<\/span><span class="po-chip">2 days past end<\/span><\/p>/)
-    expect(past).toContain("Mon 11/23 to Tue 12/1. Iteration")
+    expect(past).toContain("Mon 11/23 to Tue 12/1 UTC. Iteration")
     expect(sectionOf(draw(withPlan({ endDate: "2026-12-02" })), "gonogo")).toContain('<span class="po-chip">1 day past end</span>')
     expect(block).not.toContain("po-chip")
   })
@@ -264,10 +264,10 @@ describe("the go/no-go", () => {
     const closed = sectionOf(draw(withPlan({ active: false, endDate: "2026-12-02" })), "gonogo")
     expect(closed).toContain('<div class="po-band po-closed">')
     expect(closed).toContain('<svg class="po-icon po-icon-closed"')
-    expect(closed).toContain("<span>Closed Wed 12/2</span></p>")
+    expect(closed).toContain("<span>Closed Wed 12/2 UTC</span></p>")
     expect(closed).not.toContain("No go")
     expect(closed).not.toContain("po-chip")
-    expect(closed).toContain("Mon 11/23 to Wed 12/2. Iteration")
+    expect(closed).toContain("Mon 11/23 to Wed 12/2 UTC. Iteration")
     expect(closed).toContain("Every Bug of severity 1 to 2, or with no severity, is Closed.")
     expect(closed).toContain('<p class="po-pass">')
   })
@@ -275,7 +275,7 @@ describe("the go/no-go", () => {
   it("says only Closed when the team closed the plan before its end date or it has none", () => {
     const early = sectionOf(draw(withPlan({ active: false })), "gonogo")
     expect(early).toContain("<span>Closed</span></p>")
-    expect(early).toContain("Mon 11/23 to Fri 12/11. Iteration")
+    expect(early).toContain("Mon 11/23 to Fri 12/11 UTC. Iteration")
     expect(early).not.toContain("days left")
     expect(sectionOf(draw(withPlan({ active: false, endDate: null })), "gonogo")).toContain("<span>Closed</span></p>")
   })
@@ -316,7 +316,7 @@ describe("the What is needed band", () => {
 
   it("says which linked work item a Bug that holds is under", () => {
     expect(band).toContain("Bug 208, severity 2, New, under User Story 303</div>")
-    expect(band).not.toContain("Bug 201, severity 2, Resolved, target Tue 12/8, 2 cases failed or blocked, under")
+    expect(band).not.toContain("Bug 201, severity 2, Resolved, target Tue 12/8 UTC, 2 cases failed or blocked, under")
   })
 
   it("names the owner of each", () => {
@@ -394,7 +394,8 @@ describe("the sections", () => {
   it("draws the trend with its forecast and table, or says why not", () => {
     const trend = sectionOf(page, "trend")
     expect(trend).toContain('<svg class="po-trend"')
-    expect(trend).toContain("At the pace of the last 7 days, 9 of 13 applicable points pass by Fri 12/11.")
+    expect(trend).toContain("At the pace of the last 7 days, 9 of 13 applicable points pass by Fri 12/11 UTC. Analytics counts each day in the organization's time zone.</p>")
+    expect(trend).toContain(">End Fri 12/11 UTC</text>")
     expect(trend).toContain("Show the trend as a table")
     expect(sectionOf(draw({ ...samplePlan(), trend: null }), "trend")).toContain("Analytics could not be read, so the trend is not shown.")
     expect(sectionOf(draw({ ...samplePlan(), trend: [] }), "trend")).toContain("Analytics has no daily snapshot of this plan yet.")
@@ -408,7 +409,7 @@ describe("the sections", () => {
   it("ranks the Bugs the plan found, with their severity, state, target date and cases", () => {
     const [found] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
     expect([...found.matchAll(/<tr><td class="po-bugtitle"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([201, 203, 202, 208, 205, 204])
-    expect(found).toContain("Tue 12/8")
+    expect(found).toContain('<td class="po-nowrap">Tue 12/8 UTC</td>')
     expect(found).toContain("Pay by saved card")
     expect(count(found, /<span>Holds<\/span>/g)).toBe(4)
   })
@@ -456,6 +457,13 @@ describe("the sections", () => {
     const bugs = sectionOf(draw(one), "bugs")
     expect(bugs).toContain(">Pay by card</a></li>")
     expect(bugs).not.toContain("</a> on ")
+  })
+
+  it("shows a Bug's target date as a day of the viewer's time zone and names the zone", () => {
+    const due = { ...samplePlan(), bugs: samplePlan().bugs.map(b => (b.id === 201 ? { ...b, targetDate: "2026-12-20" } : b)) }
+    const html = draw(due, { timeZone: "America/Chicago" })
+    expect(sectionOf(html, "bugs")).toContain('<td class="po-nowrap">Sun 12/20 CST</td>')
+    expect(sectionOf(html, "needs")).toContain("Bug 201, severity 2, Resolved, target Sun 12/20 CST, 2 cases failed or blocked")
   })
 
   it("says when a Bug has no target date", () => {
@@ -719,15 +727,15 @@ describe("a plan with one build and one configuration", () => {
 describe("the sign-off sheet", () => {
   it("prints the plan, the verdict, the criteria, the counts, the sign-offs and lines to sign on", () => {
     const sheet = page.slice(page.indexOf('<div class="po-print">'))
-    for (const words of ["Sign-off sheet", "Checkout release", "Printed Thu 12/3.", "Verdict: No go.", "Every Bug of severity 1 to 2, or with no severity, is Closed.", "6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable", "Reviewer A", "Signature"]) {
+    for (const words of ["Sign-off sheet", "Checkout release", "Printed Thu 12/3 UTC.", "Verdict: No go.", "Every Bug of severity 1 to 2, or with no severity, is Closed.", "6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable", "Reviewer A", "Signature"]) {
       expect(sheet).toContain(words)
     }
     const past = draw(withPlan({ endDate: "2026-12-01" }))
-    expect(past.slice(past.indexOf('<div class="po-print">'))).toContain("Mon 11/23 to Tue 12/1, 2 days past its end date.")
+    expect(past.slice(past.indexOf('<div class="po-print">'))).toContain("Mon 11/23 to Tue 12/1 UTC, 2 days past its end date.")
     const closed = draw(withPlan({ active: false, endDate: "2026-12-02" }))
     const closedSheet = closed.slice(closed.indexOf('<div class="po-print">'))
-    expect(closedSheet).toContain("<p>Mon 11/23 to Wed 12/2. Iteration")
-    expect(closedSheet).toContain("<h2>Closed Wed 12/2.</h2>")
+    expect(closedSheet).toContain("<p>Mon 11/23 to Wed 12/2 UTC. Iteration")
+    expect(closedSheet).toContain("<h2>Closed Wed 12/2 UTC.</h2>")
     expect(closedSheet).not.toContain("Verdict:")
     expect(draw(samplePlan(), { layout: "tabs", tab: "bugs" })).toContain('<div class="po-print">')
   })
@@ -747,8 +755,8 @@ describe("the sign-off sheet", () => {
 
   it("says when the numbers were read", () => {
     const html = draw(samplePlan(), { readAt: "2026-12-03T18:05:00.000Z" })
-    expect(html.slice(html.indexOf('<div class="po-print">'))).toContain("<p>Printed Thu 12/3. The numbers are as of Thu 12/3, 6:05 PM UTC.</p>")
-    expect(page.slice(page.indexOf('<div class="po-print">'))).toContain("<p>Printed Thu 12/3.</p>")
+    expect(html.slice(html.indexOf('<div class="po-print">'))).toContain("<p>Printed Thu 12/3 UTC. The numbers are as of Thu 12/3, 6:05 PM UTC.</p>")
+    expect(page.slice(page.indexOf('<div class="po-print">'))).toContain("<p>Printed Thu 12/3 UTC.</p>")
   })
 })
 

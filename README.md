@@ -28,7 +28,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Charts | `src/chart.ts` | Draws the outcome bar and the trend, with each line named at its end. |
 | Chart width | `src/fit.ts` | Draws the trend again at its box's width whenever that width changes. |
 | Description | `src/html.ts` | Makes a plan's description safe to show as HTML. |
-| Words | `src/words.ts` | Words for days, times with their time zone, counts and outcomes, and escaping. |
+| Words | `src/words.ts` | Words for days and times in the viewer's time zone with its name, counts and outcomes, and escaping. |
 | Criteria editor | `src/editor.ts` | Draws the exit criteria form and checks it before a save. |
 | Adapter | `src/adapt.ts` | Turns Azure DevOps answers into the plan's facts. |
 | Reads | `src/reads.ts` | Reads every list page by page, a few reads at once, while Azure DevOps keeps answering. |

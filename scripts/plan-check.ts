@@ -30,6 +30,8 @@ const ID_BATCH = 200
 const MAX_PAGES = 200
 const UPDATES_PAGE = 200
 const DAY_MS = 86_400_000
+// The time zone of the machine it runs on, in which it reads each day, as the page does in the viewer's.
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 const RELATED = "System.LinkTypes.Related"
 const TEST_RESULT = /^vstfs:\/\/\/TestManagement\/TcmResult\//i
 
@@ -144,19 +146,19 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
   const caseLinks = caseLinksOf(cases)
   const under = childrenOf(await workItems(base, linkedIdsOf(planItem), auth))
   const candidates = await workItems(base, bugIdsOf(caseLinks, results, under), auth)
-  const bugs = bugsOf(candidates, types.types, types.categories, caseLinks, results, under)
-  const underTest = underTestOf(candidates, types.types, types.categories, caseLinks, results, under)
+  const bugs = bugsOf(candidates, types.types, types.categories, caseLinks, results, under, TIME_ZONE)
+  const underTest = underTestOf(candidates, types.types, types.categories, caseLinks, results, under, TIME_ZONE)
   // 1.0.0 followed Tests and Tested By, not Related, counted every Bug it found that way and did not
   // read the children of the work items linked to the plan.
   const none = new Map<number, number>()
   const oneLinks = caseLinksOf(cases.map(c => c && { ...c, relations: (c.relations ?? []).filter(r => r.rel !== RELATED) }))
   const oneIds = new Set(bugIdsOf(oneLinks, results, none))
   const oneItems = candidates.filter(item => item?.id && oneIds.has(item.id))
-  const bugsBefore: Bug[] = [...bugsOf(oneItems, types.types, types.categories, oneLinks, results, none), ...underTestOf(oneItems, types.types, types.categories, oneLinks, results, none)]
+  const bugsBefore: Bug[] = [...bugsOf(oneItems, types.types, types.categories, oneLinks, results, none, TIME_ZONE), ...underTestOf(oneItems, types.types, types.categories, oneLinks, results, none, TIME_ZONE)]
 
   const since = new Date(Date.now() - DAY_MS).toISOString()
   const facts = (found: Bug[], tested: Bug[]): PlanFacts => ({
-    plan: planInfoOf(plan), suites, points, results, bugs: found, underTest: tested, bugStatesBefore: null, trend: null, tasks: [], signoffs: [],
+    plan: planInfoOf(plan, TIME_ZONE), suites, points, results, bugs: found, underTest: tested, bugStatesBefore: null, trend: null, tasks: [], signoffs: [],
   })
   const now = overview(facts(bugs, underTest), saved.settings, since)
 

@@ -34,7 +34,8 @@ Then a **What is needed** band lists the Bugs that hold the go-live, the blocked
 ![The builds, the configurations and a No go sign-off](images/screenshot-signoff-dark.png)
 
 Each suite, build and changed result links to its page in Azure DevOps.
-Every time names its time zone, and the line beside **Refresh** says when the plan was read.
+Every date and time is in your own time zone and names it, while the trend's days are those Analytics counts in the organization's time zone.
+The line beside **Refresh** says when the plan was read.
 Refresh keeps the page on screen, where it was, while it reads the plan again.
 
 Select **Tabs** for a Summary tab with the verdict and what is needed, and one tab per section.

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { configurationName, countsWords, dayWords, escapeHtml, passWords, percentWords, plural, shortDate, spanWords, timeWords } from "../src/words"
+import { configurationName, countsWords, dayWords, escapeHtml, passWords, percentWords, plural, shortDate, spanWords, timeWords, zonedDayWords, zonedSpanWords, zoneWords } from "../src/words"
 
 describe("escaping", () => {
   it("escapes the five characters that can break out of text or an attribute", () => {
@@ -17,6 +17,26 @@ describe("days and times", () => {
     expect(shortDate("2026-12-11")).toBe("12/11")
     expect(spanWords("2026-11-23", "2026-12-11")).toBe("Mon 11/23 to Fri 12/11")
     expect(spanWords("2026-11-23", "2026-11-23")).toBe("Mon 11/23")
+  })
+
+  it("names a day of the viewer's time zone with that zone, as it stands at noon that day", () => {
+    expect(zonedDayWords("2026-12-20", "en-US", "America/Chicago")).toBe("Sun 12/20 CST")
+    expect(zonedDayWords("2026-07-04", "en-US", "America/Chicago")).toBe("Sat 7/4 CDT")
+    expect(zonedDayWords("2026-12-20", "en-US", "UTC")).toBe("Sun 12/20 UTC")
+    expect(zonedDayWords("2026-12-20", "en-US", "Asia/Kolkata")).toBe("Sun 12/20 GMT+5:30")
+    // The clocks change in the night, so the day of a change has the zone of the hours after it.
+    expect(zoneWords("2026-10-31", "en-US", "America/Chicago")).toBe("CDT")
+    expect(zoneWords("2026-11-01", "en-US", "America/Chicago")).toBe("CST")
+    expect(zoneWords("2026-09-26", "en-US", "Pacific/Auckland")).toBe("GMT+12")
+    expect(zoneWords("2026-09-27", "en-US", "Pacific/Auckland")).toBe("GMT+13")
+    expect(zoneWords("2026-12-20", "en-US", "Pacific/Kiritimati")).toBe("GMT+14")
+    expect(zoneWords("2026-12-20", "en-US", "Etc/GMT+12")).toBe("GMT-12")
+  })
+
+  it("names the zone once after a span, or after each end when the clocks change between them", () => {
+    expect(zonedSpanWords("2026-11-23", "2026-12-11", "en-US", "America/Chicago")).toBe("Mon 11/23 to Fri 12/11 CST")
+    expect(zonedSpanWords("2026-10-26", "2026-11-13", "en-US", "America/Chicago")).toBe("Mon 10/26 CDT to Fri 11/13 CST")
+    expect(zonedSpanWords("2026-12-11", "2026-12-11", "en-US", "UTC")).toBe("Fri 12/11 UTC")
   })
 
   it("names a time by its day, hour and time zone, in the zone given, with plain spaces", () => {

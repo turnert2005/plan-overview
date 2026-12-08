@@ -41,6 +41,44 @@ export function spanWords(start: string, end: string, locale = "en-US"): string 
   return start === end ? dayWords(start, locale) : `${dayWords(start, locale)} to ${dayWords(end, locale)}`
 }
 
+// What a clock in the time zone shows at a time, read as a time in UTC, so its distance from the
+// time is the zone's offset then. Some engines write midnight as hour 24, so the hour wraps.
+function wallTime(time: number, timeZone?: string): number {
+  const parts = formatter("en-US", { timeZone, hour12: false, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }).formatToParts(time)
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find(p => p.type === type)?.value)
+  return Date.UTC(part("year"), part("month") - 1, part("day"), part("hour") % 24, part("minute"), part("second"))
+}
+
+// The day a time falls on in the time zone, as yyyy-mm-dd.
+export function dayIn(time: number, timeZone: string): string {
+  return new Date(wallTime(time, timeZone)).toISOString().slice(0, 10)
+}
+
+// The short name of the time zone on a day, "CST" in en-US for America/Chicago in December, as it
+// stands at noon that day, since clocks change in the night. Noon in the zone is noon in UTC less the
+// zone's offset, and a second step takes the offset at that noon.
+export function zoneWords(ymd: string, locale = "en-US", timeZone?: string): string {
+  const utcNoon = noon(ymd).getTime()
+  let time = utcNoon - (wallTime(utcNoon, timeZone) - utcNoon)
+  time = utcNoon - (wallTime(time, timeZone) - time)
+  return formatter(locale, { timeZone, timeZoneName: "short" }).formatToParts(time).find(p => p.type === "timeZoneName")?.value ?? ""
+}
+
+// "Sun 12/20 CST" in en-US: a day of the viewer's time zone, or of the zone given, with its name.
+export function zonedDayWords(ymd: string, locale = "en-US", timeZone?: string): string {
+  return [dayWords(ymd, locale), zoneWords(ymd, locale, timeZone)].filter(Boolean).join(" ")
+}
+
+// "Mon 11/23 to Fri 12/11 CST", naming the zone once, or after each end when the clocks change
+// between them, as in "Mon 10/26 CDT to Fri 11/13 CST".
+export function zonedSpanWords(start: string, end: string, locale = "en-US", timeZone?: string): string {
+  if (start === end) return zonedDayWords(start, locale, timeZone)
+  const zone = zoneWords(end, locale, timeZone)
+  return zoneWords(start, locale, timeZone) === zone
+    ? [spanWords(start, end, locale), zone].filter(Boolean).join(" ")
+    : `${zonedDayWords(start, locale, timeZone)} to ${zonedDayWords(end, locale, timeZone)}`
+}
+
 // "Wed 12/2, 5:05 PM MST" in en-US, in the time zone given or else the viewer's, always naming the
 // zone, or nothing for a time it cannot read.
 export function timeWords(iso: string, locale = "en-US", timeZone?: string): string {

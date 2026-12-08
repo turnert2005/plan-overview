@@ -4,6 +4,7 @@
 
 import { severityOf } from "./gonogo"
 import { outcomeOf, type Bug, type LinkedItem, type Person, type PlanChoice, type PlanInfo, type Point, type Result, type StateCategory, type Suite } from "./model"
+import { dayIn } from "./words"
 
 type When = Date | string | null | undefined
 
@@ -13,7 +14,6 @@ export interface WorkItemLike {
   relations?: { rel?: string; url?: string; attributes?: unknown }[] | null
 }
 
-const DAY_MS = 86_400_000
 // Azure DevOps writes "0001-01-01" for a time it does not have, so any time before this is none.
 const EARLIEST = Date.UTC(1900, 0, 1)
 
@@ -23,11 +23,11 @@ function timeOf(when: When): number | null {
   return Number.isNaN(t) || t < EARLIEST ? null : t
 }
 
-// The day of a date picked in Azure DevOps, as yyyy-mm-dd. A picked day is stored at midnight in the
-// picker's time zone, so the nearest midnight UTC is the day picked in any zone within 12 hours of UTC.
-export function dayOf(when: When): string | null {
+// The day a date from Azure DevOps falls on in the viewer's time zone, as yyyy-mm-dd. Azure DevOps
+// gives a date as a time, so the day depends on the zone, and the page names the zone beside it.
+export function dayOf(when: When, timeZone: string): string | null {
   const t = timeOf(when)
-  return t === null ? null : new Date(Math.floor((t + DAY_MS / 2) / DAY_MS) * DAY_MS).toISOString().slice(0, 10)
+  return t === null ? null : dayIn(t, timeZone)
 }
 
 // A time as toISOString writes it, so two times compare as strings.
@@ -37,8 +37,8 @@ export function isoOf(when: When): string | null {
 }
 
 // A day as yyyy-mm-dd in the viewer's own time zone.
-export function localDay(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+export function localDay(date: Date, timeZone: string): string {
+  return dayIn(date.getTime(), timeZone)
 }
 
 // A positive whole id, which Azure DevOps gives as a number or, in a shallow reference, as text.
@@ -70,13 +70,13 @@ export interface PlanLike {
 // A plan is active unless its state says otherwise.
 const isActive = (p: { state?: string }) => !p.state || /^active$/i.test(p.state)
 
-export function planInfoOf(plan: PlanLike): PlanInfo {
+export function planInfoOf(plan: PlanLike, timeZone: string): PlanInfo {
   return {
     id: plan.id,
     name: plan.name ?? "",
     description: typeof plan.description === "string" ? plan.description : "",
-    startDate: dayOf(plan.startDate),
-    endDate: dayOf(plan.endDate),
+    startDate: dayOf(plan.startDate, timeZone),
+    endDate: dayOf(plan.endDate, timeZone),
     iteration: plan.iteration ?? "",
     owner: personOf(plan.owner),
     active: isActive(plan),
@@ -263,6 +263,7 @@ type BugReader = (
   caseLinks: ReadonlyMap<number, number[]>,
   results: readonly Result[],
   under: ReadonlyMap<number, number>,
+  timeZone: string,
 ) => Bug[]
 
 // The Bugs among the work items, each with the cases of the plan linked to it: those that link it and
@@ -270,7 +271,7 @@ type BugReader = (
 // a result of this plan is associated with or a work item linked to the plan is the parent of, or the
 // others.
 function bugsWhere(found: boolean): BugReader {
-  return (items, bugTypes, categories, caseLinks, results, under) => items.flatMap(item => {
+  return (items, bugTypes, categories, caseLinks, results, under, timeZone) => items.flatMap(item => {
     const fields = item?.fields ?? {}
     const type = textField(fields["System.WorkItemType"])
     if (!item?.id || !bugTypes.has(type)) return []
@@ -286,7 +287,7 @@ function bugsWhere(found: boolean): BugReader {
       stateCategory: stateCategoryOf(type, state, categories),
       severity: severityOf(fields["Microsoft.VSTS.Common.Severity"]),
       assignedTo: personOf(fields["System.AssignedTo"]),
-      targetDate: dayOf((fields["Microsoft.VSTS.Scheduling.TargetDate"] ?? fields["Microsoft.VSTS.Scheduling.DueDate"]) as When),
+      targetDate: dayOf((fields["Microsoft.VSTS.Scheduling.TargetDate"] ?? fields["Microsoft.VSTS.Scheduling.DueDate"]) as When, timeZone),
       caseIds: unique([...(caseLinks.get(id) ?? []), ...fromResults]).sort((a, b) => a - b),
       under: parent,
     }]

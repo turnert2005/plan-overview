@@ -170,7 +170,8 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - The forecast is rounded down and held between none and the points that apply.
 - Every text from Azure DevOps or from a team is escaped before it is drawn.
 - A plan's description passes through `src/html.ts`, which keeps only plain structure and links to the web or to mail.
-- Every time on the page is in the viewer's own time zone, as the browser gives it, and names that zone.
+- Every day and time on the page is in the viewer's own time zone, as the browser gives it, and names that zone.
+- The trend's days are the days Analytics counts in the organization's time zone, and the trend says so.
 - A read of the whole plan stops only when Azure DevOps has not answered for 60 seconds.
 - Every line of the page avoids em dashes and en dashes, and a test checks it.
 
@@ -292,7 +293,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 49 | Mark an outcome that waits for review with a fixed marker in place of a match on free text, for P3-3. | In progress: since 2026-12-08 the phrase counts only in its exact sentence forms, and the fixed marker waits on Scott's choice and the answer of both sessions that write it. |
 | 50 | Ask for confirmation before a sign-off, and let a later entry on the record supersede or withdraw a sign-off, for P5-3. | Open, with the new entry forms sent to both sessions that read them before any publish. |
 | 51 | Release 1, with tasks 45 to 50: a dev copy, each repro of the review run again on the same sandbox items, release notes that name which plans may change verdict, then the public version, each publish on Scott's word. | Open. |
-| 52 | Show each date in the viewer's own time zone, as rule 136 says, for P3-4. | Open. |
+| 52 | Show each date in the viewer's own time zone, as rule 136 says, for P3-4. | Done 2026-12-08 in code, with its live check of Bug 83, plan 119 and a plan whose dates were picked in its form waiting on the release 1 dev copy. |
 | 53 | Retry a read that Azure DevOps throttles, as its Retry-After header asks, and bound the reads of results with a notice, for P4-1. | Open. |
 | 54 | Cap each long list on the page, with a link to the rest, for P4-2. | Open. |
 | 55 | Pick the ready-for-retest state from the project's Bug states, default it from the Resolved category, and warn when a saved state matches none, for P2-1 and P3-7. | Open. |
@@ -501,3 +502,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | A table of 31 comments pins the rule, and the test that matched the phrase in any case is gone. |
 | 2026-12-08 | The sample plan's third waiting comment now uses the first-sentence form, so its count stays 3 of 12. |
 | 2026-12-08 | A sync run comment that puts the phrase in a later sentence of its own would stop counting, so both sessions that write it confirm their forms before release 1 is published. |
+| 2026-12-08 | Task 52 is built: each date is the day the viewer's time zone gives, and names that zone as each time already did. |
+| 2026-12-08 | The note of 2026-12-04 that rounding to the nearest day holds was wrong, since a date picked at noon in CST is past noon in UTC and rounded to the next day. |
+| 2026-12-08 | Microsoft's docs say Analytics counts days in the organization's time zone and most of Azure DevOps shows dates in the profile's, so the trend names the organization's zone, and the profile's zone goes to Scott as a choice. |
+| 2026-12-08 | Tests read days from 12 hours behind UTC to 14 hours ahead, and the whole suite passes with the machine set to UTC, CST, Auckland, Kolkata and 12 hours behind UTC. |
