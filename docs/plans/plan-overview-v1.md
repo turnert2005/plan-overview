@@ -289,7 +289,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 46 | Keep each change to the criteria and each sign-off on the record of the plan's work item, with storage as a cache that never decides the verdict, as decision 38 rules, for P5-1, P5-2, P5-5 and P5-8. | Done 2026-12-07 in code, with its live checks waiting on the release 1 dev copy. |
 | 47 | Prove live that no stored document holds a name, a role or a note, by one read of each collection with the sandbox owner account, for P5-2. | Open. |
 | 48 | Add a criterion that no outcome waits for review and put it in the defaults, as decision 39 rules, for P3-2. | Done 2026-12-08 in code, with its live check waiting on the release 1 dev copy. |
-| 49 | Mark an outcome that waits for review with a fixed marker in place of a match on free text, for P3-3. | Open, waiting on Scott's choice of marker and the answer of both sessions that write it. |
+| 49 | Mark an outcome that waits for review with a fixed marker in place of a match on free text, for P3-3. | In progress: since 2026-12-08 the phrase counts only in its exact sentence forms, and the fixed marker waits on Scott's choice and the answer of both sessions that write it. |
 | 50 | Ask for confirmation before a sign-off, and let a later entry on the record supersede or withdraw a sign-off, for P5-3. | Open, with the new entry forms sent to both sessions that read them before any publish. |
 | 51 | Release 1, with tasks 45 to 50: a dev copy, each repro of the review run again on the same sandbox items, release notes that name which plans may change verdict, then the public version, each publish on Scott's word. | Open. |
 | 52 | Show each date in the viewer's own time zone, as rule 136 says, for P3-4. | Open. |
@@ -496,3 +496,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | The criterion counts with the rule of the review line, so under the defaults it holds the verdict whenever the band says an outcome is provisional. |
 | 2026-12-08 | A plan with no saved criteria and an outcome waiting for review turns from Go to No go on upgrade, so the release notes name it with the plans of task 45. |
 | 2026-12-08 | The README and the listing still named the two defaults of 1.x after task 45, and now name the defaults of 2.0. |
+| 2026-12-08 | Task 49's first step is built: "pending my review" counts only in its three sentence forms, so a comment that denies or clears review is never provisional. |
+| 2026-12-08 | The two rules that cleared a comment only ever stopped the match in any case, so with that match gone they are gone too. |
+| 2026-12-08 | A table of 31 comments pins the rule, and the test that matched the phrase in any case is gone. |
+| 2026-12-08 | The sample plan's third waiting comment now uses the first-sentence form, so its count stays 3 of 12. |
+| 2026-12-08 | A sync run comment that puts the phrase in a later sentence of its own would stop counting, so both sessions that write it confirm their forms before release 1 is published. |

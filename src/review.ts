@@ -26,23 +26,23 @@ export interface Waiting {
   blocked: number
 }
 
-const MARK = "pending my review"
-const VERDICT = /(?:^|\s)This outcome is the verdict of the \S.*?, pending my review\./
+// The exact sentences that mark an outcome as waiting for review, as the sessions that write them gave
+// them. Until a fixed marker replaces them, the phrase counts in no other sentence, so a comment that
+// denies or clears review never marks its outcome.
+const OF_JUDGE = /^\S.*?, the verdict of the \S.*, pending my review\.$/s
+const OF_RECORD = /^This outcome is the verdict of the \S.*, pending my review\.$/s
+const OPENS = /^Pending my review\b/
 
 // A sentence ends at a full stop, a question mark or an exclamation mark followed by a space.
 const sentences = (text: string): string[] => text.split(/(?<=[.!?])\s+/)
 
-// Whether a result's comment marks its outcome as waiting for review. The rules that mark it are read
-// before the ones that clear it.
+// Whether a result's comment marks its outcome as waiting for review: its first sentence names the
+// verdict and its judge, pending my review; any sentence says this outcome is the verdict of a judge,
+// pending my review; or its first or second sentence opens with Pending my review.
 export function isPendingReview(comment: string): boolean {
-  const text = comment.trim()
-  const [first = "", second = ""] = sentences(text)
-  if (first.includes(", the verdict of the ") && text.includes(MARK)) return true
-  if (VERDICT.test(text)) return true
-  if (second.startsWith("Pending my review")) return true
-  if (text.startsWith("Blocked, not called")) return false
-  if (second.startsWith("I decided it") || second.startsWith("Decided by")) return false
-  return text.toLowerCase().includes(MARK)
+  const all = sentences(comment.trim())
+  const [first = "", second = ""] = all
+  return OF_JUDGE.test(first) || all.some(s => OF_RECORD.test(s)) || OPENS.test(first) || OPENS.test(second)
 }
 
 type Reviewable = Point & { outcome: WaitingPoint["outcome"] }

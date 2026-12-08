@@ -46,6 +46,12 @@ A Resolved Bug still holds the go-live until it is Closed.
 The plan found a Bug when one of its test results is associated with it, or when its parent is a work item linked to the plan.
 A Bug that its cases only test or relate to is listed under test, apart.
 
+An outcome waits for review when the comment of its point's latest result says so in one of three sentence forms.
+Its first sentence names the outcome and its judge, as in "Passed, the verdict of the nightly check, pending my review."
+Any sentence says "This outcome is the verdict of the nightly check, pending my review.", with any judge.
+Or its first or second sentence opens with "Pending my review".
+The phrase in any other sentence marks nothing, so a comment that denies or clears review never counts.
+
 ## Local build
 
 ```bash

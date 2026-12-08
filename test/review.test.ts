@@ -7,48 +7,58 @@ import { describe, expect, it } from "vitest"
 import type { Outcome, Point, Result } from "../src/model"
 import { isPendingReview, reviewWords, waitingForReview, waitingPoints } from "../src/review"
 
+// Each comment and whether it marks its outcome as waiting for review. The phrase counts only in the
+// exact sentences that the sessions writing it use, so a comment that denies or clears review is never
+// provisional.
+const COMMENTS: [comment: string, pending: boolean][] = [
+  // A first sentence that names the verdict and its judge, pending my review.
+  ["Passed, the verdict of the nightly check, pending my review.", true],
+  ["Failed, the verdict of the nightly check, pending my review. The total was wrong.", true],
+  ["Blocked, not called, the verdict of the nightly check, pending my review.", true],
+  // A sentence anywhere that says this outcome is the verdict of a judge, pending my review.
+  ["This outcome is the verdict of the nightly check, pending my review.", true],
+  ["The total matched the cart. This outcome is the verdict of the nightly check, pending my review.", true],
+  ["Blocked, not called. This outcome is the verdict of the nightly check, pending my review.", true],
+  ["This outcome is the verdict of the nightly check, pending my review.\nThe total matched the cart.", true],
+  // A first or second sentence that opens with Pending my review.
+  ["Pending my review.", true],
+  ["The total matched the cart. Pending my review.", true],
+  ["Passed, the verdict of the nightly check. Pending my review before sign-off.", true],
+  ["Blocked, not called. Pending my review of the setup.", true],
+  ["Blocked, not called! Pending my review.", true],
+  // The phrase in any other sentence, in any other case or as part of another word.
+  ["This is not pending my review.", false],
+  ["Passed, the verdict of the nightly check. This is not pending my review.", false],
+  ["Passed, the verdict of the nightly check, not pending my review.", false],
+  ["Failed, the verdict of the nightly check. The total was wrong, so it is pending my review.", false],
+  ["The total matched the cart, PENDING MY REVIEW.", false],
+  ["pending my review", false],
+  ["Not pending my review.", false],
+  ["Pending my reviewer's sign-off.", false],
+  ["This outcome was the verdict of the nightly check, pending my review.", false],
+  ["This outcome is the verdict of the nightly check, pending my review later.", false],
+  // A comment that says who decided it, or that it is blocked and not called.
+  ["The total matched the cart. I decided it after the call, no longer pending my review.", false],
+  ["The total matched the cart. Decided by Reviewer B, who cleared what was pending my review.", false],
+  ["Passed, the verdict of the nightly check. Decided by Reviewer B, pending my review.", false],
+  ["Blocked, not called, so pending my review of the setup.", false],
+  // A sentence ends only at a stop followed by a space, and a third sentence opens nothing.
+  ["Blocked, not called.Pending my review.", false],
+  ["Passed on 4.2.3. Decided by Reviewer B. Pending my review.", false],
+  // No phrase at all.
+  ["The total matched the cart. Pending review by the team.", false],
+  ["Waiting for a test voucher from the payments team", false],
+  ["", false],
+]
+
 describe("a comment that marks its outcome as waiting for review", () => {
-  it("names a verdict in its first sentence and says it is pending my review", () => {
-    expect(isPendingReview("Passed, the verdict of the nightly check. Pending my review before sign-off.")).toBe(true)
-    expect(isPendingReview("Failed, the verdict of the nightly check. The total was wrong, so it is pending my review.")).toBe(true)
+  it.each(COMMENTS)("reads %j as pending: %s", (comment, pending) => {
+    expect(isPendingReview(comment)).toBe(pending)
   })
 
-  it("says anywhere that this outcome is the verdict of a judge, pending my review", () => {
-    expect(isPendingReview("The total matched the cart. This outcome is the verdict of the nightly check, pending my review.")).toBe(true)
-    expect(isPendingReview("Blocked, not called. This outcome is the verdict of the nightly check, pending my review.")).toBe(true)
-  })
-
-  it("starts its second sentence with Pending my review", () => {
-    expect(isPendingReview("The total matched the cart. Pending my review.")).toBe(true)
-    expect(isPendingReview("Blocked, not called. Pending my review of the setup.")).toBe(true)
-  })
-
-  it("is not pending when it starts Blocked, not called", () => {
-    expect(isPendingReview("Blocked, not called, so pending my review of the setup.")).toBe(false)
-  })
-
-  it("is not pending when its second sentence says who decided it", () => {
-    expect(isPendingReview("The total matched the cart. I decided it after the call, no longer pending my review.")).toBe(false)
-    expect(isPendingReview("The total matched the cart. Decided by Reviewer B, who cleared what was pending my review.")).toBe(false)
-  })
-
-  it("is otherwise pending only when it says pending my review, in any case", () => {
-    expect(isPendingReview("The total matched the cart, PENDING MY REVIEW.")).toBe(true)
-    expect(isPendingReview("pending my review")).toBe(true)
-    expect(isPendingReview("The total matched the cart. Pending review by the team.")).toBe(false)
-    expect(isPendingReview("Waiting for a test voucher from the payments team")).toBe(false)
-    expect(isPendingReview("")).toBe(false)
-  })
-
-  it("reads the rules that mark it before the ones that clear it", () => {
-    expect(isPendingReview("Blocked, not called, the verdict of the nightly check, pending my review.")).toBe(true)
-    expect(isPendingReview("Passed, the verdict of the nightly check. Decided by Reviewer B, pending my review.")).toBe(true)
-  })
-
-  it("ends a sentence only at a stop followed by a space", () => {
-    expect(isPendingReview("Blocked, not called! Pending my review.")).toBe(true)
-    expect(isPendingReview("Blocked, not called.Pending my review.")).toBe(false)
-    expect(isPendingReview("Passed on 4.2.3. Decided by Reviewer B. Pending my review.")).toBe(false)
+  it("never counts a comment that denies review, even after a sentence that names the verdict", () => {
+    expect(isPendingReview("This is not pending my review.")).toBe(false)
+    expect(isPendingReview("Passed, the verdict of the nightly check. This is not pending my review.")).toBe(false)
   })
 })
 

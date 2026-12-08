@@ -85,7 +85,7 @@ const RESULTS: Result[] = [
     [7, "blocked", "", [203]],
     [13, "passed", "The total matched the cart. This outcome is the verdict of the automated check, pending my review."],
     [14, "blocked", "Waiting for a test voucher from the payments team"],
-    [1, "passed", "Passed on the new build, pending my review."],
+    [1, "passed", "Passed, the verdict of the automated check, pending my review."],
     [10, "passed", "", [205]],
   ]),
 ]
