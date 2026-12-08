@@ -31,4 +31,12 @@ describe("the listing", () => {
     for (const place of ["Discussion of the plan's work item", "choice of view", "URL"]) expect(privacy).toContain(place)
     expect(privacy).toContain("It sends no data anywhere else, and it has no telemetry.")
   })
+
+  // The built-in Test plans entry draws the Fluent icon TestPlan, so the hub's entry draws another.
+  it("gives the hub an icon of its own, apart from the built-in Test plans entry", () => {
+    const hub = manifest.contributions.find((c: { type: string }) => c.type === "ms.vss-web.hub")
+    expect(hub.targets).toEqual(["ms.vss-test-web.test-hub-group"])
+    expect(hub.properties.iconName).not.toBe("TestPlan")
+    expect(hub.properties.iconName).toBe("CheckList")
+  })
 })

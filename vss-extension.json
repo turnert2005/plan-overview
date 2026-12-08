@@ -40,7 +40,7 @@
       "properties": {
         "name": "Test Plan Overview",
         "uri": "static/hub.html",
-        "iconName": "TestPlan",
+        "iconName": "CheckList",
         "order": 67.5
       }
     }
