@@ -1045,6 +1045,33 @@ button[aria-disabled="true"] {
   margin-top: 8px;
 }
 
+/* Windows high contrast draws text, lines and fills in the colors the viewer chose. Each part of a bar,
+   each swatch of a legend and each icon keeps the color of its outcome instead, so the legend still names
+   the parts, in colors that read at 3 to 1 or more on a black or a white page in either theme. The chip of
+   days past end loses its fill, so it takes a border. */
+@media (forced-colors: active) {
+  body,
+  .po-theme,
+  .po-dark {
+    --po-passed: #257de0;
+    --po-failed: #dc3c3d;
+    --po-blocked: #b57a00;
+    --po-notrun: #6b6b6b;
+    --po-na: #8f8f8f;
+  }
+
+  .po-bar,
+  .po-minibar,
+  .po-swatch,
+  .po-icon {
+    forced-color-adjust: none;
+  }
+
+  .po-chip {
+    border: 1px solid CanvasText;
+  }
+}
+
 /* A narrow page, such as one beside the expanded Azure DevOps navigation, stacks the go/no-go and What
    is needed, and closes up the table cells so the list of cases fits at 768 px without scrolling. */
 @media (max-width: 860px) {

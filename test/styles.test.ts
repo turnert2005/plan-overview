@@ -55,3 +55,51 @@ describe("the outcome colors", () => {
     expect(contrast(dark["--po-warn"], "#1f1f1f")).toBeGreaterThanOrEqual(4.5)
   })
 })
+
+// The text of the @media block with the condition given, from its first rule to its last.
+function media(condition: string): string {
+  const head = `@media ${condition} {`
+  const start = css.indexOf(head)
+  if (start < 0) throw new Error(`No @media ${condition} block.`)
+  let depth = 1
+  for (let i = start + head.length; i < css.length; i++) {
+    if (css[i] === "{") depth++
+    if (css[i] === "}" && --depth === 0) return css.slice(start + head.length, i)
+  }
+  throw new Error(`The @media ${condition} block does not close.`)
+}
+
+// The declarations of the rule in a block of flat rules whose selectors include the one given.
+function ruleIn(block: string, selector: string): Record<string, string> {
+  for (const m of block.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!m[1].split(",").map(s => s.trim()).includes(selector)) continue
+    const pairs = m[2].split(";").map(d => d.split(/:(.*)/s).map(p => p.trim()))
+    return Object.fromEntries(pairs.filter(p => p[0] && p[1]).map(p => [p[0], p[1]]))
+  }
+  throw new Error(`No rule for ${selector}.`)
+}
+
+describe("Windows high contrast", () => {
+  const OUTCOMES = ["--po-passed", "--po-failed", "--po-blocked", "--po-notrun", "--po-na"]
+
+  it("keeps each part of a bar, each swatch of a legend and each icon in the color of its outcome", () => {
+    const forced = media("(forced-colors: active)")
+    for (const selector of [".po-bar", ".po-minibar", ".po-swatch", ".po-icon"]) {
+      expect(ruleIn(forced, selector)["forced-color-adjust"], selector).toBe("none")
+    }
+  })
+
+  it("gives the outcomes five colors, in a light theme or a dark one, each reaching 3 to 1 on a black or a white page", () => {
+    const forced = media("(forced-colors: active)")
+    for (const selector of ["body", ".po-theme", ".po-dark"]) {
+      const colors = OUTCOMES.map(name => ruleIn(forced, selector)[name])
+      expect(new Set(colors).size, selector).toBe(5)
+      const short = colors.filter(c => contrast(c, WHITE) < 3 || contrast(c, "#000000") < 3)
+      expect(short, selector).toEqual([])
+    }
+  })
+
+  it("draws a border round the chip of days past end, whose fill high contrast takes away", () => {
+    expect(ruleIn(media("(forced-colors: active)"), ".po-chip").border).toBe("1px solid CanvasText")
+  })
+})
