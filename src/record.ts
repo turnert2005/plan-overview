@@ -188,7 +188,7 @@ const standingOf = (signoffs: RecordSignoff[], byId: string | undefined) =>
   byId ? signoffs.filter(s => s.byId === byId && !s.replaced && !s.withdrawn) : []
 
 // What a later change to an entry's comment did, in a sentence that ends the problem it makes.
-const changeWords = (c: EntryChange) =>
+export const changeWords = (c: EntryChange) =>
   `was ${c.deleted ? "deleted from the Discussion" : "edited"} later by ${c.by || "someone"}, so the page reads it as first written.`
 
 // The criteria and sign-offs on the record, read from the entries oldest first. The latest change to

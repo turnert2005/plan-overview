@@ -220,7 +220,8 @@ export function retestDefaultHtml(typed: string, view: DefaultView): string {
     `<h2 id="po-editor-title">Retest default for the project</h2>` +
     `<p class="po-intro">A plan of the project with no exit criteria of its own puts a failed or blocked case in the retest queue when its Bug is in this state. ` +
     `A plan with exit criteria of its own keeps its own state. ` +
-    `Each save is recorded in the Discussion of this plan's work item, which keeps who made it and when.</p>` +
+    `Each save is recorded in the Discussion of this plan's work item, which keeps who made it and when. ` +
+    `The latest save on any plan of the project decides.</p>` +
     `<p>${esc(view.now)}</p>` +
     problemsHtml(view.problems) +
     readyHtml(typed, view, view.invalid ?? []) +

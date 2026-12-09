@@ -3,8 +3,9 @@
 // src/render.ts. Each plan's exit criteria and sign-offs are on the record of the plan's work item, as
 // comments in its Discussion, which Azure DevOps keeps with the account that made each and when
 // (src/record.ts). The page writes nothing to the extension's data storage for a plan, and reads it only
-// to name a document that no entry backs. The URL keeps the plan as the query value planId, and each viewer's choice of
-// view is saved for them.
+// to name a document that no entry backs. The project's retest default is on the record too, as the
+// newest entry that sets it on any plan of the project (src/retestDefault.ts). The URL keeps the plan as
+// the query value planId, and each viewer's choice of view is saved for them.
 
 import * as SDK from "azure-devops-extension-sdk"
 import {
@@ -19,8 +20,10 @@ import {
   otherProjectTypesOf, planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, statesBeforeOf, suitesOf, tasksOf, testLinksOf, trendUrl, underTestOf, unreadOf,
   type OtherCategories, type StateCategories,
 } from "./adapt"
-import { criteriaEntry, historyPatch, signoffEntry, withdrawalEntry } from "./audit"
-import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaDraft } from "./editor"
+import { criteriaEntry, historyPatch, retestDefaultEntry, signoffEntry, withdrawalEntry } from "./audit"
+import {
+  defaultWords, draftOf, editorHtml, FIRST_FIELD, readDefaultDraft, readDraft, readyStateFrom, retestDefaultHtml, settingsOf, type CriteriaDraft,
+} from "./editor"
 import { isMissing, messageOf } from "./errors"
 import { fitChart } from "./fit"
 import { defaultsFor, type PlanSettings } from "./gonogo"
@@ -33,8 +36,10 @@ import {
   type CaseFilter, type Layout, type PageView, type SectionId, type TabId, type VerdictSeen,
 } from "./render"
 import { entriesOf, needsVersions, readRecord, storedNotices, verdictWithheld, type PlanRecord, type RecordEntry } from "./record"
+import { DEFAULT_WORDS, projectDefault, sameLatest, withRetestDefault, type DefaultCandidate, type DefaultRead } from "./retestDefault"
 import { madeBy, makeSignoff, makeWithdrawal } from "./signoff"
 import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
+import { timeWords } from "./words"
 
 // The collections of the extension's data storage where versions before 2.0 kept one document per plan,
 // keyed by its id. The page only reads them now.
@@ -80,6 +85,9 @@ interface Loaded {
   withheld: string | null
   // The documents the extension's data storage holds for the plan, which decide nothing.
   stored: { settings: unknown; signoffs: unknown }
+  // The project's retest default as the record sets it, which a plan whose record was read and names no
+  // criteria works by.
+  retestDefault: DefaultRead
   // The Bug states the project knows, offered for the ready-for-retest state when the page could not
   // read every state of its Bug types, which facts.bugStates then leaves out.
   states: string[]
@@ -102,6 +110,9 @@ let tab: TabId = "summary"
 let signoffDraft: PageView["signoff"]
 // The viewer's sign-off they are withdrawing, with the reason typed so far.
 let withdrawDraft: PageView["withdraw"]
+// The exit criteria form as the viewer left it to change the project's retest default, kept until they
+// return to it.
+let criteriaDraft: CriteriaDraft | undefined
 // How the viewer finds and sorts the cases, and the parts they opened, kept across drawings.
 let cases: CaseFilter = ANY_CASE
 // Whether the viewer asked to see every change in Since yesterday, kept until another plan opens.
@@ -238,17 +249,53 @@ async function recordOnPlan(data: Loaded, entry: string, read?: { entries: Recor
   return readRecordNow(data).then(r => r.entries, () => null)
 }
 
+// The plans of the project whose Discussion mentions its retest default, as its search finds them, and
+// when each work item last changed. The search finds only the work items the viewer may read.
+async function defaultCandidates(project: string): Promise<DefaultCandidate[]> {
+  const wit = tracked(getClient(WorkItemTrackingRestClient))
+  const query = `SELECT [System.Id] FROM WorkItems WHERE [System.TeamProject] = '${project.replace(/'/g, "''")}'` +
+    ` AND [System.WorkItemType] IN GROUP 'Microsoft.TestPlanCategory' AND [System.History] CONTAINS WORDS '${DEFAULT_WORDS}'` +
+    " ORDER BY [System.ChangedDate] DESC"
+  const ids = ((await wit.queryByWiql({ query }, project, undefined, undefined, ID_BATCH)).workItems ?? []).map(w => w.id).filter(id => Number.isInteger(id))
+  if (!ids.length) return []
+  const items = await wit.getWorkItems(ids, undefined, ["System.ChangedDate"], undefined, undefined, OMIT_MISSING)
+  return items.filter((w): w is WorkItem => !!w).map(w => ({ item: w.id, changedAt: String(w.fields?.["System.ChangedDate"] ?? "") }))
+}
+
+const DEFAULT_PLAN_UNREAD = "The record of the plan's work item could not be read, so the project's retest default is not known."
+const DEFAULT_UNSEARCHED = "The plans of the project could not be searched for its retest default, so no default applies."
+
+// The project's retest default as the record sets it, from the entries of the plan's own work item, read
+// already, and of the plans the search finds, or what the page says when it cannot tell.
+async function readRetestDefault(project: string, planId: number, planEntries: RecordEntry[] | null, found?: Promise<DefaultCandidate[]>): Promise<DefaultRead> {
+  if (!planEntries) return { standing: null, known: false, latest: null, problems: [DEFAULT_PLAN_UNREAD] }
+  let candidates: DefaultCandidate[]
+  try {
+    candidates = await (found ?? defaultCandidates(project))
+  } catch (error) {
+    console.warn("Test Plan Overview could not search the project for its retest default.", error)
+    return { standing: null, known: false, latest: null, problems: [DEFAULT_UNSEARCHED] }
+  }
+  return projectDefault({ item: planId, entries: planEntries }, candidates, async item => (await readEntries(project, item)).entries)
+}
+
+// Whether the plan works by its record's criteria or, naming none, by the defaults and the project's
+// retest default. A record that could not be read is neither.
+const hasNoCriteria = (data: Loaded) => data.entries !== null && data.criteriaId === null
+
 // The record as the page shows it: the criteria, the sign-offs and what the page says of each, with the
-// documents storage holds named when no entry backs them.
+// documents storage holds named when no entry backs them. A plan whose record names no criteria takes
+// the project's retest default, and what the page says of that default.
 function applyRecord(data: Loaded, entries: RecordEntry[] | null): void {
   const record: PlanRecord = readRecord(entries ?? [], data.defaults)
   const stored = entries ? storedNotices(record, data.stored.settings, data.stored.signoffs) : { settings: [], signoffs: [] }
+  const noCriteria = entries !== null && record.criteriaId === null
   data.entries = entries
-  data.settings = record.settings
+  data.settings = withRetestDefault(record.settings, noCriteria, data.retestDefault.standing)
   data.criteriaId = record.criteriaId
   data.withheld = verdictWithheld(entries, record)
   data.facts.signoffs = record.signoffs
-  data.notes.record = [...record.problems, ...stored.settings, ...stored.signoffs]
+  data.notes.record = [...record.problems, ...(noCriteria ? data.retestDefault.problems : []), ...stored.settings, ...stored.signoffs]
 }
 
 async function navigation(): Promise<IHostNavigationService> {
@@ -453,6 +500,13 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   // A record that cannot be read gets its own note when the page applies it. Storage decides nothing,
   // so a document it cannot give is not worth one.
   const unsaid: string[] = []
+  const recordRead = optional(() => readEntries(project, planId), null, "The record of the plan's work item could not be read.", unsaid)
+  // The project's retest default is found beside the other reads: its search starts at once, and the
+  // plans it finds are read once the plan's own record is. Its own note says when it could not be found.
+  const found = defaultCandidates(project)
+  found.catch(() => undefined)
+  const defaultRead = recordRead.then(r => readRetestDefault(project, planId, r?.entries ?? null, found))
+  defaultRead.catch(() => undefined)
   const [suites, points, results, bugTypes, planItem, trend, onRecord, storedSettings, storedSignoffs] = await Promise.all([
     allPages(token => testPlans.getTestSuitesForPlan(project, planId, 0, token, false), cut("suites")).then(suitesOf),
     rootSuiteId
@@ -463,7 +517,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
       "The project's Bug types could not be read, so only work items of type Bug count as Bugs.", notes.reads),
     optional(() => wit.getWorkItem(planId, undefined, undefined, undefined, WITH_RELATIONS), null, "The work items linked to the plan could not be read.", notes.reads),
     optional(() => readAnalytics(analyticsBase(collection), project, info, today), null, "The trend could not be read from Analytics, so it is left out.", notes.reads),
-    optional(() => readEntries(project, planId), null, "The record of the plan's work item could not be read.", unsaid),
+    recordRead,
     optional(() => readDoc(SETTINGS, String(planId)), null, "The stored exit criteria could not be read.", unsaid),
     optional(() => readDoc(SIGNOFFS, String(planId)), null, "The stored sign-offs could not be read.", unsaid),
   ])
@@ -496,6 +550,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   const bugIds = bugs.map(b => b.id)
   const bugStatesBefore = await optional(async () => statesBeforeOf(await workItems(bugIds, ids => wit.getWorkItems(ids, undefined, ["System.State"], since, undefined, OMIT_MISSING))),
     null, "The Bugs' states of yesterday could not be read.", notes.reads)
+  const retestDefault = await defaultRead
 
   notes.reads = [...new Set(notes.reads)]
 
@@ -512,6 +567,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
     criteriaId: null,
     withheld: null,
     stored: { settings: storedSettings, signoffs: storedSignoffs },
+    retestDefault,
     states: [...(bugStates ?? bugTypes.states)],
     notes,
     since: since.toISOString(),
@@ -546,6 +602,7 @@ const plans = planLoads<Loaded>((requested, onRun) => whileAnswering(readPlan(re
 // ---- Drawing ----
 
 function view(data: Loaded): PageView {
+  const set = hasNoCriteria(data) ? data.retestDefault.standing : null
   return {
     layout,
     tab,
@@ -569,6 +626,7 @@ function view(data: Loaded): PageView {
     open: [...opened],
     readAt: data.readAt,
     alert: readProblem,
+    retestDefault: set ? { by: set.by, at: set.at } : undefined,
   }
 }
 
@@ -609,14 +667,40 @@ function draw(focus?: string, keepPlace = false): void {
   if (keepPlace) window.scrollTo(0, y)
 }
 
+// The project's retest default in one sentence: the state, who set it and when, what a plan with no
+// exit criteria of its own uses without one, or why the page cannot tell.
+function defaultSentence(data: Loaded): string {
+  const { standing, problems } = data.retestDefault
+  if (standing) return defaultWords({ ...standing, when: timeWords(standing.at, navigator.language, TIME_ZONE) }, data.defaults.readyForRetest)
+  return problems[0] ?? defaultWords(null, data.defaults.readyForRetest)
+}
+
 // Draws the exit criteria form, and takes the viewer to the first field a problem is about, or else to
 // the field given.
 function drawEditor(draft: CriteriaDraft, problems: string[] = [], focus = FIRST_FIELD, invalid: string[] = []): void {
   if (!loaded) return
   root().classList.remove("po-busy")
   const known = loaded.facts.bugStates
-  root().innerHTML = editorHtml(draft, { planName: loaded.facts.plan.name, states: known ?? loaded.states, known: !!known, problems, invalid })
+  root().innerHTML = editorHtml(draft, { planName: loaded.facts.plan.name, states: known ?? loaded.states, known: !!known, problems, invalid, projectDefault: defaultSentence(loaded) })
   root().querySelector<HTMLElement>(invalid.length ? `[name="${invalid[0]}"]` : problems.length && !draft.rows.length ? '[data-action="add-criterion"]' : focus)?.focus()
+}
+
+// Draws the form for the project's retest default, and takes the viewer to its field.
+function drawDefault(typed: string, problems: string[] = [], invalid: string[] = []): void {
+  if (!loaded) return
+  root().classList.remove("po-busy")
+  const known = loaded.facts.bugStates
+  root().innerHTML = retestDefaultHtml(typed, { states: known ?? loaded.states, known: !!known, problems, invalid, now: defaultSentence(loaded) })
+  root().querySelector<HTMLElement>('[name="ready"]')?.focus()
+}
+
+// Takes the viewer back from the form for the project's retest default to the exit criteria form as
+// they left it, at the button that opened it.
+function backToCriteria(): void {
+  if (!loaded) return
+  const draft = criteriaDraft ?? draftOf(loaded.settings)
+  criteriaDraft = undefined
+  drawEditor(draft, [], '[data-action="default-edit"]')
 }
 
 // Dark themes get the page's own darker steps of its outcome colors.
@@ -689,6 +773,70 @@ const THEIRS = "Someone else saved this plan's exit criteria while you edited th
 function takeNewer(data: Loaded, draft: CriteriaDraft, entries: RecordEntry[], problems: string[]): void {
   applyRecord(data, entries)
   drawEditor(draft, problems)
+}
+
+const DEFAULT_THEIRS = "Someone else changed the project's retest default while you edited it. Save again to replace theirs with yours, or cancel to keep theirs."
+
+// Records the project's retest default in the Discussion of this plan's work item, where it is the newest
+// entry that sets it. Each try reads the record and the default afresh: a save over a default someone
+// else changed meanwhile stops before the work item records it, and the work item refuses the entry when
+// it changed after the read. When the page cannot tell what the default is now, it records the entry,
+// since the newest entry decides either way.
+async function saveRetestDefault(form: HTMLFormElement): Promise<void> {
+  if (!loaded || saving) return
+  const typed = readDefaultDraft(new FormData(form))
+  const ready = readyStateFrom(typed, loaded.facts.bugStates)
+  if (ready.state === null) return drawDefault(typed, [ready.problem], ["ready"])
+  saving = true
+  busy(form, "Saving")
+  const data = loaded
+  const planId = data.facts.plan.id
+  const before = data.settings.readyForRetest
+  const entry = retestDefaultEntry(ready.state)
+  const unsearched: DefaultRead = { standing: null, known: false, latest: null, problems: [DEFAULT_UNSEARCHED] }
+  let step: "reading" | "recording" = "reading"
+  try {
+    for (let tries = 1; ; tries++) {
+      step = "reading"
+      const read = await readRecordNow(data)
+      const now = await withTimeout(readRetestDefault(data.project, planId, read.entries), SAVE_TIMEOUT_MS).catch(() => unsearched)
+      if (now.known && data.retestDefault.known && !sameLatest(now.latest, data.retestDefault.latest)) {
+        data.retestDefault = now
+        applyRecord(data, read.entries)
+        // A default the same as this one, such as a save whose answer came too late, needs no second entry.
+        if (now.standing?.readyForRetest === ready.state) break
+        return drawDefault(typed, [DEFAULT_THEIRS])
+      }
+      step = "recording"
+      try {
+        const entries = await recordOnPlan(data, entry, read)
+        // The entry just made is newer than any the search could find, so when the search fails the
+        // plan's own record decides.
+        data.retestDefault = await withTimeout(readRetestDefault(data.project, planId, entries), SAVE_TIMEOUT_MS)
+          .catch(() => (entries ? projectDefault({ item: planId, entries }, [], () => Promise.resolve([])) : unsearched))
+        applyRecord(data, entries)
+        break
+      } catch (error) {
+        // A refused entry is tried again when the work item changed since the read for another reason.
+        const again = await readRecordNow(data).catch(() => null)
+        if (tries < 3 && again && again.rev !== read.rev) continue
+        throw error
+      }
+    }
+    // The criteria form takes the new state where it showed the one the plan used by default.
+    if (criteriaDraft && hasNoCriteria(data) && criteriaDraft.readyForRetest.trim() === before) {
+      criteriaDraft = { ...criteriaDraft, readyForRetest: data.settings.readyForRetest }
+    }
+    backToCriteria()
+  } catch (error) {
+    const why = messageOf(error)
+    drawDefault(typed, [{
+      reading: `The project's retest default was not saved, because the record of the plan's work item could not be read: ${why}`,
+      recording: `The project's retest default was not saved, because the plan's work item could not record the change: ${why}`,
+    }[step]])
+  } finally {
+    saving = false
+  }
 }
 
 // The verdict a sign-off records, or null while the page shows none.
@@ -868,6 +1016,7 @@ function onClick(event: MouseEvent): void {
     if (plans.isReading()) return
     void plans.load(loaded.facts.plan.id, '[data-action="refresh"]')
   } else if (action === "edit") {
+    criteriaDraft = undefined
     drawEditor(draftOf(loaded.settings))
   } else if (action === "print") {
     window.print()
@@ -883,10 +1032,16 @@ function onClick(event: MouseEvent): void {
     const id = withdrawDraft.id
     withdrawDraft = undefined
     draw(`[data-action="withdraw"][data-entry="${id}"]`)
+  } else if (form && action === "default-edit" && !saving) {
+    criteriaDraft = readDraft(new FormData(form))
+    drawDefault(loaded.retestDefault.standing?.readyForRetest ?? loaded.defaults.readyForRetest)
+  } else if (action === "default-cancel" && !saving) {
+    backToCriteria()
   } else if (action === "cancel") {
+    criteriaDraft = undefined
     draw('[data-action="edit"]')
   } else if (action === "defaults") {
-    drawEditor(draftOf(loaded.defaults))
+    drawEditor(draftOf(withRetestDefault(loaded.defaults, true, loaded.retestDefault.standing)))
   } else if (form && action === "add-criterion") {
     const draft = readDraft(new FormData(form))
     draft.rows.push({ kind: "failed", value: "0" })
@@ -933,6 +1088,7 @@ function choosePlan(planId: number): void {
   if (!Number.isInteger(planId) || planId <= 0) return
   signoffDraft = undefined
   withdrawDraft = undefined
+  criteriaDraft = undefined
   cases = ANY_CASE
   sinceAll = false
   void keepPlanInUrl(planId)
@@ -972,10 +1128,11 @@ function onSubmit(event: Event): void {
   else if (form.dataset.form === "signoff") signOff(form)
   else if (form.dataset.form === "signoff-confirm") void recordSignoff(form)
   else if (form.dataset.form === "withdraw") void withdraw(form)
+  else if (form.dataset.form === "retest-default") void saveRetestDefault(form)
 }
 
 // Escape closes the exit criteria form, as Cancel does, wherever the focus is, and takes the viewer back
-// to its button. Enter in the find box opens the one plan it found, or else takes the viewer to the
+// to its button; from the form for the project's retest default it goes back to the exit criteria form. Enter in the find box opens the one plan it found, or else takes the viewer to the
 // picker, and Enter in the picker opens the plan its keys moved it to. Arrow keys, Home and End move
 // between the tabs, as a tab list does.
 function onKeyDown(event: KeyboardEvent): void {
@@ -991,6 +1148,10 @@ function onKeyDown(event: KeyboardEvent): void {
     const found = plansMatching(loaded.plans, target.value)
     if (target.value.trim() && found.length === 1 && found[0].id !== loaded.facts.plan.id) return choosePlan(found[0].id)
     return root().querySelector<HTMLElement>("[data-plan]")?.focus()
+  }
+  if (event.key === "Escape" && !event.defaultPrevented && !saving && root().querySelector('form[data-form="retest-default"]')) {
+    event.preventDefault()
+    return backToCriteria()
   }
   if (event.key === "Escape" && !event.defaultPrevented && !saving && root().querySelector('form[data-form="criteria"]')) {
     event.preventDefault()
