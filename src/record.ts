@@ -207,23 +207,24 @@ export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettin
   let latest: { id: number; settings: PlanSettings | null } | null = null
   for (const e of [...entries].sort((a, b) => a.id - b.id)) {
     const blocks = entryBlocks(e.html)
+    const who = e.by || "someone"
     if (CRITERIA_OPENING.test(blocks[0] ?? "")) {
       const settings = e.byId ? readCriteriaEntry(blocks) : null
-      if (!e.byId) problems.push(`Azure DevOps names no account for the change to the exit criteria that ${e.by} made on the plan's work item, so the page cannot read it.`)
+      if (!e.byId) problems.push(`Azure DevOps names no account for the change to the exit criteria that ${who} made on the plan's work item, so the page cannot read it.`)
       if (settings) history.push(settings)
-      if (settings && e.changed) problems.push(`The change to the exit criteria that ${e.by} made ${changeWords(e.changed)}`)
+      if (settings && e.changed) problems.push(`The change to the exit criteria that ${who} made ${changeWords(e.changed)}`)
       latest = { id: e.id, settings }
     } else if (SIGNOFF_OPENING.test(blocks[0] ?? "")) {
       const s = readSignoffEntry(blocks)
       if (!s) {
-        problems.push(`The sign-off that ${e.by} made on the plan's work item cannot be read, so it is left out.`)
+        problems.push(`The sign-off that ${who} made on the plan's work item cannot be read, so it is left out.`)
         continue
       }
       if (!e.byId) {
-        problems.push(`Azure DevOps names no account for the sign-off that ${e.by} made on the plan's work item, so it is left out.`)
+        problems.push(`Azure DevOps names no account for the sign-off that ${who} made on the plan's work item, so it is left out.`)
         continue
       }
-      if (e.changed) problems.push(`The sign-off that ${e.by} made ${changeWords(e.changed)}`)
+      if (e.changed) problems.push(`The sign-off that ${who} made ${changeWords(e.changed)}`)
       for (const earlier of standingOf(signoffs, e.byId)) earlier.replaced = { id: e.id, at: e.at }
       signoffs.push({
         name: e.by, role: s.role, at: e.at, verdict: s.verdict, counts: s.counts, passPercent: s.passPercent,
@@ -233,16 +234,16 @@ export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettin
     } else if (blocks[0] === WITHDRAWAL_OPENING) {
       const w = readWithdrawalEntry(blocks)
       if (!w) {
-        problems.push(`The withdrawal that ${e.by} made on the plan's work item cannot be read, so it is left out.`)
+        problems.push(`The withdrawal that ${who} made on the plan's work item cannot be read, so it is left out.`)
         continue
       }
       if (!e.byId) {
-        problems.push(`Azure DevOps names no account for the withdrawal that ${e.by} made on the plan's work item, so it is left out.`)
+        problems.push(`Azure DevOps names no account for the withdrawal that ${who} made on the plan's work item, so it is left out.`)
         continue
       }
-      if (e.changed) problems.push(`The withdrawal that ${e.by} made ${changeWords(e.changed)}`)
+      if (e.changed) problems.push(`The withdrawal that ${who} made ${changeWords(e.changed)}`)
       const standing = standingOf(signoffs, e.byId)
-      if (!standing.length) problems.push(`The withdrawal that ${e.by} made on the plan's work item changes nothing, since they have no sign-off that stands.`)
+      if (!standing.length) problems.push(`The withdrawal that ${who} made on the plan's work item changes nothing, since they have no sign-off that stands.`)
       else for (const s of standing) s.withdrawn = { id: e.id, at: e.at, reason: w.reason }
     }
   }

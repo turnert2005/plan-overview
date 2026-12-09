@@ -210,6 +210,22 @@ describe("the record of a plan", () => {
     ])
   })
 
+  it("calls an author Azure DevOps gives no name someone, so no problem it states has a gap", () => {
+    const nameless = (id: number, html: string): RecordEntry => ({ ...anonymous(id, html), by: "" })
+    const withdrawal = withdrawalEntry({ name: "Reviewer A", reason: "Wrong plan." })
+    const record = readRecord([
+      nameless(2, criteriaEntry(CUSTOM)), nameless(3, signoffEntry(SIGNOFF)), nameless(4, signoffEntry(SIGNOFF).replace("Points:", "Tally:")),
+      nameless(5, withdrawal), nameless(6, withdrawal.replace("Reason:", "Why:")),
+    ])
+    expect(record.problems).toEqual([
+      "Azure DevOps names no account for the change to the exit criteria that someone made on the plan's work item, so the page cannot read it.",
+      "Azure DevOps names no account for the sign-off that someone made on the plan's work item, so it is left out.",
+      "The sign-off that someone made on the plan's work item cannot be read, so it is left out.",
+      "Azure DevOps names no account for the withdrawal that someone made on the plan's work item, so it is left out.",
+      "The withdrawal that someone made on the plan's work item cannot be read, so it is left out.",
+    ])
+  })
+
   it("reads an edited or deleted entry as first written, and says who changed it and when", () => {
     const edited = { deleted: false, by: "Reviewer B", at: "2026-12-07T10:00:00.000Z" }
     const deleted = { deleted: true, by: "Reviewer B", at: "2026-12-07T11:00:00.000Z" }
