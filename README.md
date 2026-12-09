@@ -23,13 +23,14 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Sign-off | `src/signoff.ts` | Makes sign-offs, each with the outcomes waiting for review when it was made. |
 | Entries | `src/audit.ts` | Writes the entries the page adds to the Discussion of the plan's work item. |
 | Record | `src/record.ts` | Reads the criteria and sign-offs back from those entries, and names any stored document they do not back. |
+| Retest default | `src/retestDefault.ts` | Checks the project's retest default against the entry that set it, and applies it to a plan with no exit criteria of its own. |
 | Overview | `src/overview.ts` | Gathers every section from the plan's facts. |
 | Drawing | `src/render.ts` | Draws the one-page view, the tab view and the print sheet. |
 | Charts | `src/chart.ts` | Draws the outcome bar and the trend, with each line named at its end. |
 | Chart width | `src/fit.ts` | Draws the trend again at its box's width whenever that width changes. |
 | Description | `src/html.ts` | Makes a plan's description safe to show as HTML. |
 | Words | `src/words.ts` | Words for days and times in the viewer's time zone with its name, counts and outcomes, and escaping. |
-| Criteria editor | `src/editor.ts` | Draws the exit criteria form and checks it before a save. |
+| Criteria editor | `src/editor.ts` | Draws the exit criteria form and the project's retest default form, and checks each before a save. |
 | Adapter | `src/adapt.ts` | Turns Azure DevOps answers into the plan's facts. |
 | Reads | `src/reads.ts` | Reads every list page by page, a few reads at once, as slowly as Azure DevOps asks, while it keeps answering. |
 | Errors | `src/errors.ts` | Tells a document not saved yet from a lost save race and reads a message fit to show. |
@@ -40,6 +41,9 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 A team's exit criteria and sign-offs live on the record of the plan's work item, as entries in its Discussion, so Azure DevOps keeps who made each and when.
 The page reads them back from those entries and writes nothing to the extension's data storage for a plan.
 Versions before 2.0 kept them in that storage, and the page ignores a stored document that no entry backs and says so.
+A project can set one retest state for each plan with no exit criteria of its own, and a plan with criteria of its own keeps its own state.
+Each save of that default adds an entry to the Discussion of the plan's work item where it was made, and the extension's data storage keeps a pointer to that entry.
+The page ignores the pointer when no unchanged entry backs it, and says so.
 With nothing saved, the plan needs every Bug it found of severity 1 or 2, or with no severity, to be Closed, every point to have run with none failed or blocked, and no outcome waiting for review.
 A plan whose criteria were saved before 2.0 keeps them as saved.
 A Resolved Bug still holds the go-live until it is Closed.
