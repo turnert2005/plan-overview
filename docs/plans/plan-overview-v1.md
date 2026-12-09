@@ -699,3 +699,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | A plan with exit criteria of its own shows no note for an edited or deleted default entry, since the default does not apply to it. |
 | 2026-12-08 | A deleted entry therefore hides from the search as an edited one does, and the fourth known limit names both. |
 | 2026-12-08 | The sandbox default is Resolved again, saved from plan 79, and plan 72 keeps its own state. |
+| 2026-12-09 | A live check on dev copy 2.1.1 found that the plan list Azure DevOps gives without each plan's details holds no time of last change, so a link with no plan opened the active plan with the highest id, not the one changed last. |
+| 2026-12-09 | The page now reads the plan list with each plan's details, and a test whose client leaves that time out without them shows the fix. |
+| 2026-12-09 | The details add about 1.5 KB a plan to that read, so a project with 1,000 plans reads about 2 MB in place of 0.6 MB. |

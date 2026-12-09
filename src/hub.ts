@@ -30,7 +30,7 @@ import { defaultsFor, type PlanSettings } from "./gonogo"
 import { pickerPace, planLoads } from "./loading"
 import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
-import { allPages, answered, pacedFetch, READS_AT_ONCE, runProgressWords, runResults, tracked, waitWords, whileAnswering } from "./reads"
+import { allPages, answered, pacedFetch, planList, READS_AT_ONCE, runProgressWords, runResults, tracked, waitWords, whileAnswering } from "./reads"
 import {
   ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, noPlansHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, tabHash, tabOfHash, TABS, tabsOf, trendFigure, verdictLine, verdictNews,
   type CaseFilter, type Layout, type PageView, type SectionId, type TabId, type VerdictSeen,
@@ -469,7 +469,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
   const cut = (what: keyof typeof CUT_WORDS) => () => notes.reads.push(CUT_WORDS[what])
   if (linkProblem) notes.reads.push(linkProblem)
 
-  const { plans, defaultId } = planChoices(await allPages(token => testPlans.getTestPlans(project, undefined, token, false, false), cut("plans")))
+  const { plans, defaultId } = planChoices(await planList(testPlans, project, cut("plans")))
   let plan: TestPlan | null = null
   if (requested !== null) {
     try {

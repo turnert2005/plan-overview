@@ -30,6 +30,16 @@ export async function allPages<T>(read: (token: string | undefined) => Promise<P
   return all
 }
 
+// The Test Plans client's read of a project's plans, one page at a time.
+export interface PlanLister<P> {
+  getTestPlans(project: string, owner: string | undefined, continuationToken: string | undefined, includePlanDetails: boolean, filterActivePlans: boolean): Promise<Paged<P>>
+}
+
+// Every plan of the project, active or not, with each plan's details, since only the details hold
+// when the plan last changed, which picks the plan to open when the URL names none.
+export const planList = <P>(client: PlanLister<P>, project: string, cut: () => void): Promise<P[]> =>
+  allPages(token => client.getTestPlans(project, undefined, token, true, false), cut)
+
 // Every item of a list read by skip and top: a page shorter than the size asked for is the last.
 export async function allSkipped<T>(size: number, read: (skip: number, top: number) => Promise<T[]>, cut: () => void): Promise<T[]> {
   const all: T[] = []

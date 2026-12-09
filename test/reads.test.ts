@@ -4,12 +4,42 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { planChoices, type PlanListItem } from "../src/adapt"
 import {
-  allPages, allSkipped, LONGEST_WAIT_MS, MAX_PAGES, pacedFetch, READS_AT_ONCE, RESULT_PAGE, retryAfterMs, RETRIES, RUN_PAGE, runProgressWords, runResults,
-  tracked, waitWords, whileAnswering, type Paged,
+  allPages, allSkipped, LONGEST_WAIT_MS, MAX_PAGES, pacedFetch, planList, READS_AT_ONCE, RESULT_PAGE, retryAfterMs, RETRIES, RUN_PAGE, runProgressWords,
+  runResults, tracked, waitWords, whileAnswering, type Paged,
 } from "../src/reads"
 
 const page = <T>(items: T[], token?: string): Paged<T> => Object.assign(items, { continuationToken: token })
+
+describe("the plan list", () => {
+  // As Azure DevOps answers: a plan's last change comes only with the plan's details.
+  const lister = (plans: Required<PlanListItem>[]) => ({
+    getTestPlans: vi.fn(async (_project: string, _owner: string | undefined, token: string | undefined, details: boolean, _active: boolean) =>
+      page(plans.slice(token ? 2 : 0, token ? undefined : 2).map(p => (details ? p : { id: p.id, name: p.name, state: p.state })), token ? undefined : "next")),
+  })
+
+  it("reads every page of plans, active or not, in the project asked", async () => {
+    const client = lister([
+      { id: 3, name: "C", state: "Active", updatedDate: new Date("2026-12-01T00:00:00Z") },
+      { id: 4, name: "D", state: "Inactive", updatedDate: new Date("2026-12-02T00:00:00Z") },
+      { id: 5, name: "E", state: "Active", updatedDate: new Date("2026-12-03T00:00:00Z") },
+    ])
+    const plans = await planList(client, "Fabrikam", vi.fn())
+    expect(plans.map(p => p.id)).toEqual([3, 4, 5])
+    expect(client.getTestPlans.mock.calls.map(c => [c[0], c[1], c[2], c[4]])).toEqual([["Fabrikam", undefined, undefined, false], ["Fabrikam", undefined, "next", false]])
+    expect(client.getTestPlans.mock.calls.every(c => c[3] === true)).toBe(true)
+  })
+
+  it("opens the active plan changed last, not the newest one, when the URL names no plan", async () => {
+    const client = lister([
+      { id: 7, name: "Release 1", state: "Active", updatedDate: new Date("2026-12-08T15:00:00Z") },
+      { id: 8, name: "Release 2", state: "Active", updatedDate: new Date("2026-11-20T15:00:00Z") },
+      { id: 9, name: "Release 3", state: "Inactive", updatedDate: new Date("2026-12-09T15:00:00Z") },
+    ])
+    expect(planChoices(await planList(client, "Fabrikam", vi.fn())).defaultId).toBe(7)
+  })
+})
 
 describe("a list read page by page", () => {
   it("follows the continuation token to the last page", async () => {
