@@ -29,6 +29,8 @@ describe("the listing", () => {
     const privacy = read("PRIVACY.md")
     for (const heading of ["## What it reads", "## What it stores", "## What it sends"]) expect(privacy).toContain(`\n${heading}\n`)
     for (const place of ["Discussion of the plan's work item", "choice of view", "URL"]) expect(privacy).toContain(place)
+    // The page reads the work items that the plan's test results link to, of any type, and only the Bugs' earlier states.
+    expect(privacy).toContain("It reads the work items the plan names or its test results link to, such as its requirements and Bugs, and the Bugs' states a day earlier.")
     expect(privacy).toContain("It sends no data anywhere else, and it has no telemetry.")
   })
 
