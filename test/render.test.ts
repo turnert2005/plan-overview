@@ -601,6 +601,9 @@ describe("the sections", () => {
     expect(sectionOf(draw(samplePlan(), { retestDefault: { by: "Reviewer A", at: "" } }), "retest")).toContain(
       "so the state is the project's retest default, set by Reviewer A.</p>",
     )
+    expect(sectionOf(draw(samplePlan(), { retestDefault: { by: "", at: "" } }), "retest")).toContain(
+      "so the state is the project's retest default, set by someone.</p>",
+    )
   })
 
   it("says why the retest queue stays empty when the project's Bug types have no state for it, in its section and in the band", () => {

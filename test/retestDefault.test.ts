@@ -63,6 +63,10 @@ describe("the default the newest entry sets", () => {
     expect(changed(true).problems).toEqual([
       "The change to the project's retest default that Reviewer A made in the Discussion of work item 41 was deleted from the Discussion later by Tester B, so the page reads it as first written.",
     ])
+    const nameless = defaultOf({ item: 41, e: setting(3, "Ready for test", { by: "", changed: { deleted: false, by: "", at: at(5) } }) })
+    expect(nameless.problems).toEqual([
+      "The change to the project's retest default that someone made in the Discussion of work item 41 was edited later by someone, so the page reads it as first written.",
+    ])
   })
 
   it("is none when its entry cannot be read or Azure DevOps names no account for it, and no earlier one stands in", () => {

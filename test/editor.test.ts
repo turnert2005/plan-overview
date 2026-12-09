@@ -238,6 +238,7 @@ describe("the project's retest default", () => {
   it("is said in one sentence, with who set it and when, or what applies without it", () => {
     expect(defaultWords(STANDING, "Resolved")).toBe("The project's retest default is Ready for test, set by Reviewer A on Thu 12/3, 9:00 AM MST.")
     expect(defaultWords({ ...STANDING, when: "" }, "Resolved")).toBe("The project's retest default is Ready for test, set by Reviewer A.")
+    expect(defaultWords({ ...STANDING, by: "", when: "" }, "Resolved")).toBe("The project's retest default is Ready for test, set by someone.")
     expect(defaultWords(null, "Resolved")).toBe("The project has no retest default, so a plan with no exit criteria of its own uses Resolved.")
     expect(defaultWords(null, "")).toBe("The project has no retest default, so a plan with no exit criteria of its own has no retest queue.")
   })

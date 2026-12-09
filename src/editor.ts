@@ -206,7 +206,7 @@ export interface DefaultView {
 // The project's retest default in one sentence: the state, who set it and when, or what a plan with no
 // exit criteria of its own uses without one. The time is in words already, or empty.
 export function defaultWords(standing: { readyForRetest: string; by: string; when: string } | null, typeState: string): string {
-  if (standing) return `The project's retest default is ${standing.readyForRetest}, set by ${standing.by}${standing.when ? ` on ${standing.when}` : ""}.`
+  if (standing) return `The project's retest default is ${standing.readyForRetest}, set by ${standing.by || "someone"}${standing.when ? ` on ${standing.when}` : ""}.`
   return typeState
     ? `The project has no retest default, so a plan with no exit criteria of its own uses ${typeState}.`
     : "The project has no retest default, so a plan with no exit criteria of its own has no retest queue."

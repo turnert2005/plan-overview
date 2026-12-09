@@ -95,7 +95,7 @@ export function defaultOf(newest: { item: number; e: DefaultSource } | null): De
   }
   return {
     standing: { readyForRetest: state, item, entry: e.id, by: e.by, at: e.at }, known: true, latest,
-    problems: e.changed ? [`The change to the project's retest default that ${e.by} made in the Discussion of work item ${item} ${changeWords(e.changed)}`] : [],
+    problems: e.changed ? [`The change to the project's retest default that ${e.by || "someone"} made in the Discussion of work item ${item} ${changeWords(e.changed)}`] : [],
   }
 }
 

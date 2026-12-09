@@ -717,7 +717,7 @@ function retestBody(d: Draw): string {
     : "whose Bug is in the state the exit criteria name for a retest"
   const set = d.v.retestDefault
   const when = set ? timeWords(set.at, d.locale, d.v.timeZone) : ""
-  const byDefault = set ? ` The plan has no exit criteria of its own, so the state is the project's retest default, set by ${esc(set.by)}${when ? ` on ${esc(when)}` : ""}.` : ""
+  const byDefault = set ? ` The plan has no exit criteria of its own, so the state is the project's retest default, set by ${esc(set.by || "someone")}${when ? ` on ${esc(when)}` : ""}.` : ""
   const intro = `<p class="po-intro">Failed or blocked cases ${whose}. A Bug a test found is retested only on the configurations where it was found.${byDefault}</p>`
   if (!o.retest.length) return intro + noRetest(o)
   const rows = o.retest.map(r =>
