@@ -810,10 +810,12 @@ async function saveRetestDefault(form: HTMLFormElement): Promise<void> {
       step = "recording"
       try {
         const entries = await recordOnPlan(data, entry, read)
-        // The entry just made is newer than any the search could find, so when the search fails the
-        // plan's own record decides.
-        data.retestDefault = await withTimeout(readRetestDefault(data.project, planId, entries), SAVE_TIMEOUT_MS)
-          .catch(() => (entries ? projectDefault({ item: planId, entries }, [], () => Promise.resolve([])) : unsearched))
+        // The entry just made is newer than any the search could find, so when the search fails, runs out
+        // of time or cannot tell which entry is latest, the plan's own record decides.
+        const after = await withTimeout(readRetestDefault(data.project, planId, entries), SAVE_TIMEOUT_MS).catch(() => unsearched)
+        data.retestDefault = after.known || !entries
+          ? after
+          : await projectDefault({ item: planId, entries }, [], () => Promise.resolve([]))
         applyRecord(data, entries)
         break
       } catch (error) {
