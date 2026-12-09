@@ -30,7 +30,7 @@ import { defaultsFor, type PlanSettings } from "./gonogo"
 import { pickerPace, planLoads } from "./loading"
 import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
-import { allPages, answered, pacedFetch, planList, READS_AT_ONCE, runProgressWords, runResults, tracked, waitWords, whileAnswering } from "./reads"
+import { allPages, answered, pacedFetch, planList, READS_AT_ONCE, runProgressWords, runResults, tracked, waitWords, whileAnswering, withLinkedItems } from "./reads"
 import {
   ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, noPlansHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, tabHash, tabOfHash, TABS, tabsOf, trendFigure, verdictLine, verdictNews,
   type CaseFilter, type Layout, type PageView, type SectionId, type TabId, type VerdictSeen,
@@ -512,7 +512,8 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
     rootSuiteId
       ? allPages(token => testPlans.getPointsList(project, planId, rootSuiteId, undefined, undefined, token, true, true, true), cut("points")).then(p => pointsOf(p, rootSuiteId))
       : Promise.resolve([]),
-    readResults(project, planId, onRun, notes.reads),
+    readResults(project, planId, onRun, notes.reads).then(read => optional(() => withLinkedItems(read, links => wit.queryWorkItemsForArtifactUris({ artifactUris: links }, project)), read,
+      "The work items linked to the test results could not be read, so a work item outside the Bug category that a result names may be left out.", notes.reads)),
     optional(() => readBugTypes(project), { types: new Set(["Bug"]), categories: new Map(), states: [] },
       "The project's Bug types could not be read, so only work items of type Bug count as Bugs.", notes.reads),
     optional(() => wit.getWorkItem(planId, undefined, undefined, undefined, WITH_RELATIONS), null, "The work items linked to the plan could not be read.", notes.reads),

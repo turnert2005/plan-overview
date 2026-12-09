@@ -2,7 +2,8 @@
 // slowly as Azure DevOps asks, and for as long as it keeps answering. Nothing here calls Azure DevOps
 // itself. The hub gives each read, so a test can count the calls a large plan makes.
 
-import { mapLimit } from "./adapt"
+import { chunks, mapLimit } from "./adapt"
+import type { Result } from "./model"
 import { plural } from "./words"
 
 // At most this many reads at once, so a plan with many runs does not flood Azure DevOps.
@@ -39,6 +40,33 @@ export interface PlanLister<P> {
 // when the plan last changed, which picks the plan to open when the URL names none.
 export const planList = <P>(client: PlanLister<P>, project: string, cut: () => void): Promise<P[]> =>
   allPages(token => client.getTestPlans(project, undefined, token, true, false), cut)
+
+// The most links to results one query may name, as Azure DevOps allows.
+export const LINK_PAGE = 200
+
+// The link Azure DevOps keeps from a work item to a test result.
+export const resultLink = (r: { runId: number; id: number }) => `vstfs:///TestManagement/TcmResult/${r.runId}.${r.id}`
+
+// Work item reads keyed by the links asked for, as the query for links to results answers.
+export type LinkedItems = { artifactUrisQueryResult?: Record<string, readonly { id?: number }[] | null> | null } | null | undefined
+
+// Each result with every work item linked to it added to the ids it names, whatever the item's type.
+// The results read names only the work items of the Bug category, so the others are found by their
+// links to the results, 200 links a query and a few queries at once. A query that fails fails the
+// whole read, so the page keeps the ids the results name.
+export async function withLinkedItems(results: readonly Result[], query: (links: string[]) => Promise<LinkedItems>): Promise<Result[]> {
+  const found = new Map<string, number[]>()
+  await mapLimit(chunks(results.map(resultLink), LINK_PAGE), READS_AT_ONCE, async links => {
+    const answer = await query(links)
+    for (const [link, items] of Object.entries(answer?.artifactUrisQueryResult ?? {})) {
+      found.set(link.toLowerCase(), (items ?? []).flatMap(w => (typeof w?.id === "number" && w.id > 0 ? [w.id] : [])))
+    }
+  })
+  return results.map(r => {
+    const more = (found.get(resultLink(r).toLowerCase()) ?? []).filter(id => !r.bugIds.includes(id))
+    return more.length ? { ...r, bugIds: [...r.bugIds, ...new Set(more)] } : r
+  })
+}
 
 // Every item of a list read by skip and top: a page shorter than the size asked for is the last.
 export async function allSkipped<T>(size: number, read: (skip: number, top: number) => Promise<T[]>, cut: () => void): Promise<T[]> {

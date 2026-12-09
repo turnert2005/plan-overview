@@ -2,8 +2,9 @@
 // page's own adapters and go/no-go: the Bugs the plan found and those it tests, under the 1.0.0 rule
 // and under the current rule, the work items outside the Bug category, those it could not read, the
 // Bugs under test that a failing case tests, the outcomes, the go/no-go, the runs that only record
-// again what other runs recorded and the Builds table. It sends only GET requests, and it prints ids,
-// types, counts and times, never titles or names.
+// again what other runs recorded and the Builds table. It changes nothing: it sends GET requests and,
+// for the work items linked to the test results, the read-only query that takes its links by POST. It
+// prints ids, types, counts and times, never titles or names.
 //
 //   npm run plan-check -- https://dev.azure.com/<organization> <project> <plan id> [<plan id> ...]
 //
@@ -20,6 +21,7 @@ import { runsSince } from "../src/changes"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 import { caseRuns, countOutcomes, pushTo, rollUpRuns, type Bug, type Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
+import { withLinkedItems, type LinkedItems } from "../src/reads"
 import { entriesOf, needsVersions, readRecord, RECORD_UNREAD, verdictWithheld } from "../src/record"
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; exitCode?: number }
@@ -60,6 +62,18 @@ async function must(url: string, auth: string): Promise<Answer> {
   const answer = await get(url, auth)
   if (answer.status !== 200) throw new Error(`GET ${url.split("?")[0]} answered ${answer.status}.`)
   return answer
+}
+
+// The work items linked to these links, by the one query that reads by POST and changes nothing.
+async function linkedTo(base: string, links: string[], auth: string): Promise<LinkedItems> {
+  const url = `${base}/_apis/wit/artifacturiquery?${API}`
+  const response = await fetch(url, {
+    method: "POST",
+    headers: { Authorization: auth, Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({ artifactUris: links }),
+  })
+  if (response.status !== 200) throw new Error(`POST ${url.split("?")[0]} answered ${response.status}.`)
+  return (await response.json()) as LinkedItems
 }
 
 // Every item of a list that pages by continuation token.
@@ -165,7 +179,8 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
   ])
   const perRun = await mapLimit(runs, READS_AT_ONCE, async run =>
     resultsOf(await allSkipped<ResultLike>(`${base}/_apis/test/Runs/${run.id}/results?detailsToInclude=WorkItems&${API}`, RESULT_PAGE, auth), run.id, run.name ?? ""))
-  const results: Result[] = perRun.flat()
+  // Each result with the work items its links name added, as the hub reads them.
+  const results: Result[] = await withLinkedItems(perRun.flat(), links => linkedTo(base, links, auth))
 
   const caseIds = [...new Set(points.map(p => p.caseId))]
   const [cases, [planItem = null]] = await Promise.all([workItems(base, caseIds, auth), workItems(base, [planId], auth)])

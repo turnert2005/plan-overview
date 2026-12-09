@@ -4,10 +4,10 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { planChoices, type PlanListItem } from "../src/adapt"
+import { othersOf, planChoices, resultsOf, type PlanListItem } from "../src/adapt"
 import {
-  allPages, allSkipped, LONGEST_WAIT_MS, MAX_PAGES, pacedFetch, planList, READS_AT_ONCE, RESULT_PAGE, retryAfterMs, RETRIES, RUN_PAGE, runProgressWords,
-  runResults, tracked, waitWords, whileAnswering, type Paged,
+  allPages, allSkipped, LINK_PAGE, LONGEST_WAIT_MS, MAX_PAGES, pacedFetch, planList, READS_AT_ONCE, RESULT_PAGE, resultLink, retryAfterMs, RETRIES, RUN_PAGE,
+  runProgressWords, runResults, tracked, waitWords, whileAnswering, withLinkedItems, type LinkedItems, type Paged,
 } from "../src/reads"
 
 const page = <T>(items: T[], token?: string): Paged<T> => Object.assign(items, { continuationToken: token })
@@ -38,6 +38,52 @@ describe("the plan list", () => {
       { id: 9, name: "Release 3", state: "Inactive", updatedDate: new Date("2026-12-09T15:00:00Z") },
     ])
     expect(planChoices(await planList(client, "Fabrikam", vi.fn())).defaultId).toBe(7)
+  })
+})
+
+describe("the work items linked to the results", () => {
+  // Three failed results of one run, as the results read gives them: it names a Bug's id and leaves out
+  // a work item of a type outside the Bug category, such as a custom defect type.
+  const failed = (id: number, caseId: number, bugs: number[]) => ({
+    id, testCase: { id: String(caseId) }, outcome: "Failed", completedDate: "2026-12-07T10:00:00Z", associatedBugs: bugs.map(b => ({ id: String(b) })),
+  })
+  const results = resultsOf([failed(100000, 70, [74]), failed(100001, 70, [75]), failed(100002, 71, [])], 14)
+  const linked: Record<string, number[]> = {
+    "vstfs:///TestManagement/TcmResult/14.100000": [74],
+    "vstfs:///TestManagement/TcmResult/14.100001": [75],
+    "vstfs:///TestManagement/TcmResult/14.100002": [76],
+  }
+  const query = vi.fn(async (links: string[]): Promise<LinkedItems> => ({ artifactUrisQueryResult: Object.fromEntries(links.map(l => [l, (linked[l] ?? []).map(id => ({ id }))])) }))
+  const item = (id: number, type: string) => ({ id, fields: { "System.WorkItemType": type, "System.Title": `${type} ${id}`, "System.State": "Active" } })
+
+  it("lists a work item outside the Bug category that a failed result names", async () => {
+    const read = await withLinkedItems(results, query)
+    expect(read.map(r => r.bugIds)).toEqual([[74], [75], [76]])
+    const others = othersOf([item(74, "Bug"), item(75, "Bug"), item(76, "Defect")], new Set(["Bug"]), read)
+    expect(others.map(o => [o.id, o.type, o.caseIds])).toEqual([[76, "Defect", [71]]])
+  })
+
+  it("asks for each result by its link, at most 200 links a query", async () => {
+    query.mockClear()
+    const many = resultsOf(Array.from({ length: 450 }, (_, i) => failed(100000 + i, 70, [])), 9)
+    const read = await withLinkedItems(many, query)
+    expect(read).toHaveLength(450)
+    expect(LINK_PAGE).toBe(200)
+    expect(query.mock.calls.map(c => c[0].length)).toEqual([200, 200, 50])
+    expect(query.mock.calls[0][0][0]).toBe("vstfs:///TestManagement/TcmResult/9.100000")
+    expect(resultLink({ runId: 9, id: 100449 })).toBe(query.mock.calls[2][0][49])
+  })
+
+  it("asks nothing for a plan with no results, and keeps a result whose links name nothing new", async () => {
+    query.mockClear()
+    expect(await withLinkedItems([], query)).toEqual([])
+    expect(query).not.toHaveBeenCalled()
+    const read = await withLinkedItems(results.slice(0, 1), async () => ({ artifactUrisQueryResult: { [resultLink(results[0]).toUpperCase()]: [{ id: 74 }] } }))
+    expect(read[0]).toBe(results[0])
+  })
+
+  it("fails whole when a query fails, so the page can fall back to the Bugs the results name", async () => {
+    await expect(withLinkedItems(results, async () => { throw new Error("TF401353") })).rejects.toThrow("TF401353")
   })
 })
 

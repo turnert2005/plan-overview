@@ -45,7 +45,8 @@ export interface Result {
   configuration: string
   build: { id: number; number: string } | null
   comment: string
-  // The Bugs this result is associated with.
+  // The work items this result is associated with: the Bugs the results read names, then any work item
+  // of another type linked to the result.
   bugIds: number[]
   // Set when the name of the result's run starts with Roll-up, as a team names a roll-up run.
   namedRollUp?: true
