@@ -705,7 +705,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-09 | The details add about 1.5 KB a plan to that read, so a project with 1,000 plans reads about 2 MB in place of 0.6 MB. |
 | 2026-12-09 | A live check on dev copy 2.1.1 found no tab naming Defect 76 on plan 72, since the results read names only the work items of the Bug category that a result is associated with. |
 | 2026-12-09 | The page now also asks Azure DevOps which work items link to each result, so a work item of another type that a result names shows under the work items outside the Bug category. |
-| 2026-12-09 | That query takes at most 200 results, so a plan with 2,000 results makes 10 more requests, six at a time. |
+| 2026-12-09 | Azure DevOps refuses that query for more than 200 results, as it answered live with error TF401353, so a plan with 2,000 results makes 10 more requests, six at a time. |
 | 2026-12-09 | If one of those requests fails, the page leaves out what it would have added and says so in a note. |
 | 2026-12-09 | Tests show Defect 76 listed with its case and 450 results asked in queries of 200, 200 and 50. |
 | 2026-12-09 | The plan check script reads them the same way, through the one query that takes its links by POST and changes nothing. |
@@ -749,3 +749,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-09 | A real Windows contrast theme, the light theme, printing, a second account, and Edge and Firefox remain for Scott to check. |
 | 2026-12-09 | The sandbox writes of this check were run 8 of plan 45 renamed and two documents put in the dev copy's storage for plan 79 and then deleted. |
 | 2026-12-09 | They were also the sign-off and withdrawal on plan 79's work item, revisions 7 and 8 of its description, and comments 6744787 and 6744803 on plan 72's work item. |
+| 2026-12-09 | The test that the sanitizer reads in a straight pass failed now and then on a busy machine, since it held the pass to 500 ms of wall clock. |
+| 2026-12-09 | It now compares the time for four times the text with the time for the text, and it failed on a sanitizer that searches again for each close. |
