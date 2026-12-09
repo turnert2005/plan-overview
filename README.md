@@ -44,7 +44,7 @@ Versions before 2.0 kept them in that storage, and the page ignores a stored doc
 A project can set one retest state for each plan with no exit criteria of its own, and a plan with criteria of its own keeps its own state.
 Each save of that default adds an entry to the Discussion of the plan's work item where it was made, and the latest such entry on any plan of the project decides.
 The page finds it by searching the project's plans, and writes nothing to the extension's data storage for it.
-A viewer who cannot read the plan that holds the latest entry gets the one before it.
+A viewer who cannot read the plan that holds the latest entry gets the latest entry on the plans they can read.
 With nothing saved, the plan needs every Bug it found of severity 1 or 2, or with no severity, to be Closed, every point to have run with none failed or blocked, and no outcome waiting for review.
 A plan whose criteria were saved before 2.0 keeps them as saved.
 A Resolved Bug still holds the go-live until it is Closed.

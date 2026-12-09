@@ -237,7 +237,7 @@ A criteria save reads the record again first, and stops when someone else change
 
 A save of the project's retest default reads the plan's record and finds the latest default entry first, and stops when someone else changed the default meanwhile, unless the same state already stands. It sends the revision it read, as a criteria save does, so Azure DevOps refuses the entry when the plan's work item changed after that read. A save made meanwhile on another plan is not refused that way, so the later of the two entries decides, and each stays on its plan's record.
 
-The search for the latest default entry has three known limits. A viewer who cannot read the plan that holds the latest entry gets the entry before it, with no note, since the search returns only the work items that viewer can read. Azure DevOps may add a new entry to its search a short time after the save, so another plan can show the earlier default until then, while the plan where it was saved reads its own record and shows it at once. Deleting the plan that holds the latest entry brings back the one before it.
+The search for the latest default entry has three known limits. A viewer who cannot read the plan that holds the latest entry gets the latest entry on the plans they can read, with no note, since the search returns only the work items that viewer can read. Azure DevOps may add a new entry to its search a short time after the save, so another plan can show the earlier default until then, while the plan where it was saved reads its own record and shows it at once. Deleting the plan that holds the latest entry brings back the latest entry on the plans that remain.
 
 ## Scopes
 
@@ -663,5 +663,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | Its live check saves a default on one sandbox plan, opens a second plan with no criteria, and sees the retest queue follow the default once the search finds the entry. |
 | 2026-12-08 | The same check measures how long the search takes to find a new entry. |
 | 2026-12-08 | The same check edits the latest default entry so it drops the words the search looks for, then deletes it, and sees whether the search still finds its plan. |
-| 2026-12-08 | If the search does not, other plans fall back to the entry before it while its own plan reads it as first written, and this document names that as a fourth known limit. |
+| 2026-12-08 | If the search does not, other plans fall back to the latest entry on the plans the search still finds, while its own plan reads it as first written, and this document names that as a fourth known limit. |
 | 2026-12-08 | The same check then edits the default's entry and sees it count as first written with a note, and saves criteria on the second plan and sees its own state win. |
