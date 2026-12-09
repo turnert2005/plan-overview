@@ -67,6 +67,14 @@ export interface PlanLike {
   state?: string
 }
 
+// The plan's description to show: the one on the plan's work item, which keeps the angle brackets
+// someone typed escaped, where the Test Plans read gives them back as tags. Without it, the Test Plans one.
+export function descriptionOf(plan: PlanLike, planItem: WorkItemLike | null): string {
+  const field = planItem?.fields?.["System.Description"]
+  if (typeof field === "string") return field
+  return typeof plan.description === "string" ? plan.description : ""
+}
+
 // A plan is active unless its state says otherwise.
 const isActive = (p: { state?: string }) => !p.state || /^active$/i.test(p.state)
 

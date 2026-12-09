@@ -197,6 +197,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - Every text from Azure DevOps or from a team is escaped before it is drawn.
 - A plan's description passes through `src/html.ts`, which keeps only plain structure and links to the web or to mail.
   A script or a style that never closes loses only its tag, so the text after it still shows, as text.
+  The page reads the description from the plan's work item, which keeps typed angle brackets escaped, so a tag someone typed shows as text.
 - Every day and time on the page is in the viewer's own time zone, as the browser gives it, and names that zone.
 - The trend's days are the days Analytics counts in the organization's time zone, and the trend says so.
 - A read of the whole plan stops only when Azure DevOps has not answered for 60 seconds.
@@ -709,3 +710,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-09 | Tests show Defect 76 listed with its case and 450 results asked in queries of 200, 200 and 50. |
 | 2026-12-09 | The plan check script reads them the same way, through the one query that takes its links by POST and changes nothing. |
 | 2026-12-09 | That script was not run against the sandbox, since this machine has no Azure CLI, but the same query on plan 72 in the browser named work items 74, 75 and 76. |
+| 2026-12-09 | A live check of P5-7 on dev copy 2.1.1 found that the plan's work item keeps a typed script tag escaped, while the Test Plans read gives it back as a tag. |
+| 2026-12-09 | Text typed after it on plan 79 was lost up to the next typed close, since the sanitizer then read the typed text as one script element. |
+| 2026-12-09 | Plan 79's description was set for that check and then set back, and the Test Plans read gives it back as before. |
+| 2026-12-09 | The page now shows the description from the plan's work item, and from the Test Plans read only when that work item cannot be read or has none. |
+| 2026-12-09 | A test shows the typed text kept whole, where the Test Plans read left only the end of it. |

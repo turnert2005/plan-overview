@@ -4,10 +4,11 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, othersOf,
+  analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, descriptionOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, othersOf,
   otherProjectTypesOf, personOf, planChoices, planIdOf, planInfoOf, planLinkProblemOf, pointsOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
   testLinksOf, underTestOf, unreadOf,
 } from "../src/adapt"
+import { safeHtml } from "../src/html"
 import type { Bug, Result } from "../src/model"
 
 const caseItem = (id: number, links: [rel: string, target: number][]) => ({
@@ -91,6 +92,19 @@ describe("the plan and the picker", () => {
     }, "UTC")).toEqual({ id: 41, name: "Checkout release", description: "<p>Pay by card.</p>", startDate: "2026-11-23", endDate: "2026-12-11", active: true, iteration: "Store\\Release 4", owner: { name: "Tester A" } })
     expect(planInfoOf({ id: 42, name: "Old release", state: "Inactive" }, "UTC").active).toBe(false)
     expect(planInfoOf({ id: 43, name: "New release" }, "UTC").active).toBe(true)
+  })
+
+  it("shows tags typed in a plan's description as text, reading it from the plan's work item", () => {
+    // The plan's work item keeps typed angle brackets escaped, while the Test Plans read gives them
+    // back as tags, so a typed script would swallow the text up to the next typed close.
+    const typed = "<p>end &lt;script&gt; tail one</p><p>tail two &lt;script&gt;bad()&lt;/script&gt; tail three</p>"
+    const plan = { id: 79, name: "Release plan", description: "<p>end <script> tail one</p><p>tail two <script>bad()</script> tail three</p>" }
+    const shown = safeHtml(descriptionOf(plan, { id: 79, fields: { "System.Description": typed } }))
+    for (const words of ["end &lt;script&gt; tail one", "tail two &lt;script&gt;bad()&lt;/script&gt; tail three"]) expect(shown).toContain(words)
+    expect(shown).not.toContain("<script")
+    // With no work item read, or no description on it, the description the Test Plans read gives stands.
+    expect(descriptionOf(plan, null)).toBe(plan.description)
+    expect(descriptionOf(plan, { id: 79, fields: {} })).toBe(plan.description)
   })
 
   it("reads a plan's dates as the days the viewer's time zone gives them", () => {
