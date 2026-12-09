@@ -662,4 +662,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | The hub reads and saves the default, and the release follows release 2. |
 | 2026-12-08 | Its live check saves a default on one sandbox plan, opens a second plan with no criteria, and sees the retest queue follow the default once the search finds the entry. |
 | 2026-12-08 | The same check measures how long the search takes to find a new entry. |
+| 2026-12-08 | The same check edits the latest default entry so it drops the words the search looks for, then deletes it, and sees whether the search still finds its plan. |
+| 2026-12-08 | If the search does not, other plans fall back to the entry before it while its own plan reads it as first written, and this document names that as a fourth known limit. |
 | 2026-12-08 | The same check then edits the default's entry and sees it count as first written with a note, and saves criteria on the second plan and sees its own state win. |
