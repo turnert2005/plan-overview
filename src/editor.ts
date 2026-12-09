@@ -1,5 +1,6 @@
-// The form for a plan's exit criteria and its ready-for-retest state: drawn from the saved settings,
-// read back from the form as typed, and checked before it is saved. Pure: it returns strings and
+// The form for a plan's exit criteria and its ready-for-retest state, and the form for the project's
+// retest default: drawn from the saved settings, read back from the form as typed, and checked before
+// it is saved. Pure: it returns strings and
 // plain data, and every text is escaped.
 
 import { readCriterion, type Criterion, type PlanSettings } from "./gonogo"
@@ -23,6 +24,9 @@ export interface EditorView {
   problems: string[]
   // The names of the fields those problems are about, so each is marked for a screen reader.
   invalid?: readonly string[]
+  // The project's retest default in one sentence, as defaultWords says it, which the form offers to
+  // change.
+  projectDefault?: string
 }
 
 // The values a form sends, such as a FormData or a Map.
@@ -106,19 +110,26 @@ export function settingsOf(draft: CriteriaDraft, states?: readonly string[] | nu
     }
   })
   if (draft.rows.length === 0) problems.push("Add at least one criterion, or use the default criteria.")
-  const typed = draft.readyForRetest.trim()
-  const ready = states ? states.find(s => sameState(s, typed)) : typed
-  const readyProblem = !typed ? "Name the Bug state that puts a case in the retest queue."
-    : typed.length > MAX_STATE ? `Keep the Bug state to ${MAX_STATE} characters.`
-    : ready === undefined ? `The project's Bug types have no state named ${typed}, so choose one they have.`
-    : null
-  if (readyProblem) {
-    problems.push(readyProblem)
+  const ready = readyStateFrom(draft.readyForRetest, states)
+  if (ready.problem) {
+    problems.push(ready.problem)
     invalid.push("ready")
   }
-  return problems.length || ready === undefined
+  return problems.length || ready.state === null
     ? { settings: null, problems, invalid }
-    : { settings: { version: 1, criteria, readyForRetest: ready }, problems, invalid }
+    : { settings: { version: 1, criteria, readyForRetest: ready.state }, problems, invalid }
+}
+
+// The Bug state typed for the retest queue, as the project spells it, or the one problem that stops it.
+// Given every state of the project's Bug types, it must be one of them.
+export function readyStateFrom(typed: string, states?: readonly string[] | null): { state: string; problem: null } | { state: null; problem: string } {
+  const value = typed.trim()
+  const state = states ? states.find(s => sameState(s, value)) : value
+  const problem = !value ? "Name the Bug state that puts a case in the retest queue."
+    : value.length > MAX_STATE ? `Keep the Bug state to ${MAX_STATE} characters.`
+    : state === undefined ? `The project's Bug types have no state named ${value}, so choose one they have.`
+    : null
+  return problem !== null ? { state: null, problem } : { state: state as string, problem: null }
 }
 
 // Marks a field the last save's problems are about, and points it at them.
@@ -140,14 +151,14 @@ function rowHtml(row: CriteriaDraft["rows"][number], i: number, invalid: readonl
 
 // The ready-for-retest state: chosen from the project's Bug states when the page read them all, and
 // typed with them offered when it did not. A saved state that no Bug type has shows as such.
-function readyHtml(draft: CriteriaDraft, view: EditorView, invalid: readonly string[]): string {
+function readyHtml(typed: string, view: { states: readonly string[]; known?: boolean }, invalid: readonly string[]): string {
   const label = `<span>The Bug state that puts a case in the retest queue</span>`
   if (!view.known) {
     const states = `<datalist id="po-states">${view.states.map(s => `<option value="${esc(s)}"></option>`).join("")}</datalist>`
     return `<label class="po-field po-ready">${label}` +
-      `<input name="ready" type="text" value="${esc(draft.readyForRetest)}" list="po-states" maxlength="${MAX_STATE}"${marked(invalid, "ready")}></label>${states}`
+      `<input name="ready" type="text" value="${esc(typed)}" list="po-states" maxlength="${MAX_STATE}"${marked(invalid, "ready")}></label>${states}`
   }
-  const value = draft.readyForRetest.trim()
+  const value = typed.trim()
   const own = view.states.find(s => sameState(s, value))
   const options = view.states.map(s => `<option value="${esc(s)}"${s === own ? " selected" : ""}>${esc(s)}</option>`)
   if (!value) options.unshift(`<option value="" selected>Choose a Bug state</option>`)
@@ -155,9 +166,15 @@ function readyHtml(draft: CriteriaDraft, view: EditorView, invalid: readonly str
   return `<label class="po-field po-ready">${label}<select name="ready"${marked(invalid, "ready")}>${options.join("")}</select></label>`
 }
 
+const problemsHtml = (problems: readonly string[]) =>
+  problems.length ? `<ul class="po-errors" id="${PROBLEMS_ID}" role="alert">${problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""
+
 export function editorHtml(draft: CriteriaDraft, view: EditorView): string {
-  const problems = view.problems.length ? `<ul class="po-errors" id="${PROBLEMS_ID}" role="alert">${view.problems.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""
+  const problems = problemsHtml(view.problems)
   const invalid = view.invalid ?? []
+  const projectDefault = view.projectDefault
+    ? `<p class="po-default">${esc(view.projectDefault)} <button type="button" data-action="default-edit">Change the project's retest default</button></p>`
+    : ""
   const rows = draft.rows.slice(0, MAX_CRITERIA)
   const add = rows.length < MAX_CRITERIA ? `<button type="button" data-action="add-criterion">Add a criterion</button>` : ""
   return `<form class="po-form po-editor" data-form="criteria" novalidate>` +
@@ -167,8 +184,46 @@ export function editorHtml(draft: CriteriaDraft, view: EditorView): string {
     problems +
     `<input name="count" type="hidden" value="${rows.length}">` +
     `<ol class="po-rows">${rows.map((row, i) => rowHtml(row, i, invalid)).join("")}</ol>${add}` +
-    readyHtml(draft, view, invalid) +
+    readyHtml(draft.readyForRetest, view, invalid) +
+    projectDefault +
     `<div class="po-actions"><button type="submit" class="po-primary">Save</button>` +
     `<button type="button" data-action="cancel" aria-keyshortcuts="Escape">Cancel</button>` +
     `<button type="button" data-action="defaults">Use the default criteria</button></div></form>`
+}
+
+// ---- The project's retest default ----
+
+// What the form for the project's retest default needs besides the state typed.
+export interface DefaultView {
+  states: string[]
+  known?: boolean
+  problems: string[]
+  invalid?: readonly string[]
+  // What applies now, in one sentence, as defaultWords says it.
+  now: string
+}
+
+// The project's retest default in one sentence: the state, who set it and when, or what a plan with no
+// exit criteria of its own uses without one. The time is in words already, or empty.
+export function defaultWords(standing: { readyForRetest: string; by: string; when: string } | null, typeState: string): string {
+  if (standing) return `The project's retest default is ${standing.readyForRetest}, set by ${standing.by}${standing.when ? ` on ${standing.when}` : ""}.`
+  return typeState
+    ? `The project has no retest default, so a plan with no exit criteria of its own uses ${typeState}.`
+    : "The project has no retest default, so a plan with no exit criteria of its own has no retest queue."
+}
+
+// The state as the form for the project's retest default holds it, as typed.
+export const readDefaultDraft = (values: FormValues): string => text(values.get("ready"))
+
+export function retestDefaultHtml(typed: string, view: DefaultView): string {
+  return `<form class="po-form po-editor" data-form="retest-default" novalidate>` +
+    `<h2 id="po-editor-title">Retest default for the project</h2>` +
+    `<p class="po-intro">A plan of the project with no exit criteria of its own puts a failed or blocked case in the retest queue when its Bug is in this state. ` +
+    `A plan with exit criteria of its own keeps its own state. ` +
+    `Each save is recorded in the Discussion of this plan's work item, which keeps who made it and when.</p>` +
+    `<p>${esc(view.now)}</p>` +
+    problemsHtml(view.problems) +
+    readyHtml(typed, view, view.invalid ?? []) +
+    `<div class="po-actions"><button type="submit" class="po-primary">Save</button>` +
+    `<button type="button" data-action="default-cancel" aria-keyshortcuts="Escape">Cancel</button></div></form>`
 }

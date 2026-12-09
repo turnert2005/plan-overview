@@ -3,7 +3,9 @@
 
 import { describe, expect, it } from "vitest"
 
-import { draftOf, editorHtml, FIRST_FIELD, readDraft, settingsOf, type CriteriaDraft } from "../src/editor"
+import {
+  defaultWords, draftOf, editorHtml, FIRST_FIELD, readDefaultDraft, readDraft, readyStateFrom, retestDefaultHtml, settingsOf, type CriteriaDraft,
+} from "../src/editor"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 
 const SETTINGS: PlanSettings = {
@@ -212,5 +214,72 @@ describe("the ready-for-retest state, when the page read every state of the proj
   it("takes the state as typed when the page could not read the project's Bug states", () => {
     expect(settingsOf({ rows: row, readyForRetest: "Ready for retest" }).settings?.readyForRetest).toBe("Ready for retest")
     expect(settingsOf({ rows: row, readyForRetest: "Ready for retest" }, null).settings?.readyForRetest).toBe("Ready for retest")
+  })
+})
+
+describe("a Bug state typed for the retest queue", () => {
+  it("is the project's own spelling of a state its Bug types have", () => {
+    expect(readyStateFrom(" resolved ", VIEW.states)).toEqual({ state: "Resolved", problem: null })
+    expect(readyStateFrom(" Ready for retest ")).toEqual({ state: "Ready for retest", problem: null })
+  })
+
+  it("names the one problem that stops it", () => {
+    expect(readyStateFrom(" ", VIEW.states)).toEqual({ state: null, problem: "Name the Bug state that puts a case in the retest queue." })
+    expect(readyStateFrom("x".repeat(129))).toEqual({ state: null, problem: "Keep the Bug state to 128 characters." })
+    expect(readyStateFrom("Ready for retest", VIEW.states)).toEqual({
+      state: null, problem: "The project's Bug types have no state named Ready for retest, so choose one they have.",
+    })
+  })
+})
+
+describe("the project's retest default", () => {
+  const STANDING = { readyForRetest: "Ready for test", by: "Reviewer A", when: "Thu 12/3, 9:00 AM MST" }
+
+  it("is said in one sentence, with who set it and when, or what applies without it", () => {
+    expect(defaultWords(STANDING, "Resolved")).toBe("The project's retest default is Ready for test, set by Reviewer A on Thu 12/3, 9:00 AM MST.")
+    expect(defaultWords({ ...STANDING, when: "" }, "Resolved")).toBe("The project's retest default is Ready for test, set by Reviewer A.")
+    expect(defaultWords(null, "Resolved")).toBe("The project has no retest default, so a plan with no exit criteria of its own uses Resolved.")
+    expect(defaultWords(null, "")).toBe("The project has no retest default, so a plan with no exit criteria of its own has no retest queue.")
+  })
+
+  it("is offered for a change under the plan's own state in the criteria form", () => {
+    const html = editorHtml(draftOf(SETTINGS), { ...VIEW, projectDefault: defaultWords(STANDING, "Resolved") })
+    expect(html).toContain('<p class="po-default">The project&#39;s retest default is Ready for test, set by Reviewer A on Thu 12/3, 9:00 AM MST. ' +
+      '<button type="button" data-action="default-edit">Change the project\'s retest default</button></p>')
+    expect(html.indexOf("po-default")).toBeGreaterThan(html.indexOf('name="ready"'))
+    expect(editorHtml(draftOf(SETTINGS), VIEW)).not.toContain("po-default")
+  })
+
+  const DEFAULT_VIEW = { states: VIEW.states, known: true, problems: [] as string[], now: defaultWords(STANDING, "Resolved") }
+
+  it("has its own form, which says what applies now and offers the Bug states", () => {
+    const html = retestDefaultHtml("Resolved", DEFAULT_VIEW)
+    expect(html).toMatch(/^<form class="po-form po-editor" data-form="retest-default" novalidate><h2 id="po-editor-title">Retest default for the project<\/h2>/)
+    expect(html).toContain("A plan with exit criteria of its own keeps its own state.")
+    expect(html).toContain("<p>The project&#39;s retest default is Ready for test, set by Reviewer A on Thu 12/3, 9:00 AM MST.</p>")
+    expect(html).toContain('<select name="ready"><option value="New">New</option><option value="Active">Active</option><option value="Resolved" selected>Resolved</option>')
+    expect(html).toContain('<button type="submit" class="po-primary">Save</button><button type="button" data-action="default-cancel" aria-keyshortcuts="Escape">Cancel</button>')
+    expect(readDefaultDraft(formValues(html))).toBe("Resolved")
+    expect(html.match(/<(?:select|input)\b(?![^>]*type="hidden")[^>]*>/)![0]).toContain('name="ready"')
+  })
+
+  it("offers the states to type from when the page could not read them all", () => {
+    const html = retestDefaultHtml("Ready for test", { ...DEFAULT_VIEW, known: false })
+    expect(html).toContain('<input name="ready" type="text" value="Ready for test" list="po-states" maxlength="128">')
+    expect(readDefaultDraft(formValues(html))).toBe("Ready for test")
+    expect(readDefaultDraft(new Map())).toBe("")
+  })
+
+  it("marks the state when the last save had a problem with it", () => {
+    const html = retestDefaultHtml("", { ...DEFAULT_VIEW, problems: ["Name the Bug state that puts a case in the retest queue."], invalid: ["ready"] })
+    expect(html).toContain('<ul class="po-errors" id="po-editor-problems" role="alert"><li>Name the Bug state that puts a case in the retest queue.</li></ul>')
+    expect(html).toContain('<select name="ready" aria-invalid="true" aria-describedby="po-editor-problems">')
+  })
+
+  it("escapes every text it draws", () => {
+    const evil = '<img src=x onerror="alert(1)">'
+    const html = retestDefaultHtml(evil, { states: [evil], problems: [evil], now: evil })
+    expect(html).not.toContain("<img")
+    expect(editorHtml(draftOf(SETTINGS), { ...VIEW, projectDefault: evil })).not.toContain("<img")
   })
 })

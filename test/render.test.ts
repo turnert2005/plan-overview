@@ -588,8 +588,19 @@ describe("the sections", () => {
 
   it("lists the retest queue with the state that fills it", () => {
     const retest = sectionOf(page, "retest")
-    expect(retest).toContain("Failed or blocked cases whose Bug is Resolved, ready for a retest. A Bug a test found is retested only on the configurations where it was found.")
+    expect(retest).toContain("Failed or blocked cases whose Bug is Resolved, ready for a retest. A Bug a test found is retested only on the configurations where it was found.</p>")
     expect(count(retest, /<tr><td>/g)).toBe(2)
+  })
+
+  it("says when the state is the project's retest default, and who set it when", () => {
+    const html = draw(samplePlan(), { timeZone: "America/Denver", retestDefault: { by: "Reviewer <A>", at: "2026-12-03T16:00:00.000Z" } }, defaultsFor("Ready for test"))
+    expect(sectionOf(html, "retest")).toContain(
+      "Failed or blocked cases whose Bug is Ready for test, ready for a retest. A Bug a test found is retested only on the configurations where it was found. " +
+      "The plan has no exit criteria of its own, so the state is the project's retest default, set by Reviewer &lt;A&gt; on Thu 12/3, 9:00 AM MST.</p>",
+    )
+    expect(sectionOf(draw(samplePlan(), { retestDefault: { by: "Reviewer A", at: "" } }), "retest")).toContain(
+      "so the state is the project's retest default, set by Reviewer A.</p>",
+    )
   })
 
   it("says why the retest queue stays empty when the project's Bug types have no state for it, in its section and in the band", () => {

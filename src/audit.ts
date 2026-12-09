@@ -1,6 +1,7 @@
 // The entries the page adds to the Discussion of a plan's work item when someone signs off or changes
-// the exit criteria. Each entry is a comment on that work item, so Azure DevOps keeps the account that
-// made it and when, which the extension's own data storage does not. Pure: no SDK, no DOM, no clock.
+// the exit criteria or the project's retest default. Each entry is a comment on that work item, so
+// Azure DevOps keeps the account that made it and when, which the extension's own data storage does
+// not. Pure: no SDK, no DOM, no clock.
 
 import { ruleWords, type PlanSettings } from "./gonogo"
 import { reviewWords } from "./review"
@@ -38,6 +39,13 @@ export function criteriaEntry(settings: PlanSettings): string {
   return "<p><b>Test Plan Overview exit criteria changed.</b></p>" +
     `<p>The plan is a Go when every criterion is met:</p><ul>${rules}</ul>` +
     `<p>A Bug in ${typed(settings.readyForRetest)} puts its failed or blocked cases in the retest queue.</p>`
+}
+
+// The entry that sets the project's retest default, made on the plan open when someone saves it. Its
+// opening differs from every other entry's, so a reader of a plan's criteria or sign-offs passes over it.
+export function retestDefaultEntry(readyForRetest: string): string {
+  return "<p><b>Test Plan Overview project retest default changed.</b></p>" +
+    `<p>Until a plan of this project has exit criteria on its record, a Bug in ${typed(readyForRetest)} puts its failed or blocked cases in the retest queue.</p>`
 }
 
 // The change that adds an entry to the work item's Discussion. Given the revision the page read, it

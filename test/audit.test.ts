@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { criteriaEntry, historyPatch, signoffEntry, withdrawalEntry } from "../src/audit"
+import { criteriaEntry, historyPatch, retestDefaultEntry, signoffEntry, withdrawalEntry } from "../src/audit"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 import type { Counts } from "../src/model"
 import type { Signoff } from "../src/signoff"
@@ -84,6 +84,19 @@ describe("the entry for a change to the exit criteria", () => {
     const entry = criteriaEntry(settings)
     expect(entry).toContain("<li>At least 95% of the points pass.</li>")
     expect(entry).toContain("<p>A Bug in Ready &lt;now&gt; puts its failed or blocked cases in the retest queue.</p>")
+  })
+})
+
+describe("the entry for a change to the project's retest default", () => {
+  it("names the state that plans with no exit criteria of their own retest by", () => {
+    expect(retestDefaultEntry("Ready for test")).toBe(
+      "<p><b>Test Plan Overview project retest default changed.</b></p>" +
+      "<p>Until a plan of this project has exit criteria on its record, a Bug in Ready for test puts its failed or blocked cases in the retest queue.</p>",
+    )
+  })
+
+  it("escapes the state a team typed", () => {
+    expect(retestDefaultEntry("Ready <now> & then")).toContain("a Bug in Ready &lt;now&gt; &amp; then puts")
   })
 })
 

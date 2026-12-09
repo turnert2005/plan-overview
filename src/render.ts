@@ -95,6 +95,9 @@ export interface PageView {
   alert?: string
   // Whether the viewer asked to see every change in Since yesterday.
   sinceAll?: boolean
+  // Who set the project's retest default and when, given only when the plan's ready-for-retest state
+  // is that default.
+  retestDefault?: { by: string; at: string }
 }
 
 // The most items each list of the band of what is needed shows. Its section lists the rest.
@@ -712,7 +715,10 @@ function retestBody(d: Draw): string {
   const whose = o.settings.readyForRetest.trim()
     ? `whose Bug is ${esc(o.settings.readyForRetest)}, ready for a retest`
     : "whose Bug is in the state the exit criteria name for a retest"
-  const intro = `<p class="po-intro">Failed or blocked cases ${whose}. A Bug a test found is retested only on the configurations where it was found.</p>`
+  const set = d.v.retestDefault
+  const when = set ? timeWords(set.at, d.locale, d.v.timeZone) : ""
+  const byDefault = set ? ` The plan has no exit criteria of its own, so the state is the project's retest default, set by ${esc(set.by)}${when ? ` on ${esc(when)}` : ""}.` : ""
+  const intro = `<p class="po-intro">Failed or blocked cases ${whose}. A Bug a test found is retested only on the configurations where it was found.${byDefault}</p>`
   if (!o.retest.length) return intro + noRetest(o)
   const rows = o.retest.map(r =>
     `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${configuration(r.configuration)}</td><td>${outcomeTag(r.outcome, r.outcomeName)}</td>` +

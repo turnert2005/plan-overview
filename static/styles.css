@@ -1045,6 +1045,11 @@ button[aria-disabled="true"] {
   max-width: 320px;
 }
 
+/* The project's retest default, under the plan's own state, with the button that changes it. */
+.po-default {
+  margin: 8px 0 16px;
+}
+
 .po-actions {
   display: flex;
   flex-wrap: wrap;
