@@ -198,13 +198,16 @@ describe("the record of a plan", () => {
     expect(record.problems).toEqual(["The sign-off that Reviewer C made on the plan's work item cannot be read, so it is left out."])
   })
 
-  it("leaves out a sign-off whose author Azure DevOps names by no account, and cannot read such a change to the criteria", () => {
+  it("leaves out a sign-off whose author Azure DevOps names by no account, and cannot read such a change to the criteria, saying why", () => {
     const record = readRecord([entry(2, criteriaEntry(CUSTOM)), anonymous(3, signoffEntry(SIGNOFF)), anonymous(5, criteriaEntry(DEFAULT_SETTINGS))])
     expect(record.signoffs).toEqual([])
     expect(record.criteriaId).toBe(5)
     expect(record.criteriaUnread).toBe(true)
     expect(record.history).toEqual([CUSTOM])
-    expect(record.problems).toEqual(["Azure DevOps names no account for the sign-off that Reviewer A made on the plan's work item, so it is left out."])
+    expect(record.problems).toEqual([
+      "Azure DevOps names no account for the sign-off that Reviewer A made on the plan's work item, so it is left out.",
+      "Azure DevOps names no account for the change to the exit criteria that Reviewer A made on the plan's work item, so the page cannot read it.",
+    ])
   })
 
   it("reads an edited or deleted entry as first written, and says who changed it and when", () => {

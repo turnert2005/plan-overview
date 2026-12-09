@@ -196,9 +196,10 @@ const changeWords = (c: EntryChange) =>
 // in for it, since it may be the one that made them stricter, so the page gives no verdict until
 // someone saves the criteria again; the settings are then the defaults, the project's own when the page
 // gives them, to start the editor. An entry counts only as made by the account Azure DevOps names for
-// its comment: one with no account id counts for nothing. A sign-off replaces the earlier one of the
-// same account that stands, and a withdrawal withdraws it, by that account id, never by the name typed
-// in the entry. An entry edited or deleted since counts as first written, and the page says so.
+// its comment: a sign-off or withdrawal with no account id counts for nothing, and a change to the
+// criteria with none cannot be read. A sign-off replaces the earlier one of the same account that
+// stands, and a withdrawal withdraws it, by that account id, never by the name typed in the entry. An
+// entry edited or deleted since counts as first written, and the page says so.
 export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettings = DEFAULT_SETTINGS): PlanRecord {
   const history: PlanSettings[] = []
   const signoffs: RecordSignoff[] = []
@@ -208,6 +209,7 @@ export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettin
     const blocks = entryBlocks(e.html)
     if (CRITERIA_OPENING.test(blocks[0] ?? "")) {
       const settings = e.byId ? readCriteriaEntry(blocks) : null
+      if (!e.byId) problems.push(`Azure DevOps names no account for the change to the exit criteria that ${e.by} made on the plan's work item, so the page cannot read it.`)
       if (settings) history.push(settings)
       if (settings && e.changed) problems.push(`The change to the exit criteria that ${e.by} made ${changeWords(e.changed)}`)
       latest = { id: e.id, settings }
