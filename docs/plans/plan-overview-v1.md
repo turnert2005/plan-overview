@@ -633,4 +633,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | A read-only check on work item 837 in rv-agile showed that comment ids grow with each comment, and that each comment's time matches the revision that added it. |
 | 2026-12-08 | The same check read the first version of an edited and deleted comment from its versions, and the work item's revision number with only its id asked for. |
 | 2026-12-08 | A work item with no comments gives an empty list of comments with a count of 0. |
-| 2026-12-08 | Whether a new entry shows in the comments at once after a save is still to be checked, through the page on the next dev copy. |
+| 2026-12-08 | On dev copy 2.0.2, a sign-off on plan 45 in rv-agile showed in the page at once and again after Refresh. |
+| 2026-12-08 | The comments of the plan's work item held it at once, as version 1, made by the sandbox owner's account. |
+| 2026-12-08 | Its withdrawal showed and read back the same way, so plan 45 again has no sign-off that stands. |
+| 2026-12-08 | A comment deleted without an edit, on new Task 838 in rv-agile, kept its first version unmarked and with its text, and gained a version marked deleted. |
+| 2026-12-08 | The page therefore reads such a comment as first written, as it reads an edited one. |
