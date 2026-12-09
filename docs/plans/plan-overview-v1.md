@@ -182,7 +182,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - With no default standing, it is the first state in the Resolved category of the project's Bug types, its default Bug type first, and a project with no such state has none until the criteria or a default name one.
 - The project's retest default is the state in the latest default entry on any test plan of the project, which the page finds by searching the plans' Discussions for the words "project retest default".
 - Entries on one plan are ordered by comment id, and entries on different plans by the time Azure DevOps gave each.
-- An edited or deleted default entry counts as first written, with a note, as a criteria entry does.
+- An edited or deleted default entry counts as first written, with a note, as a criteria entry does, on its own plan and wherever the search still finds it.
 - When the latest default entry cannot be read or has no account id, no default applies, and no older entry stands in.
 - When a plan that may hold a later entry cannot be read, or more than 20 other plans may hold one, no default applies, since the page cannot tell which entry is latest.
 - When the record cannot be read, the project's retest default does not apply, since the page cannot tell whether the plan has criteria of its own.
@@ -239,7 +239,12 @@ A criteria save reads the record again first, and stops when someone else change
 
 A save of the project's retest default reads the plan's record and finds the latest default entry first, and stops when someone else changed the default meanwhile, unless the same state already stands. It sends the revision it read, as a criteria save does, so Azure DevOps refuses the entry when the plan's work item changed after that read. A save made meanwhile on another plan is not refused that way, so the later of the two entries decides, and each stays on its plan's record.
 
-The search for the latest default entry has three known limits. A viewer who cannot read the plan that holds the latest entry gets the latest entry on the plans they can read, with no note, since the search returns only the work items that viewer can read. Azure DevOps may add a new entry to its search a short time after the save, so another plan can show the earlier default until then, while the plan where it was saved reads its own record and shows it at once. Deleting the plan that holds the latest entry brings back the latest entry on the plans that remain.
+The search for the latest default entry has four known limits:
+
+- A viewer who cannot read the plan that holds the latest entry gets the latest entry on the plans they can read, with no note, since the search returns only the work items that viewer can read.
+- Azure DevOps may add a new entry to its search a short time after the save, so another plan can show the earlier default until then, while the plan where it was saved reads its own record and shows it at once.
+- Deleting the plan that holds the latest entry brings back the latest entry on the plans that remain.
+- Editing the latest entry so that it drops the words "project retest default" hides it from the search, so every other plan gets the latest entry the search still finds, with no note, while the plan that holds it reads it as first written.
 
 ## Scopes
 
@@ -343,7 +348,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 59 | Propose to Scott how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Proposed 2026-12-08: each publish uses a Microsoft Entra token for Scott's own account from Azure CLI, which lasts one hour, with a service principal for automated publishing as a later step, while the choice waits on Scott. |
 | 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | In progress: since 2026-12-08, 22 of the 23 Lows it fixes are done in code, as the notes say, with each live check waiting on the next dev copy. |
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which Scott runs. | Open. |
-| 62 | Let a project set one ready-for-retest state for each plan with no exit criteria of its own, as decision 42 rules. | In progress: the entry, the search for the latest entry, the hub's reads and saves and the form are done 2026-12-08 in code, while the live check waits, and the release follows release 2. |
+| 62 | Let a project set one ready-for-retest state for each plan with no exit criteria of its own, as decision 42 rules. | In progress: done 2026-12-08 in code and checked live on dev copy 2.1.0, while the check of a deleted entry and the reset of the sandbox default wait on the sandbox signing in again, and the release follows release 2. |
 
 ## After 1.0.0
 
@@ -677,3 +682,14 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | The same check edits the latest default entry so it drops the words the search looks for, then deletes it, and sees whether the search still finds its plan. |
 | 2026-12-08 | If the search does not, other plans fall back to the latest entry on the plans the search still finds, while its own plan reads it as first written, and this document names that as a fourth known limit. |
 | 2026-12-08 | The same check then edits the default's entry and sees it count as first written with a note, and saves criteria on the second plan and sees its own state win. |
+| 2026-12-08 | On dev copy 2.1.0 in rv-custom, plan 79, which has no exit criteria, used the first state in the Resolved category while no default stood. |
+| 2026-12-08 | A default of New saved from plan 79 added its entry to the plan's Discussion, and the search found it within 10 seconds. |
+| 2026-12-08 | Plan 79 then put its failed case in the retest queue under Bug 83, which is New. |
+| 2026-12-08 | Plan 72, which has exit criteria of its own, kept its own state through every default saved. |
+| 2026-12-08 | A save of the default over one saved meanwhile showed the conflict message and added no entry. |
+| 2026-12-08 | A default of Active saved from plan 72 then decided for plan 79 once its page loaded again. |
+| 2026-12-08 | Editing that entry to name Deferred left Active standing on plan 79, with a note of who changed it and when. |
+| 2026-12-08 | Editing it again to drop the words the search looks for left the search finding only plan 79, so plan 79 showed New with no note. |
+| 2026-12-08 | That confirms the fourth known limit, and the limits above name it. |
+| 2026-12-08 | After the refused save, cancelling back to the criteria form offered the state the plan used before, so the form now takes the default in place. |
+| 2026-12-08 | The check of a deleted entry and the reset of the sandbox default to Resolved wait on the sandbox signing in again. |
