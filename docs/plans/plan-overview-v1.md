@@ -332,22 +332,22 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 42 | Send the Claude sessions that asked for the change the version and the commit. | Done 2026-12-06 for the session that asked for the page, since the other session that asked was no longer running. |
 | 43 | Apply the retest rule to the blocked list and show a plan set Inactive as Closed, as decisions 36 and 37 rule. | Done 2026-12-06 in code, as version 1.5.0. |
 | 44 | Publish a dev copy of 1.5.0 to the sandbox and retake the Bugs listing screenshot from it. | Done 2026-12-06 in commit `81cbd60`. |
-| 45 | Make the default exit criteria fail closed and let a Bug with no severity hold, as decision 39 rules, for P3-1. | Done 2026-12-07 in code, with its live check on plan 66 waiting on the release 1 dev copy. |
-| 46 | Keep each change to the criteria and each sign-off on the record of the plan's work item, with storage as a cache that never decides the verdict, as decision 38 rules, for P5-1, P5-2, P5-5 and P5-8. | Done 2026-12-07 in code, with its live checks waiting on the release 1 dev copy. |
-| 47 | Prove live that no stored document holds a name, a role or a note, by one read of each collection with the sandbox owner account, for P5-2. | Open. |
-| 48 | Add a criterion that no outcome waits for review and put it in the defaults, as decision 39 rules, for P3-2. | Done 2026-12-08 in code, with its live check waiting on the release 1 dev copy. |
+| 45 | Make the default exit criteria fail closed and let a Bug with no severity hold, as decision 39 rules, for P3-1. | Done 2026-12-07 in code, and checked live on plans 45, 66 and 95 on dev copy 2.1.1 on 2026-12-09. |
+| 46 | Keep each change to the criteria and each sign-off on the record of the plan's work item, with storage as a cache that never decides the verdict, as decision 38 rules, for P5-1, P5-2, P5-5 and P5-8. | Done 2026-12-07 in code, and checked live for P5-1 and P5-2 on dev copy 2.1.1 on 2026-12-09. |
+| 47 | Prove live that no stored document holds a name, a role or a note, by one read of each collection with the sandbox owner account, for P5-2. | Done 2026-12-09 for dev copy 2.1.1, which stores nothing, while what 1.5.0 and earlier stored waits on Scott's choice. |
+| 48 | Add a criterion that no outcome waits for review and put it in the defaults, as decision 39 rules, for P3-2. | Done 2026-12-08 in code, and checked live on plans 45 and 95 on dev copy 2.1.1 on 2026-12-09. |
 | 49 | Mark an outcome that waits for review with a fixed marker in place of a match on free text, for P3-3. | In progress: since 2026-12-08 the phrase counts only in its exact sentence forms, and the fixed marker waits on Scott's choice and the answer of both sessions that write it. |
-| 50 | Ask for confirmation before a sign-off, and let a later entry on the record supersede or withdraw a sign-off, for P5-3. | Done 2026-12-08 in code, with the withdrawal form to reach both sessions that read entries before any publish and its live check on plan 79 waiting on the release 1 dev copy. |
-| 51 | Release 1, with tasks 45 to 50: a dev copy, each repro of the review run again on the same sandbox items, release notes that name which plans may change verdict, then the public version, each publish on Scott's word. | Open. |
-| 52 | Show each date in the viewer's own time zone, as rule 136 says, for P3-4. | Done 2026-12-08 in code, with its live check of Bug 83, plan 119 and a plan whose dates were picked in its form waiting on the release 1 dev copy. |
-| 53 | Retry a read that Azure DevOps throttles, as its Retry-After header asks, and bound the reads of results with a notice, for P4-1. | Done 2026-12-08 in code, with no bound by Scott's ruling and its live check of plan 119 and of the headers a throttled answer carries waiting on the next dev copy. |
-| 54 | Cap each long list on the page, with a link to the rest, for P4-2. | Done 2026-12-08 in code, with its live check of plan 119 waiting on the next dev copy. |
-| 55 | Pick the ready-for-retest state from the project's Bug states, default it from the Resolved category, and warn when a saved state matches none, for P2-1 and P3-7. | Done 2026-12-08 in code, with its live check on plans 66, 95 and 72 waiting on the next dev copy. |
-| 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Done 2026-12-09 in code, with its live checks of Defect 76 on plan 72 and of a second account waiting on the next dev copy. |
-| 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | In progress: the warning for linked Bugs is done 2026-12-08 in code, with its live check of Bug B4 on plan 45 waiting on the next dev copy, while the lock waits on where an organization default lives and the waiver waits on Scott. |
+| 50 | Ask for confirmation before a sign-off, and let a later entry on the record supersede or withdraw a sign-off, for P5-3. | Done 2026-12-08 in code, with the withdrawal form to reach both sessions that read entries before any publish, and checked live on plan 79 on dev copy 2.1.1 on 2026-12-09. |
+| 51 | Release 1, with tasks 45 to 50: a dev copy, each repro of the review run again on the same sandbox items, release notes that name which plans may change verdict, then the public version, each publish on Scott's word. | In progress: dev copy 2.1.1 was checked live on 2026-12-09, and the next dev copy waits on Scott's word. |
+| 52 | Show each date in the viewer's own time zone, as rule 136 says, for P3-4. | Done 2026-12-08 in code, with Bug 83 and plan 119 checked live on dev copy 2.1.1 on 2026-12-09, and a plan whose dates were picked in its form still to check. |
+| 53 | Retry a read that Azure DevOps throttles, as its Retry-After header asks, and bound the reads of results with a notice, for P4-1. | Done 2026-12-08 in code, with no bound by Scott's ruling, and no read was throttled in the live check of plan 119 on dev copy 2.1.1, so the retry rests on its tests. |
+| 54 | Cap each long list on the page, with a link to the rest, for P4-2. | Done 2026-12-08 in code, and checked live on plan 119 on dev copy 2.1.1 on 2026-12-09. |
+| 55 | Pick the ready-for-retest state from the project's Bug states, default it from the Resolved category, and warn when a saved state matches none, for P2-1 and P3-7. | Done 2026-12-08 in code, and checked live on plans 66, 95 and 72 on dev copy 2.1.1 on 2026-12-09. |
+| 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Done 2026-12-09 in code, after the live check on dev copy 2.1.1 missed Defect 76 on plan 72, with that check and the second account's waiting on the next dev copy. |
+| 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | In progress: the warning for linked Bugs is done 2026-12-08 in code, and checked live on Bug B4 of plan 45 on dev copy 2.1.1 on 2026-12-09, while the lock waits on where an organization default lives and the waiver waits on Scott. |
 | 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | In progress: the workflow that type checks, tests, builds and packages each push to main and each pull request is done 2026-12-08 in code and first runs when Scott lets the commits go up, while each version gets its tag at its release and branch protection waits on Scott. |
-| 59 | Propose to Scott how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Proposed 2026-12-08: each publish uses a Microsoft Entra token for Scott's own account from Azure CLI, which lasts one hour, with a service principal for automated publishing as a later step, while the choice waits on Scott. |
-| 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | In progress: since 2026-12-08, 22 of the 23 Lows it fixes are done in code, as the notes say, with each live check waiting on the next dev copy. |
+| 59 | Propose to Scott how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Chosen by Scott on 2026-12-08: each publish uses a Microsoft Entra token for Scott's own account from Azure CLI, which lasts one hour, with a service principal as a later step, while the install of Azure CLI, its sign-in and a dev copy publish to prove the route each wait on Scott. |
+| 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | In progress: since 2026-12-08, 22 of the 23 Lows it fixes are done in code, as the notes say, with the live checks on dev copy 2.1.1 in the notes of 2026-12-09 and the rest waiting on the next dev copy. |
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which Scott runs. | Open. |
 | 62 | Let a project set one ready-for-retest state for each plan with no exit criteria of its own, as decision 42 rules. | Done 2026-12-08 in code and checked live on dev copy 2.1.0, while its release follows release 2. |
 
@@ -715,3 +715,37 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-09 | Plan 79's description was set for that check and then set back, and the Test Plans read gives it back as before. |
 | 2026-12-09 | The page now shows the description from the plan's work item, and from the Test Plans read only when that work item cannot be read or has none. |
 | 2026-12-09 | A test shows the typed text kept whole, where the Test Plans read left only the end of it. |
+| 2026-12-09 | The live check of dev copy 2.1.1 ran in a fresh browser profile signed in only as the sandbox owner, on Basic. |
+| 2026-12-09 | Plans 45 and 95, with no criteria on their record, showed the five default criteria and read No go. |
+| 2026-12-09 | Plan 66 read No go on its saved criteria, with 2 points failed, 1 blocked and none passing. |
+| 2026-12-09 | The default that no outcome waits for review was met on plan 45 at 0 of 13, and not met with 2 waiting once run 8 was set aside as a roll-up. |
+| 2026-12-09 | Plan 45 warned that Bug B4 would hold the go-live and is tested by a failing case, with no result of the plan associated with it. |
+| 2026-12-09 | Plans 45 and 22 explained that their pass rate counts the points not run, while the Progress report in Test Plans does not. |
+| 2026-12-09 | The retest queue on plan 45 named an inconclusive outcome as inconclusive. |
+| 2026-12-09 | The badge counted only the Bugs that hold the go-live, 4 of 6 on plan 45 and 100 of 200 on plan 119. |
+| 2026-12-09 | Once run 8 of plan 45 was renamed to start with Roll-up, the blocked list showed the notes of runs 6 and 4 in place of its own. |
+| 2026-12-09 | A link that names plan abc, -5 or 22.5 said it names no plan id and opened the plan changed last. |
+| 2026-12-09 | Plan 119, with 1,530 points and 200 Bugs, loaded in 7.3 seconds, and its Summary showed the first 10 of each long list with a link to the rest. |
+| 2026-12-09 | Plan 119 showed the same dates as Test Plans, and Bug 83 showed its target on the day stored. |
+| 2026-12-09 | Plans 84 and 86, where no point applies, said that nothing has run under the criterion that every point has run. |
+| 2026-12-09 | In Chrome, two quick arrow keys in the plan picker read only the plan landed on, while Enter and a pick by mouse read at once. |
+| 2026-12-09 | Plan 104's comments use the review phrase in a form the page does not count, so its band asks the reader to read them, as designed until task 49. |
+| 2026-12-09 | Plan 66 named Issue 68 by its type in the blocked list. |
+| 2026-12-09 | Plans 66 and 95 each said why their retest queue stays empty, one by the state name and one by the state category. |
+| 2026-12-09 | The retest state on plan 72 is picked from its Bug type's states, and a state the type lacks was refused on save. |
+| 2026-12-09 | Bug 75 on plan 72 shows as before, since its waiver waits on Scott. |
+| 2026-12-09 | On plan 72, a criteria entry the page cannot read withheld the verdict and any sign-off until the criteria were saved again. |
+| 2026-12-09 | That save brought the verdict back and announced it. |
+| 2026-12-09 | While no verdict shows, the editor starts from the defaults and not from the plan's last criteria it can read, which is a call for Scott. |
+| 2026-12-09 | That state announces nothing on load, though the band says why, which is a smaller call for Scott. |
+| 2026-12-09 | On plan 79, criteria and a sign-off put in the dev copy's storage changed neither the verdict nor the sign-offs, and the page noted that each is ignored. |
+| 2026-12-09 | On plan 79, a sign-off was checked before it was recorded, replaced the owner's earlier one, and was then withdrawn with a reason. |
+| 2026-12-09 | The dev copy's storage held no document after that sign-off and its withdrawal. |
+| 2026-12-09 | What 1.5.0 and earlier put in storage stays there, and whether to clear it is Scott's choice. |
+| 2026-12-09 | That sign-off's cell for outcomes waiting for review read Not recorded though nothing waited, since an entry with no review line reads as one from before 1.3.0. |
+| 2026-12-09 | Versions 1.1.0 to 1.2.0 wrote entries with no review line too, so their text cannot tell the two apart, and the fix waits on Scott. |
+| 2026-12-09 | In a project with no plans, the page linked to Test Plans in a new tab. |
+| 2026-12-09 | Emulated forced colors in Chrome kept the bar parts, swatches, icons and mini bars distinct and gave the late chip a border. |
+| 2026-12-09 | A real Windows contrast theme, the light theme, printing, a second account, and Edge and Firefox remain for Scott to check. |
+| 2026-12-09 | The sandbox writes of this check were run 8 of plan 45 renamed and two documents put in the dev copy's storage for plan 79 and then deleted. |
+| 2026-12-09 | They were also the sign-off and withdrawal on plan 79's work item, revisions 7 and 8 of its description, and comments 6744787 and 6744803 on plan 72's work item. |
