@@ -57,11 +57,22 @@ describe("a description made safe", () => {
   })
 
   it("reads a long, broken description in a straight pass", () => {
-    const started = performance.now()
-    for (const unit of ["<a b=c", '<p class="', "<a bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "<!--", "<b><i>", '<a href="x"class="y"']) safeHtml(unit.repeat(5_000))
-    // Scripts and styles that never close: each is searched for to the end once, not once a tag.
-    for (const unit of ["<script>", "<style>x<svg>"]) safeHtml(unit.repeat(20_000))
-    expect(performance.now() - started).toBeLessThan(500)
+    const units: [string, number][] = [
+      ["<a b=c", 2_500], ['<p class="', 2_500], ["<a bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", 2_500], ["<!--", 2_500], ["<b><i>", 2_500], ['<a href="x"class="y"', 2_500],
+      // Scripts and styles that never close: each is searched for to the end once, not once a tag.
+      ["<script>", 10_000], ["<style>x<svg>", 10_000],
+    ]
+    // The least of three tries at each length, so a busy machine slows both lengths alike.
+    const time = (times: number) => Math.min(...[1, 2, 3].map(() => {
+      const started = performance.now()
+      for (const [unit, n] of units) safeHtml(unit.repeat(n * times))
+      return performance.now() - started
+    }))
+    time(1)
+    // Four times the text takes about four times as long in a straight pass, and over ten times as long
+    // when each script searches again for its close.
+    const short = time(1)
+    expect(time(4) / short).toBeLessThan(8)
     expect(safeHtml('<a href="https://example.test"class="y">Tight</a>')).toBe('<a href="https://example.test" target="_blank" rel="noopener noreferrer">Tight</a>')
   })
 
