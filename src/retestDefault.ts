@@ -6,7 +6,7 @@
 // to backs it. A plan whose record names criteria keeps its own state. Pure: no SDK, no DOM, no clock.
 
 import type { PlanSettings } from "./gonogo"
-import { entryBlocks } from "./record"
+import { entryBlocks, type RecordEntry } from "./record"
 
 const OPENING = "Test Plan Overview project retest default changed."
 const RULE = /^Until a plan of this project has exit criteria on its record, a Bug in (.+) puts its failed or blocked cases in the retest queue\.$/s
@@ -15,14 +15,7 @@ const MAX_STATE = 128
 
 // The parts of an entry on a work item's record that the default reads: the comment's id, who made it
 // and when, as Azure DevOps keeps them, its text as first written, and whether it changed since.
-export interface DefaultSource {
-  id: number
-  at: string
-  by: string
-  byId?: string
-  html: string
-  changed?: unknown
-}
+export type DefaultSource = Pick<RecordEntry, "id" | "at" | "by" | "byId" | "html" | "changed">
 
 // The pointer extension storage keeps: the state, and the work item and comment of the entry that set it.
 export interface StoredDefault {
@@ -64,8 +57,6 @@ export function readStoredDefault(raw: unknown): { stored: StoredDefault | null;
   return { stored: { readyForRetest, item, entry }, problem: null }
 }
 
-const isDeleted = (changed: unknown) => !!changed && typeof changed === "object" && (changed as { deleted?: unknown }).deleted === true
-
 // Whether the default the pointer names stands, given the entries of the work item it points to, or
 // null when they could not be read, and whether that work item is in the project. It stands only on
 // an entry that sets the same state, as first written and never changed since, by an account Azure
@@ -80,7 +71,7 @@ export function defaultOnRecord(stored: StoredDefault, entries: readonly Default
   if (!e || !inProject || blocks[0] !== OPENING) {
     return { standing: null, problem: "The project's retest default in extension storage is not on the record, so it is ignored." }
   }
-  if (e.changed) return { standing: null, problem: `${where} was ${isDeleted(e.changed) ? "deleted" : "edited after it was made"}, so the default does not apply.` }
+  if (e.changed) return { standing: null, problem: `${where} was ${e.changed.deleted ? "deleted" : "edited after it was made"}, so the default does not apply.` }
   const state = readDefaultEntry(blocks)
   if (state === null || !e.byId) return { standing: null, problem: `${where} cannot be read, so the default does not apply.` }
   if (state !== stored.readyForRetest) {

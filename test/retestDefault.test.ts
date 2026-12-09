@@ -26,8 +26,8 @@ describe("the entry that sets the project's retest default", () => {
   it("is not taken for an entry of anything else, and nothing else is taken for it", () => {
     expect(readDefaultEntry(entryBlocks(criteriaEntry(DEFAULT_SETTINGS)))).toBeNull()
     expect(readDefaultEntry(entryBlocks("<p>A comment.</p>"))).toBeNull()
-    expect(readRecord([{ rev: 2, at: "2026-12-02T16:00:00.000Z", by: "Reviewer A", html: retestDefaultEntry("Ready for test") }])).toMatchObject({
-      criteriaRev: null, criteriaUnread: false, problems: [],
+    expect(readRecord([source(2, retestDefaultEntry("Ready for test"))])).toMatchObject({
+      criteriaId: null, criteriaUnread: false, problems: [],
     })
   })
 
