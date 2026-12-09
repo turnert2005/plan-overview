@@ -211,7 +211,7 @@ The latest criteria entry on the record decides the plan's criteria, and each si
 
 The page reads each entry from the comments of the plan's work item, by the account Azure DevOps names for each comment. A sign-off or withdrawal with no account id counts for nothing. A change to the criteria with none cannot be read, so the page says why and shows no verdict until the criteria are saved again.
 
-An entry whose comment was edited or deleted since counts as first written, with a note of who changed it and when. A comment written in Markdown, or first written empty, is never an entry, since the page writes every entry as HTML.
+An entry whose comment was edited or deleted since counts as first written, with a note of who changed it and when. Each comment is read by the text its author wrote, whatever its format, so an edit that changes only its format changes nothing, and a comment first written empty is never an entry.
 
 Sign off shows what the entry will record and waits for Record the sign-off. A later sign-off entry replaces the earlier one of the same account that stands, and a withdrawal entry, which opens "Test Plan Overview sign-off withdrawn.", withdraws it with a reason. Both go by the account id Azure DevOps writes on the comment, never by the name typed in the entry, and each sign-off stays on the list with whether it stands. The printed sheet lists only the sign-offs that stand and counts the rest.
 
@@ -628,7 +628,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | An entry whose comment was edited or deleted since counts as first written, and the page names who changed it and when, in its notes and beside the sign-off. |
 | 2026-12-08 | A sign-off whose comment was deleted still stands until its author withdraws it through the page. |
 | 2026-12-08 | When the record cannot be read again after a save, the page shows it as a record it could not read, in place of adding the entry it just wrote. |
-| 2026-12-08 | A comment written in Markdown or first written empty is never an entry, so editing one no longer stops the page reading the record. |
+| 2026-12-08 | A comment first written empty is never an entry, and a comment in Markdown is read by its source, so editing either no longer stops the page reading the record. |
+| 2026-12-08 | The page reads each comment by the text its author wrote, whatever its format, so an entry switched to Markdown since still counts as first written, with its note. |
 | 2026-12-08 | A read-only check on work item 837 in rv-agile showed that comment ids grow with each comment, and that each comment's time matches the revision that added it. |
 | 2026-12-08 | The same check read the first version of an edited and deleted comment from its versions, and the work item's revision number with only its id asked for. |
 | 2026-12-08 | A work item with no comments gives an empty list of comments with a count of 0. |

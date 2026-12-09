@@ -334,15 +334,35 @@ describe("the entries of a plan's work item", () => {
     expect(entriesOf([made], new Map())).toEqual([{ id: 4, at: "2026-12-04T16:00:00.000Z", by: "Reviewer B", byId: "id-b", byLogin: "b@example.test", html: "<p>Mine.</p>" }])
   })
 
-  it("leaves out a comment written in Markdown, edited or not, since the page writes every entry as HTML", () => {
-    const markdown: unknown[] = [
-      comment(5, "Test Plan Overview sign-off", { format: 0, renderedText: signoffEntry(SIGNOFF) }),
-      comment(6, "Test Plan Overview sign-off", { format: "markdown", renderedText: "" }),
-      comment(7, "Test Plan Overview sign-off", { format: "Markdown", version: 2, renderedText: "" }),
-      comment(8, "", { format: 0, isDeleted: true }),
+  it("reads a comment written in Markdown by the text its author wrote, never by the markup Azure DevOps renders from it", () => {
+    const source = "Test Plan Overview sign-off: Go.\n\nReviewer B signed off as QA."
+    const markdown = [
+      comment(5, source, { format: 0, renderedText: signoffEntry(SIGNOFF) }),
+      comment(6, source, { format: "markdown", renderedText: "" }),
+      comment(7, source, { format: "Markdown", version: 2, renderedText: "" }),
     ]
-    expect(markdown.filter(needsVersions)).toEqual([])
-    expect(entriesOf(markdown, new Map([[7, [{ version: 1, text: "Test Plan Overview sign-off", renderedText: "" }]]]))).toEqual([])
+    const entries = entriesOf(markdown, new Map([[7, [{ version: 1, text: source, renderedText: "" }]]]))
+    expect(entries.map(e => [e.id, e.html])).toEqual([[5, source], [6, source], [7, source]])
+    expect(readRecord(entries)).toMatchObject({ signoffs: [], problems: [] })
+  })
+
+  it("reads an entry whose comment was switched to Markdown since as first written, so its author cannot quietly undo it", () => {
+    const switched = { format: "markdown", version: 2, renderedText: "" }
+    const comments = [
+      comment(2, criteriaEntry(DEFAULT_SETTINGS)), comment(3, signoffEntry(SIGNOFF)),
+      comment(4, "Changed.", switched), comment(5, "Changed.", switched), comment(6, "Changed.", switched),
+    ]
+    const versions = new Map<number, unknown>([
+      [4, [{ version: 1, text: criteriaEntry(CUSTOM) }]],
+      [5, [{ version: 1, text: signoffEntry({ ...SIGNOFF, verdict: "noGo" }) }]],
+      [6, [{ version: 1, text: withdrawalEntry({ name: "Reviewer B", reason: "Wrong plan." }) }]],
+    ])
+    expect(comments.filter(needsVersions).map(c => c.id)).toEqual([4, 5, 6])
+    const record = readRecord(entriesOf(comments, versions))
+    expect(record.settings).toEqual(CUSTOM)
+    expect(record.signoffs.map(s => [s.id, s.verdict, s.replaced?.id ?? null, s.withdrawn?.id ?? null])).toEqual([[3, "go", 5, null], [5, "noGo", null, 6]])
+    expect(record.problems).toHaveLength(3)
+    expect(readRecord(entriesOf([comment(3, signoffEntry(SIGNOFF), { format: "markdown" })], new Map())).signoffs).toHaveLength(1)
   })
 
   it("leaves out an edited comment that was first written empty, since it was no entry", () => {
