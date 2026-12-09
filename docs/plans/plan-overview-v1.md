@@ -209,7 +209,7 @@ The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: t
 
 The latest criteria entry on the record decides the plan's criteria, and each sign-off entry shows with the account that made it and the time Azure DevOps gave it. An entry the page cannot read is left out with a note. When the latest criteria entry is one, or the record cannot be read, the page shows no verdict and records no sign-off until the criteria are saved again or the record can be read. A person who cannot edit the plan's work item can therefore neither sign off nor change the criteria.
 
-The page reads each entry from the comments of the plan's work item, by the account Azure DevOps names for each comment. An entry with no account id counts for nothing, and an entry whose comment was edited or deleted since counts as first written, with a note of who changed it and when.
+The page reads each entry from the comments of the plan's work item, by the account Azure DevOps names for each comment. An entry with no account id counts for nothing, and an entry whose comment was edited or deleted since counts as first written, with a note of who changed it and when. A comment written in Markdown, or first written empty, is never an entry, since the page writes every entry as HTML.
 
 Sign off shows what the entry will record and waits for Record the sign-off. A later sign-off entry replaces the earlier one of the same account that stands, and a withdrawal entry, which opens "Test Plan Overview sign-off withdrawn.", withdraws it with a reason. Both go by the account id Azure DevOps writes on the comment, never by the name typed in the entry, and each sign-off stays on the list with whether it stands. The printed sheet lists only the sign-offs that stand and counts the rest.
 
@@ -625,4 +625,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | An entry whose comment was edited or deleted since counts as first written, and the page names who changed it and when, in its notes and beside the sign-off. |
 | 2026-12-08 | A sign-off whose comment was deleted still stands until its author withdraws it through the page. |
 | 2026-12-08 | When the record cannot be read again after a save, the page shows it as a record it could not read, in place of adding the entry it just wrote. |
+| 2026-12-08 | A comment written in Markdown or first written empty is never an entry, so editing one no longer stops the page reading the record. |
 | 2026-12-08 | The live check of R-2 and R-3 runs on work item 837 in rv-agile and shows that comment ids grow with each comment, that each comment's time is when it was made, and that a new entry shows at once. |

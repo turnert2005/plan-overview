@@ -282,49 +282,49 @@ function whoOf(value: unknown): Who | null {
 }
 
 type Comment = {
-  id?: unknown; version?: unknown; isDeleted?: unknown; text?: unknown; renderedText?: unknown; format?: unknown
+  id?: unknown; version?: unknown; isDeleted?: unknown; text?: unknown; format?: unknown
   createdBy?: unknown; createdDate?: unknown; modifiedBy?: unknown; modifiedDate?: unknown
 }
 
 const asComment = (value: unknown): Comment | null => value && typeof value === "object" ? value as Comment : null
 
-// Whether a comment was edited or deleted after it was made, so the page must read its versions to
-// know what it first said.
+// Whether a comment is written in Markdown. The page writes every entry as HTML, so such a comment is
+// never an entry.
+const inMarkdown = (c: Comment): boolean => c.format === 0 || (typeof c.format === "string" && c.format.toLowerCase() === "markdown")
+
+// Whether a comment in HTML was edited or deleted after it was made, so the page must read its
+// versions to know what it first said.
 export const needsVersions = (value: unknown): boolean => {
   const c = asComment(value)
-  return !!c && typeof c.id === "number" && ((typeof c.version === "number" && c.version > 1) || c.isDeleted === true)
+  return !!c && typeof c.id === "number" && !inMarkdown(c) && ((typeof c.version === "number" && c.version > 1) || c.isDeleted === true)
 }
 
-// The markup of a comment or of one of its versions. A comment written in Markdown is read by the
-// markup Azure DevOps renders from it.
-function markupOf(c: Comment, markdown: boolean): string | null {
-  const html = markdown ? c.renderedText : c.text
-  return typeof html === "string" ? html : null
-}
+const markupOf = (c: Comment): string | null => typeof c.text === "string" ? c.text : null
 
 // The markup a changed comment was first written with, from its versions as Azure DevOps lists them.
-function firstWritten(id: number, versions: unknown, markdown: boolean): string {
+// Throws when they do not hold it, since the comment may have been an entry.
+function firstWritten(id: number, versions: unknown): string {
   const list = Array.isArray(versions) ? versions : asComment(versions) && Array.isArray((versions as { value?: unknown }).value) ? (versions as { value: unknown[] }).value : []
   const first = list.map(asComment).find(v => v?.version === 1)
-  const html = first && first.isDeleted !== true ? markupOf(first, markdown) : null
-  if (html === null || !html.trim()) throw new Error(`Comment ${id} on the plan's work item was changed, and the page cannot read it as first written.`)
+  const html = first && first.isDeleted !== true ? markupOf(first) : null
+  if (html === null) throw new Error(`Comment ${id} on the plan's work item was changed, and the page cannot read it as first written.`)
   return html
 }
 
 // The entries in the comments of a plan's work item, oldest first: each comment as first written, with
 // the account that made it and when, as Azure DevOps recorded them. The versions hold, by comment id,
 // those of each comment edited or deleted since it was made. Never the account a comment claims to be
-// made for, which whoever made it may set. Throws when it cannot read a comment, so the page reads the
-// record as one it could not read.
+// made for, which whoever made it may set. A comment in Markdown, or one first written empty, is no
+// entry. Throws when it cannot read a comment, so the page reads the record as one it could not read.
 export function entriesOf(comments: readonly unknown[], versions: ReadonlyMap<number, unknown>): RecordEntry[] {
   const entries: RecordEntry[] = []
   for (const value of comments) {
     const c = asComment(value)
     if (!c) continue
     if (typeof c.id !== "number") throw new Error("A comment on the plan's work item cannot be read.")
-    const markdown = c.format === 0 || c.format === "markdown"
+    if (inMarkdown(c)) continue
     const changed = needsVersions(c)
-    const html = changed ? firstWritten(c.id, versions.get(c.id), markdown) : markupOf(c, markdown)
+    const html = changed ? firstWritten(c.id, versions.get(c.id)) : markupOf(c)
     if (html === null || !html.trim()) continue
     entries.push({
       id: c.id,

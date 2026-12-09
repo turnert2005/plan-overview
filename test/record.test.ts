@@ -331,9 +331,20 @@ describe("the entries of a plan's work item", () => {
     expect(entriesOf([made], new Map())).toEqual([{ id: 4, at: "2026-12-04T16:00:00.000Z", by: "Reviewer B", byId: "id-b", byLogin: "b@example.test", html: "<p>Mine.</p>" }])
   })
 
-  it("reads a comment written in Markdown by the text Azure DevOps renders from it", () => {
-    expect(entriesOf([comment(5, "**Bold.**", { format: 0, renderedText: "<p><strong>Bold.</strong></p>" })], new Map())[0].html).toBe("<p><strong>Bold.</strong></p>")
-    expect(entriesOf([comment(5, "**Bold.**", { format: "markdown", renderedText: "<p>Bold.</p>" })], new Map())[0].html).toBe("<p>Bold.</p>")
+  it("leaves out a comment written in Markdown, edited or not, since the page writes every entry as HTML", () => {
+    const markdown: unknown[] = [
+      comment(5, "Test Plan Overview sign-off", { format: 0, renderedText: signoffEntry(SIGNOFF) }),
+      comment(6, "Test Plan Overview sign-off", { format: "markdown", renderedText: "" }),
+      comment(7, "Test Plan Overview sign-off", { format: "Markdown", version: 2, renderedText: "" }),
+      comment(8, "", { format: 0, isDeleted: true }),
+    ]
+    expect(markdown.filter(needsVersions)).toEqual([])
+    expect(entriesOf(markdown, new Map([[7, [{ version: 1, text: "Test Plan Overview sign-off", renderedText: "" }]]]))).toEqual([])
+  })
+
+  it("leaves out an edited comment that was first written empty, since it was no entry", () => {
+    const edited = comment(9, signoffEntry(SIGNOFF), { version: 2 })
+    expect(entriesOf([edited], new Map([[9, [{ version: 1, text: " " }, { version: 2, text: signoffEntry(SIGNOFF) }]]]))).toEqual([])
   })
 
   it("asks for the versions of each comment edited or deleted since it was made, and no other", () => {
@@ -359,6 +370,7 @@ describe("the entries of a plan's work item", () => {
     const deleted = comment(6, "", { version: 2, isDeleted: true })
     expect(() => entriesOf([deleted], new Map())).toThrow(/first written/)
     expect(() => entriesOf([deleted], new Map([[6, [{ version: 2, isDeleted: true, text: "" }]]]))).toThrow(/first written/)
+    expect(() => entriesOf([deleted], new Map([[6, [{ version: 1 }, { version: 2, isDeleted: true, text: "" }]]]))).toThrow(/first written/)
     expect(() => entriesOf([{ text: "<p>No id.</p>" }], new Map())).toThrow(/cannot be read/)
   })
 })
