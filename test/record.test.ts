@@ -198,13 +198,32 @@ describe("the record of a plan", () => {
     expect(record.problems).toEqual(["The sign-off that Reviewer C made on the plan's work item cannot be read, so it is left out."])
   })
 
-  it("leaves out a sign-off whose author Azure DevOps names by no account, and cannot read such a change to the criteria", () => {
+  it("leaves out a sign-off whose author Azure DevOps names by no account, and cannot read such a change to the criteria, saying why", () => {
     const record = readRecord([entry(2, criteriaEntry(CUSTOM)), anonymous(3, signoffEntry(SIGNOFF)), anonymous(5, criteriaEntry(DEFAULT_SETTINGS))])
     expect(record.signoffs).toEqual([])
     expect(record.criteriaId).toBe(5)
     expect(record.criteriaUnread).toBe(true)
     expect(record.history).toEqual([CUSTOM])
-    expect(record.problems).toEqual(["Azure DevOps names no account for the sign-off that Reviewer A made on the plan's work item, so it is left out."])
+    expect(record.problems).toEqual([
+      "Azure DevOps names no account for the sign-off that Reviewer A made on the plan's work item, so it is left out.",
+      "Azure DevOps names no account for the change to the exit criteria that Reviewer A made on the plan's work item, so the page cannot read it.",
+    ])
+  })
+
+  it("calls an author Azure DevOps gives no name someone, so no problem it states has a gap", () => {
+    const nameless = (id: number, html: string): RecordEntry => ({ ...anonymous(id, html), by: "" })
+    const withdrawal = withdrawalEntry({ name: "Reviewer A", reason: "Wrong plan." })
+    const record = readRecord([
+      nameless(2, criteriaEntry(CUSTOM)), nameless(3, signoffEntry(SIGNOFF)), nameless(4, signoffEntry(SIGNOFF).replace("Points:", "Tally:")),
+      nameless(5, withdrawal), nameless(6, withdrawal.replace("Reason:", "Why:")),
+    ])
+    expect(record.problems).toEqual([
+      "Azure DevOps names no account for the change to the exit criteria that someone made on the plan's work item, so the page cannot read it.",
+      "Azure DevOps names no account for the sign-off that someone made on the plan's work item, so it is left out.",
+      "The sign-off that someone made on the plan's work item cannot be read, so it is left out.",
+      "Azure DevOps names no account for the withdrawal that someone made on the plan's work item, so it is left out.",
+      "The withdrawal that someone made on the plan's work item cannot be read, so it is left out.",
+    ])
   })
 
   it("reads an edited or deleted entry as first written, and says who changed it and when", () => {
@@ -331,9 +350,40 @@ describe("the entries of a plan's work item", () => {
     expect(entriesOf([made], new Map())).toEqual([{ id: 4, at: "2026-12-04T16:00:00.000Z", by: "Reviewer B", byId: "id-b", byLogin: "b@example.test", html: "<p>Mine.</p>" }])
   })
 
-  it("reads a comment written in Markdown by the text Azure DevOps renders from it", () => {
-    expect(entriesOf([comment(5, "**Bold.**", { format: 0, renderedText: "<p><strong>Bold.</strong></p>" })], new Map())[0].html).toBe("<p><strong>Bold.</strong></p>")
-    expect(entriesOf([comment(5, "**Bold.**", { format: "markdown", renderedText: "<p>Bold.</p>" })], new Map())[0].html).toBe("<p>Bold.</p>")
+  it("reads a comment written in Markdown by the text its author wrote, never by the markup Azure DevOps renders from it", () => {
+    const source = "Test Plan Overview sign-off: Go.\n\nReviewer B signed off as QA."
+    const markdown = [
+      comment(5, source, { format: 0, renderedText: signoffEntry(SIGNOFF) }),
+      comment(6, source, { format: "markdown", renderedText: "" }),
+      comment(7, source, { format: "Markdown", version: 2, renderedText: "" }),
+    ]
+    const entries = entriesOf(markdown, new Map([[7, [{ version: 1, text: source, renderedText: "" }]]]))
+    expect(entries.map(e => [e.id, e.html])).toEqual([[5, source], [6, source], [7, source]])
+    expect(readRecord(entries)).toMatchObject({ signoffs: [], problems: [] })
+  })
+
+  it("reads an entry whose comment was switched to Markdown since as first written, so its author cannot quietly undo it", () => {
+    const switched = { format: "markdown", version: 2, renderedText: "" }
+    const comments = [
+      comment(2, criteriaEntry(DEFAULT_SETTINGS)), comment(3, signoffEntry(SIGNOFF)),
+      comment(4, "Changed.", switched), comment(5, "Changed.", switched), comment(6, "Changed.", switched),
+    ]
+    const versions = new Map<number, unknown>([
+      [4, [{ version: 1, text: criteriaEntry(CUSTOM) }]],
+      [5, [{ version: 1, text: signoffEntry({ ...SIGNOFF, verdict: "noGo" }) }]],
+      [6, [{ version: 1, text: withdrawalEntry({ name: "Reviewer B", reason: "Wrong plan." }) }]],
+    ])
+    expect(comments.filter(needsVersions).map(c => c.id)).toEqual([4, 5, 6])
+    const record = readRecord(entriesOf(comments, versions))
+    expect(record.settings).toEqual(CUSTOM)
+    expect(record.signoffs.map(s => [s.id, s.verdict, s.replaced?.id ?? null, s.withdrawn?.id ?? null])).toEqual([[3, "go", 5, null], [5, "noGo", null, 6]])
+    expect(record.problems).toHaveLength(3)
+    expect(readRecord(entriesOf([comment(3, signoffEntry(SIGNOFF), { format: "markdown" })], new Map())).signoffs).toHaveLength(1)
+  })
+
+  it("leaves out an edited comment that was first written empty, since it was no entry", () => {
+    const edited = comment(9, signoffEntry(SIGNOFF), { version: 2 })
+    expect(entriesOf([edited], new Map([[9, [{ version: 1, text: " " }, { version: 2, text: signoffEntry(SIGNOFF) }]]]))).toEqual([])
   })
 
   it("asks for the versions of each comment edited or deleted since it was made, and no other", () => {
@@ -359,6 +409,7 @@ describe("the entries of a plan's work item", () => {
     const deleted = comment(6, "", { version: 2, isDeleted: true })
     expect(() => entriesOf([deleted], new Map())).toThrow(/first written/)
     expect(() => entriesOf([deleted], new Map([[6, [{ version: 2, isDeleted: true, text: "" }]]]))).toThrow(/first written/)
+    expect(() => entriesOf([deleted], new Map([[6, [{ version: 1 }, { version: 2, isDeleted: true, text: "" }]]]))).toThrow(/first written/)
     expect(() => entriesOf([{ text: "<p>No id.</p>" }], new Map())).toThrow(/cannot be read/)
   })
 })

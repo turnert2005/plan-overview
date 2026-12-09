@@ -229,7 +229,9 @@ The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: t
 
 The latest criteria entry on the record decides the plan's criteria, and each sign-off entry shows with the account that made it and the time Azure DevOps gave it. An entry the page cannot read is left out with a note. When the latest criteria entry is one, or the record cannot be read, the page shows no verdict and records no sign-off until the criteria are saved again or the record can be read. A person who cannot edit the plan's work item can therefore neither sign off nor change the criteria.
 
-The page reads each entry from the comments of the plan's work item, by the account Azure DevOps names for each comment. An entry with no account id counts for nothing, and an entry whose comment was edited or deleted since counts as first written, with a note of who changed it and when.
+The page reads each entry from the comments of the plan's work item, by the account Azure DevOps names for each comment. A sign-off or withdrawal with no account id counts for nothing. A change to the criteria with none cannot be read, so the page says why and shows no verdict until the criteria are saved again.
+
+An entry whose comment was edited or deleted since counts as first written, with a note of who changed it and when. Each comment is read by the text its author wrote, whatever its format, so an edit that changes only its format changes nothing, and a comment first written empty is never an entry.
 
 Sign off shows what the entry will record and waits for Record the sign-off. A later sign-off entry replaces the earlier one of the same account that stands, and a withdrawal entry, which opens "Test Plan Overview sign-off withdrawn.", withdraws it with a reason. Both go by the account id Azure DevOps writes on the comment, never by the name typed in the entry, and each sign-off stays on the list with whether it stands. The printed sheet lists only the sign-offs that stand and counts the rest.
 
@@ -647,11 +649,21 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | The live check of R-1 runs the review's steps on an rv-* plan and shows no verdict until the criteria are saved again. |
 | 2026-12-08 | Scott chose Option 1 for R-2 and R-3: the page and the plan check read each entry from the comments of the plan's work item, by the account Azure DevOps names for each comment. |
 | 2026-12-08 | The page orders the entries by comment id and no longer reads the work item's revisions, which replaces the L4 note above. |
-| 2026-12-08 | An entry with no account id counts for nothing, so it neither signs off, withdraws nor sets the criteria, and the page says so. |
+| 2026-12-08 | A sign-off or withdrawal with no account id counts for nothing, and the page says so. |
+| 2026-12-08 | A change to the criteria with no account id cannot be read, so the page names it and shows no verdict until the criteria are saved again. |
 | 2026-12-08 | An entry whose comment was edited or deleted since counts as first written, and the page names who changed it and when, in its notes and beside the sign-off. |
 | 2026-12-08 | A sign-off whose comment was deleted still stands until its author withdraws it through the page. |
 | 2026-12-08 | When the record cannot be read again after a save, the page shows it as a record it could not read, in place of adding the entry it just wrote. |
-| 2026-12-08 | The live check of R-2 and R-3 runs on work item 837 in rv-agile and shows that comment ids grow with each comment, that each comment's time is when it was made, and that a new entry shows at once. |
+| 2026-12-08 | A comment first written empty is never an entry, and a comment in Markdown is read by its source, so editing either no longer stops the page reading the record. |
+| 2026-12-08 | The page reads each comment by the text its author wrote, whatever its format, so an entry switched to Markdown since still counts as first written, with its note. |
+| 2026-12-08 | A read-only check on work item 837 in rv-agile showed that comment ids grow with each comment, and that each comment's time matches the revision that added it. |
+| 2026-12-08 | The same check read the first version of an edited and deleted comment from its versions, and the work item's revision number with only its id asked for. |
+| 2026-12-08 | A work item with no comments gives an empty list of comments with a count of 0. |
+| 2026-12-08 | On dev copy 2.0.2, a sign-off on plan 45 in rv-agile showed in the page at once and again after Refresh. |
+| 2026-12-08 | The comments of the plan's work item held it at once, as version 1, made by the sandbox owner's account. |
+| 2026-12-08 | Its withdrawal showed and read back the same way, so plan 45 again has no sign-off that stands. |
+| 2026-12-08 | A comment deleted without an edit, on new Task 838 in rv-agile, kept its first version unmarked and with its text, and gained a version marked deleted. |
+| 2026-12-08 | The page therefore reads such a comment as first written, as it reads an edited one. |
 | 2026-12-08 | A team asked for a project-wide ready-for-retest state, so that no plan owner has to set the same state by hand in each plan. |
 | 2026-12-08 | Scott chose "Recorded, no new scope" for it, decision 42, so it has no lock that only an administrator can save. |
 | 2026-12-08 | The project's retest default adds no scope, so an organization takes the update with no administrator step. |

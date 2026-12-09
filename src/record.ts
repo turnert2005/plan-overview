@@ -196,9 +196,10 @@ export const changeWords = (c: EntryChange) =>
 // in for it, since it may be the one that made them stricter, so the page gives no verdict until
 // someone saves the criteria again; the settings are then the defaults, the project's own when the page
 // gives them, to start the editor. An entry counts only as made by the account Azure DevOps names for
-// its comment: one with no account id counts for nothing. A sign-off replaces the earlier one of the
-// same account that stands, and a withdrawal withdraws it, by that account id, never by the name typed
-// in the entry. An entry edited or deleted since counts as first written, and the page says so.
+// its comment: a sign-off or withdrawal with no account id counts for nothing, and a change to the
+// criteria with none cannot be read. A sign-off replaces the earlier one of the same account that
+// stands, and a withdrawal withdraws it, by that account id, never by the name typed in the entry. An
+// entry edited or deleted since counts as first written, and the page says so.
 export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettings = DEFAULT_SETTINGS): PlanRecord {
   const history: PlanSettings[] = []
   const signoffs: RecordSignoff[] = []
@@ -206,22 +207,24 @@ export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettin
   let latest: { id: number; settings: PlanSettings | null } | null = null
   for (const e of [...entries].sort((a, b) => a.id - b.id)) {
     const blocks = entryBlocks(e.html)
+    const who = e.by || "someone"
     if (CRITERIA_OPENING.test(blocks[0] ?? "")) {
       const settings = e.byId ? readCriteriaEntry(blocks) : null
+      if (!e.byId) problems.push(`Azure DevOps names no account for the change to the exit criteria that ${who} made on the plan's work item, so the page cannot read it.`)
       if (settings) history.push(settings)
-      if (settings && e.changed) problems.push(`The change to the exit criteria that ${e.by} made ${changeWords(e.changed)}`)
+      if (settings && e.changed) problems.push(`The change to the exit criteria that ${who} made ${changeWords(e.changed)}`)
       latest = { id: e.id, settings }
     } else if (SIGNOFF_OPENING.test(blocks[0] ?? "")) {
       const s = readSignoffEntry(blocks)
       if (!s) {
-        problems.push(`The sign-off that ${e.by} made on the plan's work item cannot be read, so it is left out.`)
+        problems.push(`The sign-off that ${who} made on the plan's work item cannot be read, so it is left out.`)
         continue
       }
       if (!e.byId) {
-        problems.push(`Azure DevOps names no account for the sign-off that ${e.by} made on the plan's work item, so it is left out.`)
+        problems.push(`Azure DevOps names no account for the sign-off that ${who} made on the plan's work item, so it is left out.`)
         continue
       }
-      if (e.changed) problems.push(`The sign-off that ${e.by} made ${changeWords(e.changed)}`)
+      if (e.changed) problems.push(`The sign-off that ${who} made ${changeWords(e.changed)}`)
       for (const earlier of standingOf(signoffs, e.byId)) earlier.replaced = { id: e.id, at: e.at }
       signoffs.push({
         name: e.by, role: s.role, at: e.at, verdict: s.verdict, counts: s.counts, passPercent: s.passPercent,
@@ -231,16 +234,16 @@ export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettin
     } else if (blocks[0] === WITHDRAWAL_OPENING) {
       const w = readWithdrawalEntry(blocks)
       if (!w) {
-        problems.push(`The withdrawal that ${e.by} made on the plan's work item cannot be read, so it is left out.`)
+        problems.push(`The withdrawal that ${who} made on the plan's work item cannot be read, so it is left out.`)
         continue
       }
       if (!e.byId) {
-        problems.push(`Azure DevOps names no account for the withdrawal that ${e.by} made on the plan's work item, so it is left out.`)
+        problems.push(`Azure DevOps names no account for the withdrawal that ${who} made on the plan's work item, so it is left out.`)
         continue
       }
-      if (e.changed) problems.push(`The withdrawal that ${e.by} made ${changeWords(e.changed)}`)
+      if (e.changed) problems.push(`The withdrawal that ${who} made ${changeWords(e.changed)}`)
       const standing = standingOf(signoffs, e.byId)
-      if (!standing.length) problems.push(`The withdrawal that ${e.by} made on the plan's work item changes nothing, since they have no sign-off that stands.`)
+      if (!standing.length) problems.push(`The withdrawal that ${who} made on the plan's work item changes nothing, since they have no sign-off that stands.`)
       else for (const s of standing) s.withdrawn = { id: e.id, at: e.at, reason: w.reason }
     }
   }
@@ -282,7 +285,7 @@ function whoOf(value: unknown): Who | null {
 }
 
 type Comment = {
-  id?: unknown; version?: unknown; isDeleted?: unknown; text?: unknown; renderedText?: unknown; format?: unknown
+  id?: unknown; version?: unknown; isDeleted?: unknown; text?: unknown
   createdBy?: unknown; createdDate?: unknown; modifiedBy?: unknown; modifiedDate?: unknown
 }
 
@@ -295,36 +298,34 @@ export const needsVersions = (value: unknown): boolean => {
   return !!c && typeof c.id === "number" && ((typeof c.version === "number" && c.version > 1) || c.isDeleted === true)
 }
 
-// The markup of a comment or of one of its versions. A comment written in Markdown is read by the
-// markup Azure DevOps renders from it.
-function markupOf(c: Comment, markdown: boolean): string | null {
-  const html = markdown ? c.renderedText : c.text
-  return typeof html === "string" ? html : null
-}
+// The text the author of a comment or of one of its versions wrote, whatever its format. The page
+// writes every entry as HTML. A comment in Markdown is read by its source, never by the markup Azure
+// DevOps renders from it, which the list leaves empty, and an edit may change a comment's format.
+const markupOf = (c: Comment): string | null => typeof c.text === "string" ? c.text : null
 
 // The markup a changed comment was first written with, from its versions as Azure DevOps lists them.
-function firstWritten(id: number, versions: unknown, markdown: boolean): string {
+// Throws when they do not hold it, since the comment may have been an entry.
+function firstWritten(id: number, versions: unknown): string {
   const list = Array.isArray(versions) ? versions : asComment(versions) && Array.isArray((versions as { value?: unknown }).value) ? (versions as { value: unknown[] }).value : []
   const first = list.map(asComment).find(v => v?.version === 1)
-  const html = first && first.isDeleted !== true ? markupOf(first, markdown) : null
-  if (html === null || !html.trim()) throw new Error(`Comment ${id} on the plan's work item was changed, and the page cannot read it as first written.`)
+  const html = first && first.isDeleted !== true ? markupOf(first) : null
+  if (html === null) throw new Error(`Comment ${id} on the plan's work item was changed, and the page cannot read it as first written.`)
   return html
 }
 
 // The entries in the comments of a plan's work item, oldest first: each comment as first written, with
 // the account that made it and when, as Azure DevOps recorded them. The versions hold, by comment id,
 // those of each comment edited or deleted since it was made. Never the account a comment claims to be
-// made for, which whoever made it may set. Throws when it cannot read a comment, so the page reads the
-// record as one it could not read.
+// made for, which whoever made it may set. A comment first written empty is no entry. Throws when it
+// cannot read a comment, so the page reads the record as one it could not read.
 export function entriesOf(comments: readonly unknown[], versions: ReadonlyMap<number, unknown>): RecordEntry[] {
   const entries: RecordEntry[] = []
   for (const value of comments) {
     const c = asComment(value)
     if (!c) continue
     if (typeof c.id !== "number") throw new Error("A comment on the plan's work item cannot be read.")
-    const markdown = c.format === 0 || c.format === "markdown"
     const changed = needsVersions(c)
-    const html = changed ? firstWritten(c.id, versions.get(c.id), markdown) : markupOf(c, markdown)
+    const html = changed ? firstWritten(c.id, versions.get(c.id)) : markupOf(c)
     if (html === null || !html.trim()) continue
     entries.push({
       id: c.id,
