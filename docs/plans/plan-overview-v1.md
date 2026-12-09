@@ -629,4 +629,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | A sign-off whose comment was deleted still stands until its author withdraws it through the page. |
 | 2026-12-08 | When the record cannot be read again after a save, the page shows it as a record it could not read, in place of adding the entry it just wrote. |
 | 2026-12-08 | A comment written in Markdown or first written empty is never an entry, so editing one no longer stops the page reading the record. |
-| 2026-12-08 | The live check of R-2 and R-3 runs on work item 837 in rv-agile and shows that comment ids grow with each comment, that each comment's time is when it was made, and that a new entry shows at once. |
+| 2026-12-08 | A read-only check on work item 837 in rv-agile showed that comment ids grow with each comment, and that each comment's time matches the revision that added it. |
+| 2026-12-08 | The same check read the first version of an edited and deleted comment from its versions, and the work item's revision number with only its id asked for. |
+| 2026-12-08 | A work item with no comments gives an empty list of comments with a count of 0. |
+| 2026-12-08 | Whether a new entry shows in the comments at once after a save is still to be checked, through the page on the next dev copy. |
