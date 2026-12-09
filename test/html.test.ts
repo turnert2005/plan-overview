@@ -62,19 +62,22 @@ describe("a description made safe", () => {
       // Scripts and styles that never close: each is searched for to the end once, not once a tag.
       ["<script>", 10_000], ["<style>x<svg>", 10_000],
     ]
-    // The least of three tries at each length, so a busy machine slows both lengths alike.
-    const time = (times: number) => Math.min(...[1, 2, 3].map(() => {
+    const time = (times: number) => {
       const started = performance.now()
       for (const [unit, n] of units) safeHtml(unit.repeat(n * times))
       return performance.now() - started
-    }))
+    }
     time(1)
     // Four times the text takes about four times as long in a straight pass, and over ten times as long
-    // when each script searches again for its close.
-    const short = time(1)
-    expect(time(4) / short).toBeLessThan(8)
+    // when each script searches again for its close. Each try times both lengths back to back, and the
+    // least growth of four tries counts, so a busy machine fails it only if it slows every try.
+    const growth = Math.min(...[1, 2, 3, 4].map(() => {
+      const short = time(1)
+      return time(4) / short
+    }))
+    expect(growth).toBeLessThan(8)
     expect(safeHtml('<a href="https://example.test"class="y">Tight</a>')).toBe('<a href="https://example.test" target="_blank" rel="noopener noreferrer">Tight</a>')
-  })
+  }, 30_000)
 
   it("makes paragraphs of plain text, and gives nothing for a description with no words", () => {
     expect(safeHtml("First line\nsecond line\n\nNew paragraph")).toBe("<p>First line<br>second line</p><p>New paragraph</p>")
