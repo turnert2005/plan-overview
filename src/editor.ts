@@ -82,6 +82,13 @@ export function readDraft(values: FormValues): CriteriaDraft {
   return { rows, readyForRetest: text(values.get("ready")) }
 }
 
+// The criteria form held while the project's retest default was edited, once the plan uses the default
+// now in place. A form that showed the state the plan used by default before takes the new one, and a
+// state the viewer chose stays.
+export function draftAfterDefault(draft: CriteriaDraft, before: string, now: string): CriteriaDraft {
+  return draft.readyForRetest.trim() === before ? { ...draft, readyForRetest: now } : draft
+}
+
 const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)$/
 
 // The settings the draft makes, or every problem that stops it, one sentence each, with the names of

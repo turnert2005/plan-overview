@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  defaultWords, draftOf, editorHtml, FIRST_FIELD, readDefaultDraft, readDraft, readyStateFrom, retestDefaultHtml, settingsOf, type CriteriaDraft,
+  defaultWords, draftAfterDefault, draftOf, editorHtml, FIRST_FIELD, readDefaultDraft, readDraft, readyStateFrom, retestDefaultHtml, settingsOf, type CriteriaDraft,
 } from "../src/editor"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 
@@ -54,6 +54,21 @@ describe("the draft of the criteria", () => {
 
   it("reads no more rows than the form says it has", () => {
     expect(readDraft(new Map([["count", "x"], ["kind-0", "failed"], ["value-0", "1"], ["ready", "Resolved"]]))).toEqual({ rows: [], readyForRetest: "Resolved" })
+  })
+})
+
+describe("the criteria form held while the project's retest default changed", () => {
+  const held = draftOf(DEFAULT_SETTINGS)
+
+  it("takes the new default where it showed the one the plan used by default", () => {
+    expect(draftAfterDefault(held, "Resolved", "New")).toEqual({ ...held, readyForRetest: "New" })
+    expect(draftAfterDefault({ ...held, readyForRetest: " Resolved " }, "Resolved", "New").readyForRetest).toBe("New")
+  })
+
+  it("keeps a state the viewer chose, and every criterion as it was", () => {
+    const chosen = { ...held, readyForRetest: "Active" }
+    expect(draftAfterDefault(chosen, "Resolved", "New")).toBe(chosen)
+    expect(draftAfterDefault(held, "Resolved", "New").rows).toBe(held.rows)
   })
 })
 

@@ -22,7 +22,7 @@ import {
 } from "./adapt"
 import { criteriaEntry, historyPatch, retestDefaultEntry, signoffEntry, withdrawalEntry } from "./audit"
 import {
-  defaultWords, draftOf, editorHtml, FIRST_FIELD, readDefaultDraft, readDraft, readyStateFrom, retestDefaultHtml, settingsOf, type CriteriaDraft,
+  defaultWords, draftAfterDefault, draftOf, editorHtml, FIRST_FIELD, readDefaultDraft, readDraft, readyStateFrom, retestDefaultHtml, settingsOf, type CriteriaDraft,
 } from "./editor"
 import { isMissing, messageOf } from "./errors"
 import { fitChart } from "./fit"
@@ -777,6 +777,12 @@ function takeNewer(data: Loaded, draft: CriteriaDraft, entries: RecordEntry[], p
 
 const DEFAULT_THEIRS = "Someone else changed the project's retest default while you edited it. Save again to replace theirs with yours, or cancel to keep theirs."
 
+// The criteria form held meanwhile takes the default the plan now uses, whether this save or someone
+// else's put it in place, where it showed the one the plan used by default.
+function followDefault(data: Loaded, before: string): void {
+  if (criteriaDraft && hasNoCriteria(data)) criteriaDraft = draftAfterDefault(criteriaDraft, before, data.settings.readyForRetest)
+}
+
 // Records the project's retest default in the Discussion of this plan's work item, where it is the newest
 // entry that sets it. Each try reads the record and the default afresh: a save over a default someone
 // else changed meanwhile stops before the work item records it, and the work item refuses the entry when
@@ -805,6 +811,7 @@ async function saveRetestDefault(form: HTMLFormElement): Promise<void> {
         applyRecord(data, read.entries)
         // A default the same as this one, such as a save whose answer came too late, needs no second entry.
         if (now.standing?.readyForRetest === ready.state) break
+        followDefault(data, before)
         return drawDefault(typed, [DEFAULT_THEIRS])
       }
       step = "recording"
@@ -825,10 +832,7 @@ async function saveRetestDefault(form: HTMLFormElement): Promise<void> {
         throw error
       }
     }
-    // The criteria form takes the new state where it showed the one the plan used by default.
-    if (criteriaDraft && hasNoCriteria(data) && criteriaDraft.readyForRetest.trim() === before) {
-      criteriaDraft = { ...criteriaDraft, readyForRetest: data.settings.readyForRetest }
-    }
+    followDefault(data, before)
     backToCriteria()
   } catch (error) {
     const why = messageOf(error)
