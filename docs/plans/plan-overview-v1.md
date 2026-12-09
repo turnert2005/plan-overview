@@ -751,3 +751,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-09 | They were also the sign-off and withdrawal on plan 79's work item, revisions 7 and 8 of its description, and comments 6744787 and 6744803 on plan 72's work item. |
 | 2026-12-09 | The test that the sanitizer reads in a straight pass failed now and then on a busy machine, since it held the pass to 500 ms of wall clock. |
 | 2026-12-09 | It now compares the time for four times the text with the time for the text, and it failed on a sanitizer that searches again for each close. |
+| 2026-12-09 | Scott chose to tell a sign-off with nothing waiting from one made before 1.3.0 by when its entry was made, which needs no change to the toolkit's reader. |
+| 2026-12-09 | A sign-off made since 1.3.0 went public, at 06:25:00 UTC on 2026-12-06 as the Marketplace gives it, now reads 0 waiting when it has no review line. |
+| 2026-12-09 | One made before then still reads Not recorded, and only an organization that kept a page older than 1.3.0 open past then would see a wrong cell. |

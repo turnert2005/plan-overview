@@ -188,7 +188,19 @@ describe("the record of a plan", () => {
 
   it("takes the signer's name, account and time from the comment Azure DevOps made", () => {
     const record = readRecord([entry(6, signoffEntry(SIGNOFF), "Reviewer B", "2026-12-06T09:15:00.000Z")])
-    expect(record.signoffs).toEqual([{ ...SIGNOFF, name: "Reviewer B", at: "2026-12-06T09:15:00.000Z", id: 6, byId: "id-Reviewer B", typedName: "Reviewer A" }])
+    const review = { waiting: 0, of: 10, passed: 0, failed: 0, blocked: 0 }
+    expect(record.signoffs).toEqual([{ ...SIGNOFF, name: "Reviewer B", at: "2026-12-06T09:15:00.000Z", review, id: 6, byId: "id-Reviewer B", typedName: "Reviewer A" }])
+  })
+
+  // From 1.3.0, which went public at 06:25 UTC on 12/6, an entry leaves out its review line only when no
+  // outcome waits. Before it, no entry had one.
+  it("reads a sign-off with no review line as none waiting when made since 1.3.0 went public, and as not recorded before", () => {
+    const html = signoffEntry(SIGNOFF)
+    const [before, since] = readRecord([entry(1, html, "Reviewer A", "2026-12-06T06:24:59.999Z"), entry(2, html, "Reviewer B", "2026-12-06T06:25:00.000Z")]).signoffs
+    expect(before.review).toBeUndefined()
+    expect(since.review).toEqual({ waiting: 0, of: 10, passed: 0, failed: 0, blocked: 0 })
+    const waited = { waiting: 2, of: 10, passed: 1, failed: 1, blocked: 0 }
+    expect(readRecord([entry(3, signoffEntry({ ...SIGNOFF, review: waited }))]).signoffs[0].review).toEqual(waited)
   })
 
   it("lists the sign-offs oldest first, and leaves out one it cannot read with a problem", () => {

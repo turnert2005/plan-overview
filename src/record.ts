@@ -171,6 +171,15 @@ export function readSignoffEntry(blocks: readonly string[]): SignoffEntry | null
   }
 }
 
+// When 1.3.0 went public, the first version to record the outcomes waiting for review at sign-off.
+// From it on, an entry leaves out its review line only when no outcome waits, so a sign-off made since
+// with no review line recorded that none waited, and one made before recorded nothing.
+const REVIEW_LINE_SINCE = Date.parse("2026-12-06T06:25:00Z")
+
+// The outcomes a sign-off entry made at this time records as waiting, or undefined when it records none.
+const reviewAt = (s: SignoffEntry, at: string): Waiting | undefined =>
+  s.review ?? (Date.parse(at) >= REVIEW_LINE_SINCE ? { waiting: 0, of: s.counts.passed + s.counts.failed + s.counts.blocked, passed: 0, failed: 0, blocked: 0 } : undefined)
+
 // ---- An entry that withdraws a sign-off ----
 
 // What a withdrawal entry says, or null when it is not one or the page cannot read it.
@@ -226,9 +235,10 @@ export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettin
       }
       if (e.changed) problems.push(`The sign-off that ${who} made ${changeWords(e.changed)}`)
       for (const earlier of standingOf(signoffs, e.byId)) earlier.replaced = { id: e.id, at: e.at }
+      const review = reviewAt(s, e.at)
       signoffs.push({
         name: e.by, role: s.role, at: e.at, verdict: s.verdict, counts: s.counts, passPercent: s.passPercent,
-        ...(s.review ? { review: s.review } : {}), note: s.note, id: e.id, typedName: s.typedName,
+        ...(review ? { review } : {}), note: s.note, id: e.id, typedName: s.typedName,
         byId: e.byId, ...(e.byLogin ? { byLogin: e.byLogin } : {}), ...(e.changed ? { changed: e.changed } : {}),
       })
     } else if (blocks[0] === WITHDRAWAL_OPENING) {

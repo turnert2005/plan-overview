@@ -717,6 +717,8 @@ describe("the sections", () => {
     expect(sheet(page)).toContain(head)
     const mixed = draw({ ...samplePlan(), signoffs: [...samplePlan().signoffs, before] })
     expect(sectionOf(mixed, "signoff")).toContain('<td class="po-num">Not recorded</td>')
+    const none = { ...before, review: { waiting: 0, of: 13, passed: 0, failed: 0, blocked: 0 } }
+    expect(sectionOf(draw({ ...samplePlan(), signoffs: [...samplePlan().signoffs, none] }), "signoff")).toContain('<td class="po-num">38%</td><td class="po-num">0</td>')
     const old = draw({ ...samplePlan(), signoffs: [before] })
     expect(sectionOf(old, "signoff")).not.toContain(head)
     expect(sheet(old)).not.toContain(head)
