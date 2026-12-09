@@ -60,7 +60,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 39 | The default exit criteria | Scott, 2026-12-07, choosing "Fail-closed defaults": a plan with no saved criteria needs every Bug of severity 1 to 2 Closed, with a Bug of no severity holding, no point not run, failed or blocked, and no outcome waiting for review, which replaces decision 5 and rule 113. |
 | 40 | Locks, waivers and linked Bugs | Scott, 2026-12-07, choosing all three of "Org defaults with a lock", "Waiver for unfixed Bugs" and "Warn on linked Bugs", which replaces decision 13 and decision 11 and settles the waiver that decision 37 and rule 110 left open. |
 | 41 | A second sandbox account | Scott, 2026-12-07, choosing "Add a second account": Scott adds one more Microsoft account to the sandbox at the lowest access level each check needs, for the checks that one account cannot run. |
-| 42 | The project's retest default | Scott, 2026-12-08, choosing "Recorded, no new scope": a project sets one ready-for-retest state for each plan with no exit criteria of its own, recorded as an entry in the Discussion of a plan's work item with a pointer in extension storage, with no lock and no new scope. |
+| 42 | The project's retest default | Scott, 2026-12-08, choosing "Recorded, no new scope": a project sets one ready-for-retest state for each plan with no exit criteria of its own, recorded as an entry in the Discussion of a plan's work item, where the latest such entry on any plan of the project decides, with no lock and no new scope. |
 
 Decisions 38 to 41 hold these parts, as Scott chose them on 2026-12-07.
 
@@ -98,7 +98,8 @@ Decision 42, the project's retest default, as Scott chose it on 2026-12-08:
 - A plan whose record names no exit criteria uses the project's retest default, and a project with none keeps the first state in the Resolved category.
 - A plan with exit criteria of its own keeps its own state, so no saved plan changes.
 - Each save adds an entry to the Discussion of the plan's work item where it was made, with the author and time Azure DevOps gives it.
-- Extension storage holds a pointer to that entry, and the entry decides whether the default stands.
+- The latest such entry on any plan of the project decides, and extension storage plays no part.
+- The option Scott chose named a pointer in extension storage, which gave way to the latest entry on 2026-12-08, because an audit found that anyone could set a stored pointer back to an older entry and leave no entry behind.
 - It has no lock, so anyone who can edit a plan's work item can change it, and the entry names who did.
 - It adds no scope, so an organization takes the update with no administrator step.
 - The page names no state of its own, since each project picks from its own Bug states.
@@ -179,7 +180,11 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 - The retest queue holds each failed or blocked point whose Bug is in the ready-for-retest state: a Bug a test found matches only the points whose results found it, and a Bug linked to a case matches every point of that case.
 - Until the record names criteria, the ready-for-retest state is the project's retest default when one stands.
 - With no default standing, it is the first state in the Resolved category of the project's Bug types, its default Bug type first, and a project with no such state has none until the criteria or a default name one.
-- The project's retest default stands only while the entry its pointer names can be read, is unchanged, has an account id, is in the same project and names the same state.
+- The project's retest default is the state in the latest default entry on any test plan of the project, which the page finds by searching the plans' Discussions for the words "project retest default".
+- Entries on one plan are ordered by comment id, and entries on different plans by the time Azure DevOps gave each.
+- An edited or deleted default entry counts as first written, with a note, as a criteria entry does.
+- When the latest default entry cannot be read or has no account id, no default applies, and no older entry stands in.
+- When a plan that may hold a later entry cannot be read, or more than 20 other plans may hold one, no default applies, since the page cannot tell which entry is latest.
 - When the record cannot be read, the project's retest default does not apply, since the page cannot tell whether the plan has criteria of its own.
 - The band lists the outcomes waiting for review when there are ten or fewer, and past ten a button shows their cases under the Waiting for review filter.
 - Each list of What is needed shows its first 10 items and its whole count, and past 10 a button opens the section that lists them all.
@@ -218,7 +223,7 @@ The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: t
 | What | Where | Shape |
 | --- | --- | --- |
 | Exit criteria, the ready-for-retest state and sign-offs | The Discussion of the plan's work item, written through its field `System.History` | An HTML entry from `src/audit.ts`, in a comment on that work item, which `src/record.ts` reads back from its comments |
-| The project's retest default | The Discussion of the work item of the plan where it was saved, with a pointer in collection `project-settings`, one document per project, keyed by the project id | The entry from `src/audit.ts`, and `{ version: 1, readyForRetest, item, entry }`, where `item` is that work item and `entry` is the entry's comment id |
+| The project's retest default | The Discussion of the work item of the plan where it was saved | The entry from `src/audit.ts`, which the page finds with a work item query on `System.History` |
 | Each viewer's view | A value scoped to the user | `"page"` or `"tabs"` |
 | Exit criteria and sign-offs saved before 2.0 | Collections `plan-settings` and `plan-signoffs`, one document per plan, keyed by the plan id, which the page only reads | `{ version: 1, criteria: [...], readyForRetest: "Resolved" }` and `{ version: 1, signoffs: [...] }` |
 
@@ -230,7 +235,9 @@ Sign off shows what the entry will record and waits for Record the sign-off. A l
 
 A criteria save reads the record again first, and stops when someone else changed the criteria meanwhile. It sends the revision it read, so Azure DevOps refuses the entry when the work item changed after that read. The page writes nothing to extension storage for a plan, and names a stored document that no entry backs as not on the record and ignores it.
 
-A save of the project's retest default adds its entry first, then writes the pointer with the version of it the save read, so a save someone else made meanwhile wins and the page says so. An entry whose pointer was never written decides nothing, and the plan where it was made names it with a note until the default is saved again. A pointer from a newer version of the page, or one the page cannot read, is ignored with a note.
+A save of the project's retest default reads the plan's record and finds the latest default entry first, and stops when someone else changed the default meanwhile, unless the same state already stands. It sends the revision it read, as a criteria save does, so Azure DevOps refuses the entry when the plan's work item changed after that read. A save made meanwhile on another plan is not refused that way, so the later of the two entries decides, and each stays on its plan's record.
+
+The search for the latest default entry has three known limits. A viewer who cannot read the plan that holds the latest entry gets the entry before it, with no note, since the search returns only the work items that viewer can read. Azure DevOps may add a new entry to its search a short time after the save, so another plan can show the earlier default until then, while the plan where it was saved reads its own record and shows it at once. Deleting the plan that holds the latest entry brings back the one before it.
 
 ## Scopes
 
@@ -242,7 +249,7 @@ A save of the project's retest default adds its entry first, then writes the poi
 
 Microsoft's manifest reference says an organization that installed an earlier version must authorize new scopes before it can upgrade. So every scope ships in 1.0.0.
 Microsoft's OAuth scopes table names Work items (read and write) `vso.work_write`, verified 2026-12-04.
-Decision 42 adds no scope, since its entry is written as a criteria entry is and its pointer is extension storage, which the page already reads and writes with these scopes.
+Decision 42 adds no scope, since its entry is written as a criteria entry is, and its search is a work item query, which `vso.work_write` already allows.
 
 ## Toolchain
 
@@ -334,7 +341,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 59 | Propose to Scott how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Proposed 2026-12-08: each publish uses a Microsoft Entra token for Scott's own account from Azure CLI, which lasts one hour, with a service principal for automated publishing as a later step, while the choice waits on Scott. |
 | 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | In progress: since 2026-12-08, 22 of the 23 Lows it fixes are done in code, as the notes say, with each live check waiting on the next dev copy. |
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which Scott runs. | Open. |
-| 62 | Let a project set one ready-for-retest state for each plan with no exit criteria of its own, as decision 42 rules. | In progress: the entry, the pointer, their checks and the form are done 2026-12-08 in code, while the hub's reads and saves wait on the record reader that reads entries by comment id, and the release follows release 2. |
+| 62 | Let a project set one ready-for-retest state for each plan with no exit criteria of its own, as decision 42 rules. | In progress: the entry, the search for the latest entry, the hub's reads and saves and the form are done 2026-12-08 in code, while the live check waits, and the release follows release 2. |
 
 ## After 1.0.0
 
@@ -649,7 +656,10 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | Scott chose "Recorded, no new scope" for it, decision 42, so it has no lock that only an administrator can save. |
 | 2026-12-08 | The project's retest default adds no scope, so an organization takes the update with no administrator step. |
 | 2026-12-08 | A plan with exit criteria of its own keeps its own state, so no plan that saved one by hand changes. |
-| 2026-12-08 | The entry, the pointer and their checks live in `src/retestDefault.ts`, written for the record reader that reads entries by comment id. |
-| 2026-12-08 | The hub reads and saves the default once that reader lands, and the release follows release 2. |
-| 2026-12-08 | Its live check saves a default on one sandbox plan, opens a second plan with no criteria, and sees the retest queue follow the default. |
-| 2026-12-08 | The same check then edits the default's entry and sees the default stop, and saves criteria on the second plan and sees its own state win. |
+| 2026-12-08 | The entry and its checks live in `src/retestDefault.ts`, written for the record reader that reads entries by comment id. |
+| 2026-12-08 | An audit found that anyone could set a pointer in extension storage back to an older entry and leave no entry behind, so the latest default entry on any plan of the project decides in its place. |
+| 2026-12-08 | The page finds that entry with a work item query on `System.History`, which needs no new scope. |
+| 2026-12-08 | The hub reads and saves the default, and the release follows release 2. |
+| 2026-12-08 | Its live check saves a default on one sandbox plan, opens a second plan with no criteria, and sees the retest queue follow the default once the search finds the entry. |
+| 2026-12-08 | The same check measures how long the search takes to find a new entry. |
+| 2026-12-08 | The same check then edits the default's entry and sees it count as first written with a note, and saves criteria on the second plan and sees its own state win. |

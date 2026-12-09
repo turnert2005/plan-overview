@@ -13,7 +13,7 @@ The publisher runs no server, and no data from the extension reaches the publish
 - It reads the Discussion of the plan's work item, where it records sign-offs and exit criteria.
 - It reads the plan's outcomes day by day from Analytics, to draw the trend.
 - It reads exit criteria and sign-offs that earlier versions stored in the extension's data, when a plan has them.
-- It reads the project's retest default from the extension's data, and the Discussion entry of the work item it points to.
+- It searches the project's test plans for the entries that set the project's retest default, and reads the Discussion of each plan it needs.
 - It reads your name and id from Azure DevOps, to say who signs off.
 
 ## What it stores
@@ -26,7 +26,6 @@ The publisher runs no server, and no data from the extension reaches the publish
 - Azure DevOps keeps who made each entry and when, as it does for any change to a work item.
 - Those entries are part of the work item's history, so they stay when the extension is removed.
 - It stores your choice of view in the extension's data in Azure DevOps, for you alone.
-- It stores, in the extension's data in Azure DevOps, the project's retest default with the ids of the work item and the entry that set it.
 - It puts the plan's id and the open tab in the page's URL, so a link or a reload opens the same view.
 - It stores nothing in your browser and sets no cookies.
 
