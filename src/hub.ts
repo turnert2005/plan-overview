@@ -1,9 +1,9 @@
 // Test Plan Overview: a page in the Test Plans group that shows one test plan, whether it can go live and
 // what it still needs. It reads the plan live with the viewer's own access and draws it with
 // src/render.ts. Each plan's exit criteria and sign-offs are on the record of the plan's work item, as
-// entries in its Discussion, which Azure DevOps keeps with who made each and when (src/record.ts). The
-// page writes nothing to the extension's data storage for a plan, and reads it only to name a document
-// that no entry backs. The URL keeps the plan as the query value planId, and each viewer's choice of
+// comments in its Discussion, which Azure DevOps keeps with the account that made each and when
+// (src/record.ts). The page writes nothing to the extension's data storage for a plan, and reads it only
+// to name a document that no entry backs. The URL keeps the plan as the query value planId, and each viewer's choice of
 // view is saved for them.
 
 import * as SDK from "azure-devops-extension-sdk"
@@ -32,7 +32,7 @@ import {
   ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, noPlansHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, tabHash, tabOfHash, TABS, tabsOf, trendFigure, verdictLine, verdictNews,
   type CaseFilter, type Layout, type PageView, type SectionId, type TabId, type VerdictSeen,
 } from "./render"
-import { entriesOf, readRecord, storedNotices, verdictWithheld, writtenEntry, type PlanRecord, type RecordEntry } from "./record"
+import { entriesOf, needsVersions, readRecord, storedNotices, verdictWithheld, type PlanRecord, type RecordEntry } from "./record"
 import { madeBy, makeSignoff, makeWithdrawal } from "./signoff"
 import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
 
@@ -40,9 +40,9 @@ import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
 // keyed by its id. The page only reads them now.
 const SETTINGS = "plan-settings"
 const SIGNOFFS = "plan-signoffs"
-// The updates of a plan's work item read at a time, and the most the page reads.
-const UPDATES_PAGE = 200
-const MOST_UPDATES = 20_000
+// The comments of a plan's work item read at a time, and the most the page reads.
+const COMMENTS_PAGE = 200
+const MOST_COMMENTS = 20_000
 // The viewer's own choice of view, saved for them alone.
 const VIEW_KEY = "view"
 
@@ -73,8 +73,9 @@ interface Loaded {
   defaults: PlanSettings
   // The entries on the record of the plan's work item, or null when they could not be read.
   entries: RecordEntry[] | null
-  // The revision of the latest change to the criteria on the record, so a save over a newer one stops.
-  criteriaRev: number | null
+  // The comment that holds the latest change to the criteria on the record, so a save over a newer one
+  // stops.
+  criteriaId: number | null
   // Why the page gives no verdict, when it cannot read the record or its latest change to the criteria.
   withheld: string | null
   // The documents the extension's data storage holds for the plan, which decide nothing.
@@ -179,35 +180,62 @@ async function readDoc(collection: string, id: string): Promise<unknown> {
   }
 }
 
-// The entries on the record of a plan's work item, and the work item's latest revision. A test plan is
-// a work item with the plan's id.
-async function readEntries(wit: WorkItemTrackingRestClient, project: string, planId: number): Promise<{ entries: RecordEntry[]; rev: number }> {
-  const updates: { rev?: number }[] = []
-  for (let skip = 0; skip < MOST_UPDATES; skip += UPDATES_PAGE) {
-    const page = await wit.getUpdates(planId, project, UPDATES_PAGE, skip)
-    updates.push(...page)
-    if (page.length < UPDATES_PAGE) return { entries: entriesOf(updates), rev: Math.max(0, ...updates.map(u => u.rev ?? 0)) }
+// The comments of a work item as Azure DevOps keeps them, which the SDK's client does not read. Each
+// keeps the account that made it and when, and each version of a comment someone edited or deleted.
+class DiscussionClient extends WorkItemTrackingRestClient {
+  commentsPage(project: string, workItemId: number, continuationToken?: string): Promise<{ comments?: unknown; count?: unknown; continuationToken?: unknown } | null> {
+    return this.beginRequest({
+      apiVersion: "7.1-preview.4",
+      routeTemplate: "{project}/_apis/wit/workItems/{workItemId}/comments/{commentId}",
+      routeValues: { project, workItemId },
+      queryParams: { includeDeleted: true, $top: COMMENTS_PAGE, ...(continuationToken ? { continuationToken } : {}) },
+    })
   }
-  throw new Error(`the plan's work item has more than ${MOST_UPDATES} revisions.`)
+
+  versions(project: string, workItemId: number, commentId: number): Promise<unknown> {
+    return this.beginRequest({
+      apiVersion: "7.1-preview.1",
+      routeTemplate: "{project}/_apis/wit/workItems/{workItemId}/comments/{commentId}/versions/{version}",
+      routeValues: { project, workItemId, commentId },
+    })
+  }
+}
+
+// The entries on the record of a plan's work item, and the work item's revision when the read began. A
+// test plan is a work item with the plan's id. The revision is read first, so a comment added during
+// the read changes it, and a save that tests it is refused.
+async function readEntries(project: string, planId: number): Promise<{ entries: RecordEntry[]; rev: number }> {
+  const client = getClient(DiscussionClient)
+  const { rev } = await client.getWorkItem(planId, project, ["System.Id"])
+  if (typeof rev !== "number") throw new Error("Azure DevOps gave no revision for the plan's work item.")
+  const comments: unknown[] = []
+  let token: string | undefined
+  for (let read = 0; read < MOST_COMMENTS; read += COMMENTS_PAGE) {
+    const page = await client.commentsPage(project, planId, token)
+    if (Array.isArray(page?.comments)) comments.push(...page.comments)
+    else if (page?.count !== 0) throw new Error("Azure DevOps gave the comments of the plan's work item in a form the page cannot read.")
+    token = typeof page?.continuationToken === "string" && page.continuationToken ? page.continuationToken : undefined
+    if (token) continue
+    const changed = comments.filter(needsVersions) as { id: number }[]
+    const lists = await mapLimit(changed, READS_AT_ONCE, c => client.versions(project, planId, c.id))
+    return { entries: entriesOf(comments, new Map(changed.map((c, i) => [c.id, lists[i]]))), rev }
+  }
+  throw new Error(`the plan's work item has more than ${MOST_COMMENTS} comments.`)
 }
 
 // The record of the plan the page shows, read again from its work item.
-const readRecordOf = (data: Loaded) => readEntries(getClient(WorkItemTrackingRestClient), data.project, data.facts.plan.id)
+const readRecordOf = (data: Loaded) => readEntries(data.project, data.facts.plan.id)
 
 const readRecordNow = (data: Loaded) => withTimeout(readRecordOf(data), SAVE_TIMEOUT_MS)
 
-// Adds an entry to the Discussion of the plan's work item, whose new revision keeps who made it and
-// when, and gives the entries the record now holds. Given the record the page read, Azure DevOps
+// Adds an entry to the Discussion of the plan's work item, whose comment keeps the account that made it
+// and when, and gives the entries the record now holds. Given the record the page read, Azure DevOps
 // refuses the entry when the work item has changed since.
 async function recordOnPlan(data: Loaded, entry: string, read?: { entries: RecordEntry[]; rev: number }): Promise<RecordEntry[] | null> {
-  const item = await withTimeout(getClient(WorkItemTrackingRestClient).updateWorkItem(historyPatch(entry, read?.rev), data.facts.plan.id, data.project), SAVE_TIMEOUT_MS)
+  await withTimeout(getClient(WorkItemTrackingRestClient).updateWorkItem(historyPatch(entry, read?.rev), data.facts.plan.id, data.project), SAVE_TIMEOUT_MS)
   // The record is read again, so an entry someone else made meanwhile shows too. When that read fails,
-  // the entry just made joins the record the page knew.
-  const known = read?.entries ?? data.entries
-  return readRecordNow(data).then(r => r.entries, () => {
-    const written = writtenEntry(item, entry)
-    return written && known ? [...known, written] : null
-  })
+  // the page shows the record as one it could not read, since only the comments say who made an entry.
+  return readRecordNow(data).then(r => r.entries, () => null)
 }
 
 // The record as the page shows it: the criteria, the sign-offs and what the page says of each, with the
@@ -217,7 +245,7 @@ function applyRecord(data: Loaded, entries: RecordEntry[] | null): void {
   const stored = entries ? storedNotices(record, data.stored.settings, data.stored.signoffs) : { settings: [], signoffs: [] }
   data.entries = entries
   data.settings = record.settings
-  data.criteriaRev = record.criteriaRev
+  data.criteriaId = record.criteriaId
   data.withheld = verdictWithheld(entries, record)
   data.facts.signoffs = record.signoffs
   data.notes.record = [...record.problems, ...stored.settings, ...stored.signoffs]
@@ -435,7 +463,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
       "The project's Bug types could not be read, so only work items of type Bug count as Bugs.", notes.reads),
     optional(() => wit.getWorkItem(planId, undefined, undefined, undefined, WITH_RELATIONS), null, "The work items linked to the plan could not be read.", notes.reads),
     optional(() => readAnalytics(analyticsBase(collection), project, info, today), null, "The trend could not be read from Analytics, so it is left out.", notes.reads),
-    optional(() => readEntries(wit, project, planId), null, "The record of the plan's work item could not be read.", unsaid),
+    optional(() => readEntries(project, planId), null, "The record of the plan's work item could not be read.", unsaid),
     optional(() => readDoc(SETTINGS, String(planId)), null, "The stored exit criteria could not be read.", unsaid),
     optional(() => readDoc(SIGNOFFS, String(planId)), null, "The stored sign-offs could not be read.", unsaid),
   ])
@@ -481,7 +509,7 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
     settings: defaults,
     defaults,
     entries: null,
-    criteriaRev: null,
+    criteriaId: null,
     withheld: null,
     stored: { settings: storedSettings, signoffs: storedSignoffs },
     states: [...(bugStates ?? bugTypes.states)],
@@ -623,7 +651,7 @@ async function saveCriteria(form: HTMLFormElement): Promise<void> {
       step = "reading"
       const read = await readRecordNow(data)
       const latest = readRecord(read.entries)
-      if (latest.criteriaRev !== data.criteriaRev) {
+      if (latest.criteriaId !== data.criteriaId) {
         // Criteria the same as these, such as a save whose answer came too late, need no second entry.
         // An entry the page cannot read is never the same, so the save records these over it.
         if (!latest.criteriaUnread && criteriaEntry(latest.settings) === entry) {
@@ -702,20 +730,20 @@ async function recordSignoff(form: HTMLFormElement): Promise<void> {
   }
 }
 
-// Whether the viewer's sign-off in this revision still stands on the record.
-const standsAsMine = (entries: RecordEntry[], rev: number) =>
-  readRecord(entries).signoffs.some(s => s.rev === rev && !s.replaced && !s.withdrawn && madeBy(s, SDK.getUser().id, SDK.getUser().name))
+// Whether the viewer's sign-off in this comment still stands on the record.
+const standsAsMine = (entries: RecordEntry[], id: number) =>
+  readRecord(entries).signoffs.some(s => s.id === id && !s.replaced && !s.withdrawn && madeBy(s, SDK.getUser().id, SDK.getUser().name))
 
 const GONE = "Nothing was withdrawn, because your sign-off was replaced or withdrawn meanwhile. The list shows what changed it."
 
 // Withdraws the viewer's sign-off, with the reason they gave.
 async function withdraw(form: HTMLFormElement): Promise<void> {
   if (!loaded || saving || !withdrawDraft) return
-  const { rev } = withdrawDraft
+  const { id } = withdrawDraft
   const reason = String(new FormData(form).get("reason") ?? "")
   const made = makeWithdrawal({ name: SDK.getUser().displayName ?? "", reason })
   if (!made.withdrawal) {
-    withdrawDraft = { rev, reason, problems: made.problems }
+    withdrawDraft = { id, reason, problems: made.problems }
     return draw('[name="reason"]')
   }
   saving = true
@@ -729,7 +757,7 @@ async function withdraw(form: HTMLFormElement): Promise<void> {
     for (let tries = 1; ; tries++) {
       step = "reading"
       const read = await readRecordNow(data)
-      if (!standsAsMine(read.entries, rev)) {
+      if (!standsAsMine(read.entries, id)) {
         applyRecord(data, read.entries)
         withdrawDraft = undefined
         signoffDraft = { role: signoffDraft?.role ?? "", note: signoffDraft?.note ?? "", problems: [GONE] }
@@ -750,7 +778,7 @@ async function withdraw(form: HTMLFormElement): Promise<void> {
   } catch (error) {
     const why = messageOf(error)
     withdrawDraft = {
-      rev, reason,
+      id, reason,
       problems: [step === "reading"
         ? `The sign-off was not withdrawn, because the record of the plan's work item could not be read: ${why}`
         : `The sign-off was not withdrawn, because the plan's work item could not record it: ${why}`],
@@ -847,14 +875,14 @@ function onClick(event: MouseEvent): void {
     signoffDraft = { ...signoffDraft, problems: [], confirm: false }
     draw('[name="role"]')
   } else if (action === "withdraw" && !saving) {
-    const rev = Number(button.dataset.rev)
-    if (!Number.isInteger(rev)) return
-    withdrawDraft = { rev, reason: "", problems: [] }
+    const id = Number(button.dataset.entry)
+    if (!Number.isInteger(id)) return
+    withdrawDraft = { id, reason: "", problems: [] }
     draw('[name="reason"]')
   } else if (action === "withdraw-cancel" && withdrawDraft) {
-    const rev = withdrawDraft.rev
+    const id = withdrawDraft.id
     withdrawDraft = undefined
-    draw(`[data-action="withdraw"][data-rev="${rev}"]`)
+    draw(`[data-action="withdraw"][data-entry="${id}"]`)
   } else if (action === "cancel") {
     draw('[data-action="edit"]')
   } else if (action === "defaults") {

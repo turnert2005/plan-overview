@@ -62,20 +62,29 @@ export function makeWithdrawal(input: { name: string; reason: string }): { withd
   return { withdrawal: { name, reason }, problems }
 }
 
-// Where a sign-off read from the plan's work item stands: the revision that holds it, the account that
-// made it, and the later revision that replaced or withdrew it, if any. Sign-offs kept by versions
-// before 2.0 have none of these.
+// A comment on the plan's work item that someone edited or deleted after it was made: whether it was
+// deleted, and who last changed it and when, as Azure DevOps recorded them.
+export interface EntryChange {
+  deleted: boolean
+  by: string
+  at: string
+}
+
+// Where a sign-off read from the plan's work item stands: the comment that holds it, the account that
+// made it, the later comment that replaced or withdrew it, if any, and whether someone changed its
+// comment since. Sign-offs kept by versions before 2.0 have none of these.
 export interface Standing {
-  rev?: number
+  id?: number
   // The id and the sign-in name of the account that made it, as Azure DevOps recorded them.
   byId?: string
   byLogin?: string
-  replaced?: { rev: number; at: string }
-  withdrawn?: { rev: number; at: string; reason: string }
+  replaced?: { id: number; at: string }
+  withdrawn?: { id: number; at: string; reason: string }
+  changed?: EntryChange
 }
 
 // Whether the viewer made this sign-off: the same account id, or the same sign-in name. It only decides
-// what the page offers; the record decides by the ids Azure DevOps writes on each revision.
+// what the page offers; the record decides by the account ids Azure DevOps writes on each comment.
 export function madeBy(s: Standing, viewerId?: string, viewerLogin?: string): boolean {
   if (s.byId && viewerId && s.byId === viewerId) return true
   return !!s.byLogin && !!viewerLogin && s.byLogin.toLowerCase() === viewerLogin.toLowerCase()

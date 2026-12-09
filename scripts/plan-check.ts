@@ -20,7 +20,7 @@ import { runsSince } from "../src/changes"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 import { caseRuns, countOutcomes, pushTo, rollUpRuns, type Bug, type Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
-import { entriesOf, readRecord, RECORD_UNREAD, verdictWithheld } from "../src/record"
+import { entriesOf, needsVersions, readRecord, RECORD_UNREAD, verdictWithheld } from "../src/record"
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; exitCode?: number }
 
@@ -30,7 +30,10 @@ const RUN_PAGE = 100
 const RESULT_PAGE = 200
 const ID_BATCH = 200
 const MAX_PAGES = 200
-const UPDATES_PAGE = 200
+const COMMENTS_PAGE = 200
+// The comments of a work item are a preview in REST 7.1, and the versions of a comment an earlier one.
+const COMMENTS_API = "api-version=7.1-preview.4"
+const VERSIONS_API = "api-version=7.1-preview.1"
 const DAY_MS = 86_400_000
 // The time zone of the machine it runs on, in which it reads each day, as the page does in the viewer's.
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -83,6 +86,21 @@ async function allSkipped<T>(url: string, size: number, auth: string): Promise<T
   return all
 }
 
+// The comments of a work item, deleted ones included, which page by a continuation token in the body.
+async function allComments(base: string, workItemId: number, auth: string): Promise<unknown[]> {
+  const all: unknown[] = []
+  let token: string | null = null
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const url = `${base}/_apis/wit/workItems/${workItemId}/comments?includeDeleted=true&$top=${COMMENTS_PAGE}&${COMMENTS_API}`
+    const body: any = (await must(token ? `${url}&continuationToken=${encodeURIComponent(token)}` : url, auth)).body
+    if (Array.isArray(body?.comments)) all.push(...body.comments)
+    else if (body?.count !== 0) throw new Error("the comments of the plan's work item came in a form it cannot read.")
+    token = typeof body?.continuationToken === "string" && body.continuationToken ? body.continuationToken : null
+    if (!token) return all
+  }
+  throw new Error(`the plan's work item has more than ${MAX_PAGES * COMMENTS_PAGE} comments.`)
+}
+
 async function workItems(base: string, ids: number[], auth: string): Promise<(WorkItemLike | null)[]> {
   const batches = await mapLimit(chunks(ids, ID_BATCH), READS_AT_ONCE, async batch =>
     (await must(`${base}/_apis/wit/workitems?ids=${batch.join(",")}&$expand=relations&errorPolicy=omit&${API}`, auth)).body?.value ?? [])
@@ -103,17 +121,19 @@ async function bugTypes(base: string, auth: string) {
 // The plan's exit criteria, read from the record of its work item as the page reads them, and why the
 // page gives no verdict when it cannot read them.
 async function recordedSettings(base: string, planId: number, auth: string): Promise<{ settings: PlanSettings; note: string; withheld: string | null }> {
-  let updates: unknown[]
+  let entries
   try {
-    updates = await allSkipped<unknown>(`${base}/_apis/wit/workItems/${planId}/updates?${API}`, UPDATES_PAGE, auth)
+    const comments = await allComments(base, planId, auth)
+    const changed = comments.filter(needsVersions) as { id: number }[]
+    const lists = await mapLimit(changed, READS_AT_ONCE, async c => (await must(`${base}/_apis/wit/workItems/${planId}/comments/${c.id}/versions?${VERSIONS_API}`, auth)).body)
+    entries = entriesOf(comments, new Map(changed.map((c, i) => [c.id, lists[i]])))
   } catch (error) {
     return { settings: DEFAULT_SETTINGS, note: `could not be read (${error instanceof Error ? error.message : String(error)}), so no verdict shows`, withheld: RECORD_UNREAD }
   }
-  const entries = entriesOf(updates)
   const record = readRecord(entries)
   const withheld = verdictWithheld(entries, record)
-  if (record.criteriaRev === null) return { settings: DEFAULT_SETTINGS, note: "none on the record of the plan's work item, so the defaults apply", withheld }
-  const from = `revision ${record.criteriaRev} of the plan's work item`
+  if (record.criteriaId === null) return { settings: DEFAULT_SETTINGS, note: "none on the record of the plan's work item, so the defaults apply", withheld }
+  const from = `comment ${record.criteriaId} on the plan's work item`
   if (withheld) return { settings: record.settings, note: `${from} cannot be read, so no verdict shows`, withheld }
   return { settings: record.settings, note: record.problems.length ? `read from ${from}, with problems: ${record.problems.join(" ")}` : `read from ${from}`, withheld }
 }

@@ -1,25 +1,28 @@
 // The record of a plan's exit criteria and sign-offs: the entries the page adds to the Discussion of
-// the plan's work item, read back. Azure DevOps sets who made each entry and when, and project security
-// guards it, so the record decides the criteria and the sign-offs. Extension storage decides nothing:
-// a stored document that no entry backs is named as not on the record. Pure: no SDK, no DOM, no clock.
+// the plan's work item, read back from its comments. Azure DevOps sets the account that made each
+// comment and when, and project security guards it, so the record decides the criteria and the
+// sign-offs. Extension storage decides nothing: a stored document that no entry backs is named as not
+// on the record. Pure: no SDK, no DOM, no clock.
 
 import { DEFAULT_SETTINGS, readCriterion, readPlanSettings, ruleWords, type Criterion, type PlanSettings } from "./gonogo"
 import { passPercent, type Counts } from "./model"
 import { reviewWords, type Waiting } from "./review"
-import { readSignoffs, type Signoff, type Standing } from "./signoff"
+import { readSignoffs, type EntryChange, type Signoff, type Standing } from "./signoff"
 import { countsWords, passWords } from "./words"
 
-// One revision of the plan's work item that added a comment to its Discussion.
+// One comment in the Discussion of the plan's work item, as first written.
 export interface RecordEntry {
-  rev: number
-  // When Azure DevOps made the revision, as an ISO 8601 time.
+  // The comment's id. Azure DevOps gives each comment a larger id than the one before.
+  id: number
+  // When Azure DevOps made the comment, as an ISO 8601 time.
   at: string
-  // Who made it, as Azure DevOps names them, with the id and sign-in name of their account when it
-  // gives them.
+  // The account that made it, as Azure DevOps names it, with its id and sign-in name when it gives them.
   by: string
   byId?: string
   byLogin?: string
   html: string
+  // Set when someone edited or deleted the comment after it was made.
+  changed?: EntryChange
 }
 
 // What a sign-off entry says. The name is the one typed in it, which the page does not trust.
@@ -39,16 +42,16 @@ export interface WithdrawalEntry {
   reason: string
 }
 
-// A sign-off on the record, named and timed by the revision that holds it, with the later revision that
+// A sign-off on the record, named and timed by the comment that holds it, with the later comment that
 // replaced or withdrew it, if any.
-export type RecordSignoff = Signoff & Standing & { rev: number; typedName: string }
+export type RecordSignoff = Signoff & Standing & { id: number; typedName: string }
 
 export interface PlanRecord {
   // The criteria of the latest change, or the defaults when there is none or it cannot be read. The
   // defaults then only start the editor: the page gives no verdict by them.
   settings: PlanSettings
-  // The revision of the latest change to the criteria, or null when there is none.
-  criteriaRev: number | null
+  // The comment that holds the latest change to the criteria, or null when there is none.
+  criteriaId: number | null
   // Whether the latest change to the criteria cannot be read, so the page gives no verdict.
   criteriaUnread: boolean
   // Every change to the criteria the page can read, oldest first.
@@ -184,44 +187,64 @@ export function readWithdrawalEntry(blocks: readonly string[]): WithdrawalEntry 
 const standingOf = (signoffs: RecordSignoff[], byId: string | undefined) =>
   byId ? signoffs.filter(s => s.byId === byId && !s.replaced && !s.withdrawn) : []
 
-// The criteria and sign-offs on the record. The latest change to the criteria decides them. When it
-// cannot be read, no earlier change and not the defaults may stand in for it, since it may be the one
-// that made them stricter, so the page gives no verdict until someone saves the criteria again; the
-// settings are then the defaults, the project's own when the page gives them, to start the editor.
-// A sign-off replaces the earlier one of the same account that stands, and a withdrawal withdraws it,
-// as told by the account id Azure DevOps writes on each revision, never by the name typed in the entry.
+// What a later change to an entry's comment did, in a sentence that ends the problem it makes.
+const changeWords = (c: EntryChange) =>
+  `was ${c.deleted ? "deleted from the Discussion" : "edited"} later by ${c.by || "someone"}, so the page reads it as first written.`
+
+// The criteria and sign-offs on the record, read from the entries oldest first. The latest change to
+// the criteria decides them. When it cannot be read, no earlier change and not the defaults may stand
+// in for it, since it may be the one that made them stricter, so the page gives no verdict until
+// someone saves the criteria again; the settings are then the defaults, the project's own when the page
+// gives them, to start the editor. An entry counts only as made by the account Azure DevOps names for
+// its comment: one with no account id counts for nothing. A sign-off replaces the earlier one of the
+// same account that stands, and a withdrawal withdraws it, by that account id, never by the name typed
+// in the entry. An entry edited or deleted since counts as first written, and the page says so.
 export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettings = DEFAULT_SETTINGS): PlanRecord {
   const history: PlanSettings[] = []
   const signoffs: RecordSignoff[] = []
   const problems: string[] = []
-  let latest: { rev: number; settings: PlanSettings | null } | null = null
-  for (const e of [...entries].sort((a, b) => a.rev - b.rev)) {
+  let latest: { id: number; settings: PlanSettings | null } | null = null
+  for (const e of [...entries].sort((a, b) => a.id - b.id)) {
     const blocks = entryBlocks(e.html)
     if (CRITERIA_OPENING.test(blocks[0] ?? "")) {
-      const settings = readCriteriaEntry(blocks)
+      const settings = e.byId ? readCriteriaEntry(blocks) : null
       if (settings) history.push(settings)
-      latest = { rev: e.rev, settings }
+      if (settings && e.changed) problems.push(`The change to the exit criteria that ${e.by} made ${changeWords(e.changed)}`)
+      latest = { id: e.id, settings }
     } else if (SIGNOFF_OPENING.test(blocks[0] ?? "")) {
       const s = readSignoffEntry(blocks)
       if (!s) {
-        problems.push(`The sign-off in revision ${e.rev} of the plan's work item cannot be read, so it is left out.`)
+        problems.push(`The sign-off that ${e.by} made on the plan's work item cannot be read, so it is left out.`)
         continue
       }
-      for (const earlier of standingOf(signoffs, e.byId)) earlier.replaced = { rev: e.rev, at: e.at }
+      if (!e.byId) {
+        problems.push(`Azure DevOps names no account for the sign-off that ${e.by} made on the plan's work item, so it is left out.`)
+        continue
+      }
+      if (e.changed) problems.push(`The sign-off that ${e.by} made ${changeWords(e.changed)}`)
+      for (const earlier of standingOf(signoffs, e.byId)) earlier.replaced = { id: e.id, at: e.at }
       signoffs.push({
         name: e.by, role: s.role, at: e.at, verdict: s.verdict, counts: s.counts, passPercent: s.passPercent,
-        ...(s.review ? { review: s.review } : {}), note: s.note, rev: e.rev, typedName: s.typedName,
-        ...(e.byId ? { byId: e.byId } : {}), ...(e.byLogin ? { byLogin: e.byLogin } : {}),
+        ...(s.review ? { review: s.review } : {}), note: s.note, id: e.id, typedName: s.typedName,
+        byId: e.byId, ...(e.byLogin ? { byLogin: e.byLogin } : {}), ...(e.changed ? { changed: e.changed } : {}),
       })
     } else if (blocks[0] === WITHDRAWAL_OPENING) {
       const w = readWithdrawalEntry(blocks)
+      if (!w) {
+        problems.push(`The withdrawal that ${e.by} made on the plan's work item cannot be read, so it is left out.`)
+        continue
+      }
+      if (!e.byId) {
+        problems.push(`Azure DevOps names no account for the withdrawal that ${e.by} made on the plan's work item, so it is left out.`)
+        continue
+      }
+      if (e.changed) problems.push(`The withdrawal that ${e.by} made ${changeWords(e.changed)}`)
       const standing = standingOf(signoffs, e.byId)
-      if (!w) problems.push(`The withdrawal in revision ${e.rev} of the plan's work item cannot be read, so it is left out.`)
-      else if (!standing.length) problems.push(`The withdrawal in revision ${e.rev} of the plan's work item is by someone with no sign-off that stands, so it changes nothing.`)
-      else for (const s of standing) s.withdrawn = { rev: e.rev, at: e.at, reason: w.reason }
+      if (!standing.length) problems.push(`The withdrawal that ${e.by} made on the plan's work item changes nothing, since they have no sign-off that stands.`)
+      else for (const s of standing) s.withdrawn = { id: e.id, at: e.at, reason: w.reason }
     }
   }
-  return { settings: latest?.settings ?? defaults, criteriaRev: latest?.rev ?? null, criteriaUnread: !!latest && !latest.settings, history, signoffs, problems }
+  return { settings: latest?.settings ?? defaults, criteriaId: latest?.id ?? null, criteriaUnread: !!latest && !latest.settings, history, signoffs, problems }
 }
 
 export const CRITERIA_UNREAD = "The latest change to the exit criteria on the plan's work item cannot be read, so the page shows no verdict until someone saves the criteria again."
@@ -232,9 +255,7 @@ export const RECORD_UNREAD = "The record of the plan's work item could not be re
 export const verdictWithheld = (entries: readonly RecordEntry[] | null, record: PlanRecord): string | null =>
   !entries ? RECORD_UNREAD : record.criteriaUnread ? CRITERIA_UNREAD : null
 
-type FieldUpdates = Record<string, { newValue?: unknown } | undefined>
-
-// The time as an ISO 8601 string, or null. Azure DevOps dates a revision not yet replaced 9999.
+// The time as an ISO 8601 string, or null. Azure DevOps dates a time it does not know 9999.
 function timeOf(value: unknown): string | null {
   const time = value instanceof Date ? value : typeof value === "string" ? new Date(value) : null
   return time && !Number.isNaN(time.getTime()) && time.getUTCFullYear() < 9999 ? time.toISOString() : null
@@ -260,41 +281,60 @@ function whoOf(value: unknown): Who | null {
   }
 }
 
-// The entries among the updates of a plan's work item: each revision that added a comment, with the
-// time Azure DevOps made it and who made it, oldest first.
-export function entriesOf(updates: readonly unknown[]): RecordEntry[] {
-  const entries: RecordEntry[] = []
-  for (const u of updates) {
-    if (!u || typeof u !== "object") continue
-    const update = u as { rev?: unknown; revisedBy?: unknown; fields?: FieldUpdates }
-    const html = update.fields?.["System.History"]?.newValue
-    if (typeof update.rev !== "number" || typeof html !== "string" || !html.trim()) continue
-    entries.push({
-      rev: update.rev,
-      // The time of the change. An update's revisedDate is when a later revision replaced it, so it is
-      // never the time an entry was made, and with no time of the change the entry shows none.
-      at: timeOf(update.fields?.["System.ChangedDate"]?.newValue) ?? "",
-      // Who made it, all from one source, so the name and the account are the same person's.
-      ...(whoOf(update.revisedBy) ?? whoOf(update.fields?.["System.ChangedBy"]?.newValue) ?? { by: "" }),
-      html,
-    })
-  }
-  return entries.sort((a, b) => a.rev - b.rev)
+type Comment = {
+  id?: unknown; version?: unknown; isDeleted?: unknown; text?: unknown; renderedText?: unknown; format?: unknown
+  createdBy?: unknown; createdDate?: unknown; modifiedBy?: unknown; modifiedDate?: unknown
 }
 
-// The entry a save just wrote, from the work item Azure DevOps returned: its revision, time and author,
-// with the comment as the work item keeps it, or as sent when it returned none; or null.
-export function writtenEntry(item: unknown, sent: string): RecordEntry | null {
-  if (!item || typeof item !== "object") return null
-  const { rev, fields } = item as { rev?: unknown; fields?: Record<string, unknown> }
-  if (typeof rev !== "number") return null
-  const kept = fields?.["System.History"]
-  return {
-    rev,
-    at: timeOf(fields?.["System.ChangedDate"]) ?? "",
-    ...(whoOf(fields?.["System.ChangedBy"]) ?? { by: "" }),
-    html: typeof kept === "string" && kept.trim() ? kept : sent,
+const asComment = (value: unknown): Comment | null => value && typeof value === "object" ? value as Comment : null
+
+// Whether a comment was edited or deleted after it was made, so the page must read its versions to
+// know what it first said.
+export const needsVersions = (value: unknown): boolean => {
+  const c = asComment(value)
+  return !!c && typeof c.id === "number" && ((typeof c.version === "number" && c.version > 1) || c.isDeleted === true)
+}
+
+// The markup of a comment or of one of its versions. A comment written in Markdown is read by the
+// markup Azure DevOps renders from it.
+function markupOf(c: Comment, markdown: boolean): string | null {
+  const html = markdown ? c.renderedText : c.text
+  return typeof html === "string" ? html : null
+}
+
+// The markup a changed comment was first written with, from its versions as Azure DevOps lists them.
+function firstWritten(id: number, versions: unknown, markdown: boolean): string {
+  const list = Array.isArray(versions) ? versions : asComment(versions) && Array.isArray((versions as { value?: unknown }).value) ? (versions as { value: unknown[] }).value : []
+  const first = list.map(asComment).find(v => v?.version === 1)
+  const html = first && first.isDeleted !== true ? markupOf(first, markdown) : null
+  if (html === null || !html.trim()) throw new Error(`Comment ${id} on the plan's work item was changed, and the page cannot read it as first written.`)
+  return html
+}
+
+// The entries in the comments of a plan's work item, oldest first: each comment as first written, with
+// the account that made it and when, as Azure DevOps recorded them. The versions hold, by comment id,
+// those of each comment edited or deleted since it was made. Never the account a comment claims to be
+// made for, which whoever made it may set. Throws when it cannot read a comment, so the page reads the
+// record as one it could not read.
+export function entriesOf(comments: readonly unknown[], versions: ReadonlyMap<number, unknown>): RecordEntry[] {
+  const entries: RecordEntry[] = []
+  for (const value of comments) {
+    const c = asComment(value)
+    if (!c) continue
+    if (typeof c.id !== "number") throw new Error("A comment on the plan's work item cannot be read.")
+    const markdown = c.format === 0 || c.format === "markdown"
+    const changed = needsVersions(c)
+    const html = changed ? firstWritten(c.id, versions.get(c.id), markdown) : markupOf(c, markdown)
+    if (html === null || !html.trim()) continue
+    entries.push({
+      id: c.id,
+      at: timeOf(c.createdDate) ?? "",
+      ...(whoOf(c.createdBy) ?? { by: "" }),
+      html,
+      ...(changed ? { changed: { deleted: c.isDeleted === true, by: whoOf(c.modifiedBy)?.by ?? "", at: timeOf(c.modifiedDate) ?? "" } } : {}),
+    })
   }
+  return entries.sort((a, b) => a.id - b.id)
 }
 
 // ---- What extension storage holds ----

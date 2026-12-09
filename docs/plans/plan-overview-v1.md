@@ -203,13 +203,15 @@ The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: t
 
 | What | Where | Shape |
 | --- | --- | --- |
-| Exit criteria, the ready-for-retest state and sign-offs | The Discussion of the plan's work item, through its field `System.History` | An HTML entry from `src/audit.ts`, in a revision of that work item, which `src/record.ts` reads back |
+| Exit criteria, the ready-for-retest state and sign-offs | The Discussion of the plan's work item, written through its field `System.History` | An HTML entry from `src/audit.ts`, in a comment on that work item, which `src/record.ts` reads back from its comments |
 | Each viewer's view | A value scoped to the user | `"page"` or `"tabs"` |
 | Exit criteria and sign-offs saved before 2.0 | Collections `plan-settings` and `plan-signoffs`, one document per plan, keyed by the plan id, which the page only reads | `{ version: 1, criteria: [...], readyForRetest: "Resolved" }` and `{ version: 1, signoffs: [...] }` |
 
 The latest criteria entry on the record decides the plan's criteria, and each sign-off entry shows with the account that made it and the time Azure DevOps gave it. An entry the page cannot read is left out with a note. When the latest criteria entry is one, or the record cannot be read, the page shows no verdict and records no sign-off until the criteria are saved again or the record can be read. A person who cannot edit the plan's work item can therefore neither sign off nor change the criteria.
 
-Sign off shows what the entry will record and waits for Record the sign-off. A later sign-off entry replaces the earlier one of the same account that stands, and a withdrawal entry, which opens "Test Plan Overview sign-off withdrawn.", withdraws it with a reason. Both go by the account id Azure DevOps writes on the revision, never by the name typed in the entry, and each sign-off stays on the list with whether it stands. The printed sheet lists only the sign-offs that stand and counts the rest.
+The page reads each entry from the comments of the plan's work item, by the account Azure DevOps names for each comment. An entry with no account id counts for nothing, and an entry whose comment was edited or deleted since counts as first written, with a note of who changed it and when.
+
+Sign off shows what the entry will record and waits for Record the sign-off. A later sign-off entry replaces the earlier one of the same account that stands, and a withdrawal entry, which opens "Test Plan Overview sign-off withdrawn.", withdraws it with a reason. Both go by the account id Azure DevOps writes on the comment, never by the name typed in the entry, and each sign-off stays on the list with whether it stands. The printed sheet lists only the sign-offs that stand and counts the rest.
 
 A criteria save reads the record again first, and stops when someone else changed the criteria meanwhile. It sends the revision it read, so Azure DevOps refuses the entry when the work item changed after that read. The page writes nothing to extension storage for a plan, and names a stored document that no entry backs as not on the record and ignores it.
 
@@ -617,3 +619,10 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-08 | A viewer can still withdraw their own sign-off while no verdict shows, and a save of the criteria brings the verdict back. |
 | 2026-12-08 | While no verdict shows, the Bugs section still ranks which Bugs hold by the defaults, and whether it should is Scott's call. |
 | 2026-12-08 | The live check of R-1 runs the review's steps on an rv-* plan and shows no verdict until the criteria are saved again. |
+| 2026-12-08 | Scott chose Option 1 for R-2 and R-3: the page and the plan check read each entry from the comments of the plan's work item, by the account Azure DevOps names for each comment. |
+| 2026-12-08 | The page orders the entries by comment id and no longer reads the work item's revisions, which replaces the L4 note above. |
+| 2026-12-08 | An entry with no account id counts for nothing, so it neither signs off, withdraws nor sets the criteria, and the page says so. |
+| 2026-12-08 | An entry whose comment was edited or deleted since counts as first written, and the page names who changed it and when, in its notes and beside the sign-off. |
+| 2026-12-08 | A sign-off whose comment was deleted still stands until its author withdraws it through the page. |
+| 2026-12-08 | When the record cannot be read again after a save, the page shows it as a record it could not read, in place of adding the entry it just wrote. |
+| 2026-12-08 | The live check of R-2 and R-3 runs on work item 837 in rv-agile and shows that comment ids grow with each comment, that each comment's time is when it was made, and that a new entry shows at once. |

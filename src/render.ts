@@ -82,9 +82,9 @@ export interface PageView {
   // What the viewer typed in the sign-off form, kept when it had problems, and whether the viewer is
   // checking it before it is recorded.
   signoff?: { role: string; note: string; problems: string[]; confirm?: boolean }
-  // The viewer's sign-off they are withdrawing, by the revision that holds it, with the reason typed so
+  // The viewer's sign-off they are withdrawing, by the comment that holds it, with the reason typed so
   // far and its problems.
-  withdraw?: { rev: number; reason: string; problems: string[] }
+  withdraw?: { id: number; reason: string; problems: string[] }
   // How the viewer finds and sorts the cases.
   cases?: CaseFilter
   // The keys of the parts the viewer opened, such as "cases", so a new drawing keeps them open.
@@ -813,7 +813,7 @@ const problemsHtml = (problems: readonly string[]) =>
 
 // The viewer's latest sign-off that stands, or undefined.
 const ownStanding = (d: Draw): ShownSignoff | undefined =>
-  d.o.facts.signoffs.filter(s => stands(s) && s.rev !== undefined && madeBy(s, d.v.viewerId, d.v.viewerLogin)).pop()
+  d.o.facts.signoffs.filter(s => stands(s) && s.id !== undefined && madeBy(s, d.v.viewerId, d.v.viewerLogin)).pop()
 
 // The name of who made a sign-off, with the sign-in name of their account when someone else who signed
 // off has the same name, so the two can be told apart.
@@ -828,15 +828,25 @@ function statusHtml(s: ShownSignoff, d: Draw): string {
   const when = (at: string) => { const words = timeWords(at, d.locale, d.v.timeZone); return words ? ` ${esc(words)}` : "" }
   if (s.withdrawn) return `Withdrawn${when(s.withdrawn.at)}<br>Reason: ${typedHtml(s.withdrawn.reason)}`
   if (s.replaced) return `Replaced${when(s.replaced.at)}`
-  const own = s.rev !== undefined && madeBy(s, d.v.viewerId, d.v.viewerLogin)
-  return "Stands" + (own ? ` <button type="button" class="po-linkish" data-action="withdraw" data-rev="${s.rev}">Withdraw</button>` : "")
+  const own = s.id !== undefined && madeBy(s, d.v.viewerId, d.v.viewerLogin)
+  return "Stands" + (own ? ` <button type="button" class="po-linkish" data-action="withdraw" data-entry="${s.id}">Withdraw</button>` : "")
+}
+
+// When a sign-off was made, and who edited or deleted its comment later and when, if anyone did. The
+// page reads it as first written either way.
+function madeWhenHtml(s: ShownSignoff, d: Draw): string {
+  const made = esc(timeWords(s.at, d.locale, d.v.timeZone))
+  if (!s.changed) return made
+  const when = timeWords(s.changed.at, d.locale, d.v.timeZone)
+  const what = s.changed.deleted ? "Deleted from the Discussion" : "Edited"
+  return `${made}<br><span class="po-muted">${what} later by ${esc(s.changed.by || "someone")}${when ? ` ${esc(when)}` : ""}</span>`
 }
 
 function signoffRows(signoffs: readonly ShownSignoff[], d: Draw, status: boolean): string[] {
   const review = anyReview(signoffs)
   const all = d.o.facts.signoffs
   return signoffs.map(s =>
-    `<tr><td>${signerHtml(s, all)}</td><td>${esc(s.role)}</td><td>${esc(timeWords(s.at, d.locale, d.v.timeZone))}</td><td>${verdictWords(s.verdict)}</td>` +
+    `<tr><td>${signerHtml(s, all)}</td><td>${esc(s.role)}</td><td>${madeWhenHtml(s, d)}</td><td>${verdictWords(s.verdict)}</td>` +
     `<td class="po-num">${esc(percentWords(s.passPercent, s.counts.passed))}</td>` +
     (review ? `<td class="po-num">${s.review ? s.review.waiting : "Not recorded"}</td>` : "") +
     `<td>${esc(s.note)}</td>` + (status ? `<td>${statusHtml(s, d)}</td>` : "") + "</tr>")
@@ -884,7 +894,7 @@ function signoffBody(d: Draw): string {
   const own = ownStanding(d)
   const form = !viewer
     ? empty("The page could not tell who you are, so it cannot record a sign-off.")
-    : v.withdraw && own && own.rev === v.withdraw.rev
+    : v.withdraw && own && own.id === v.withdraw.id
       ? withdrawHtml(d, own, v.withdraw)
       : o.gonogo.withheld
         ? empty("No sign-off can be recorded while the page shows no verdict.")

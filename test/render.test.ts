@@ -730,9 +730,9 @@ describe("checking, replacing and withdrawing a sign-off", () => {
   // On the record: a sign-off of the viewer's that stands, an earlier one of theirs it replaced, and one
   // someone else withdrew.
   const base = samplePlan().signoffs[0]
-  const mine = { ...base, name: "Reviewer B", role: "Test lead", at: "2026-12-03T09:00:00.000Z", verdict: "go" as const, rev: 9, byId: "id-b", byLogin: "b@example.test" }
-  const older = { ...mine, at: "2026-12-02T09:00:00.000Z", verdict: "noGo" as const, rev: 5, replaced: { rev: 9, at: mine.at } }
-  const theirs = { ...base, rev: 3, byId: "id-a", byLogin: "a@example.test", withdrawn: { rev: 7, at: "2026-12-02T18:00:00.000Z", reason: "Signed the wrong plan." } }
+  const mine = { ...base, name: "Reviewer B", role: "Test lead", at: "2026-12-03T09:00:00.000Z", verdict: "go" as const, id: 9, byId: "id-b", byLogin: "b@example.test" }
+  const older = { ...mine, at: "2026-12-02T09:00:00.000Z", verdict: "noGo" as const, id: 5, replaced: { id: 9, at: mine.at } }
+  const theirs = { ...base, id: 3, byId: "id-a", byLogin: "a@example.test", withdrawn: { id: 7, at: "2026-12-02T18:00:00.000Z", reason: "Signed the wrong plan." } }
   const facts: PlanFacts = { ...samplePlan(), signoffs: [theirs, older, mine] }
   const asB: Partial<PageView> = { viewerId: "id-b", viewerLogin: "b@example.test" }
   const section = (view: Partial<PageView> = {}, f: PlanFacts = facts) => sectionOf(draw(f, { ...asB, ...view }), "signoff")
@@ -742,9 +742,9 @@ describe("checking, replacing and withdrawing a sign-off", () => {
     const withheld = (view: Partial<PageView> = {}) => sectionOf(draw(facts, { ...asB, ...view }, DEFAULT_SETTINGS, WHY), "signoff")
     expect(withheld()).not.toContain('data-form="signoff"')
     expect(withheld()).toContain("No sign-off can be recorded while the page shows no verdict.")
-    expect(withheld()).toContain('data-action="withdraw" data-rev="9"')
+    expect(withheld()).toContain('data-action="withdraw" data-entry="9"')
     expect(withheld({ signoff: { role: "Test lead", note: "", problems: [], confirm: true } })).not.toContain('data-form="signoff-confirm"')
-    expect(withheld({ withdraw: { rev: 9, reason: "", problems: [] } })).toContain('data-form="withdraw"')
+    expect(withheld({ withdraw: { id: 9, reason: "", problems: [] } })).toContain('data-form="withdraw"')
   })
 
   it("says whether each sign-off stands, was replaced or was withdrawn, and why", () => {
@@ -763,10 +763,10 @@ describe("checking, replacing and withdrawing a sign-off", () => {
 
   it("offers to withdraw only the viewer's own sign-off that stands", () => {
     expect(count(section(), /data-action="withdraw"/g)).toBe(1)
-    expect(section()).toContain('data-action="withdraw" data-rev="9"')
+    expect(section()).toContain('data-action="withdraw" data-entry="9"')
     expect(section({ viewerId: "id-c", viewerLogin: "c@example.test" })).not.toContain('data-action="withdraw"')
     // The viewer's sign-in name finds their sign-off when Azure DevOps gives the page no id that matches.
-    expect(section({ viewerId: "", viewerLogin: "B@Example.test" })).toContain('data-rev="9"')
+    expect(section({ viewerId: "", viewerLogin: "B@Example.test" })).toContain('data-entry="9"')
   })
 
   it("asks the viewer to check a sign-off before it is recorded, with all it records", () => {
@@ -804,7 +804,7 @@ describe("checking, replacing and withdrawing a sign-off", () => {
   })
 
   it("asks why before it withdraws the viewer's sign-off", () => {
-    const s = section({ withdraw: { rev: 9, reason: "Wrong plan.", problems: ["Keep the reason to 1000 characters."] } })
+    const s = section({ withdraw: { id: 9, reason: "Wrong plan.", problems: ["Keep the reason to 1000 characters."] } })
     expect(s).toContain('data-form="withdraw"')
     expect(s).toContain("Withdraw your sign-off of Thu 12/3, 9:00 AM UTC")
     expect(s).toContain(">Wrong plan.</textarea>")
@@ -814,13 +814,23 @@ describe("checking, replacing and withdrawing a sign-off", () => {
   })
 
   it("draws no form to withdraw a sign-off that is not the viewer's or no longer stands", () => {
-    expect(section({ withdraw: { rev: 5, reason: "", problems: [] } })).not.toContain('data-form="withdraw"')
-    expect(section({ withdraw: { rev: 3, reason: "", problems: [] } })).not.toContain('data-form="withdraw"')
-    expect(section({ withdraw: { rev: 3, reason: "", problems: [] } })).toContain('data-form="signoff"')
+    expect(section({ withdraw: { id: 5, reason: "", problems: [] } })).not.toContain('data-form="withdraw"')
+    expect(section({ withdraw: { id: 3, reason: "", problems: [] } })).not.toContain('data-form="withdraw"')
+    expect(section({ withdraw: { id: 3, reason: "", problems: [] } })).toContain('data-form="signoff"')
+  })
+
+  it("says when someone edited or deleted the comment of a sign-off later, on the page and the printed sheet", () => {
+    const edited = { ...mine, changed: { deleted: false, by: "Reviewer C", at: "2026-12-04T10:00:00.000Z" } }
+    const gone = { ...theirs, changed: { deleted: true, by: "Reviewer C", at: "2026-12-04T11:00:00.000Z" } }
+    const s = section({}, { ...samplePlan(), signoffs: [gone, edited] })
+    expect(s).toContain("Edited later by Reviewer C Fri 12/4, 10:00 AM UTC")
+    expect(s).toContain("Deleted from the Discussion later by Reviewer C Fri 12/4, 11:00 AM UTC")
+    expect(sheet({ ...samplePlan(), signoffs: [edited] })).toContain("Edited later by Reviewer C Fri 12/4, 10:00 AM UTC")
+    expect(section()).not.toContain("later by")
   })
 
   it("tells apart two people with the same name by their sign-in names", () => {
-    const twin = { ...mine, rev: 11, byId: "id-b2", byLogin: "b2@example.test" }
+    const twin = { ...mine, id: 11, byId: "id-b2", byLogin: "b2@example.test" }
     const s = section({}, { ...samplePlan(), signoffs: [mine, twin] })
     expect(s).toContain("b@example.test")
     expect(s).toContain("b2@example.test")
