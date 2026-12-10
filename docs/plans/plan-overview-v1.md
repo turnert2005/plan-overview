@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-08
+lastUpdated: 2026-12-10
 owner: Scott Turner
 ---
 
@@ -338,7 +338,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 48 | Add a criterion that no outcome waits for review and put it in the defaults, as decision 39 rules, for P3-2. | Done 2026-12-08 in code, and checked live on plans 45 and 95 on dev copy 2.1.1 on 2026-12-09. |
 | 49 | Mark an outcome that waits for review with a fixed marker in place of a match on free text, for P3-3. | In progress: since 2026-12-08 the phrase counts only in its exact sentence forms, and the fixed marker waits on Scott's choice and the answer of both sessions that write it. |
 | 50 | Ask for confirmation before a sign-off, and let a later entry on the record supersede or withdraw a sign-off, for P5-3. | Done 2026-12-08 in code, with the withdrawal form to reach both sessions that read entries before any publish, and checked live on plan 79 on dev copy 2.1.1 on 2026-12-09. |
-| 51 | Release 1, with tasks 45 to 50: a dev copy, each repro of the review run again on the same sandbox items, release notes that name which plans may change verdict, then the public version, each publish on Scott's word. | In progress: on 2026-12-09 Scott said to release 2.1.0 from commit e4fbcc7, and on 2026-12-10 the criteria select fix, the four listing screenshots, the release notes and version 2.1.0 are committed, while checkpoint 3 and the publish wait on his word. |
+| 51 | Release 1, with tasks 45 to 50: a dev copy, each repro of the review run again on the same sandbox items, release notes that name which plans may change verdict, then the public version, each publish on Scott's word. | Done 2026-12-10: on Scott's word public 2.1.0 was published from commit e028031, read back Valid, passed checkpoints 3 and 4, and was tagged v2.1.0. |
 | 52 | Show each date in the viewer's own time zone, as rule 136 says, for P3-4. | Done 2026-12-08 in code, with Bug 83 and plan 119 checked live on dev copy 2.1.1 on 2026-12-09, and a plan whose dates were picked in its form still to check. |
 | 53 | Retry a read that Azure DevOps throttles, as its Retry-After header asks, and bound the reads of results with a notice, for P4-1. | Done 2026-12-08 in code, with no bound by Scott's ruling, and no read was throttled in the live check of plan 119 on dev copy 2.1.1, so the retry rests on its tests. |
 | 54 | Cap each long list on the page, with a link to the rest, for P4-2. | Done 2026-12-08 in code, and checked live on plan 119 on dev copy 2.1.1 on 2026-12-09. |
@@ -778,3 +778,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | Dev copy 2.1.3 read back Valid, and on it the select showed its whole label at windows of 480 to 1,440 px, with the view's save blocked. |
 | 2026-12-10 | The criteria screenshot was retaken from dev copy 2.1.3 with the view's save blocked, and its alt text now names five default criteria. |
 | 2026-12-10 | Version 2.1.0 keeps hub.js at the hash of e4fbcc7, so checkpoint 3 compares the packaged hub.js with that hash. |
+| 2026-12-10 | Checkpoint 3 passed in a fresh clone at e028031, where the packaged hub.js matched the hash of e4fbcc7 and the scopes, the page policy and the other ten files matched the tree. |
+| 2026-12-10 | Scott said to publish 2.1.0, and the public listing read back Valid at version 2.1.0. |
+| 2026-12-10 | Checkpoint 4 passed, because the package on the Marketplace and the hub.js it serves both match the hash of e4fbcc7. |
+| 2026-12-10 | On Scott's word the tag v2.1.0 was pushed at e028031, and GitHub then held only main and that tag. |
