@@ -109,6 +109,7 @@ Sign-offs held in the extension's data storage with no entry in the Discussion a
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 2.1.0 | 2026-12-10 | Reads exit criteria and sign-offs only from the Discussion of the plan's work item, holds the go-live to stricter default criteria, checks each sign-off before it is recorded and lets a later entry replace or withdraw it, adds a project's retest default, and shows each day in the viewer's time zone, so some plans change verdict, as Upgrading from 1.x says. |
 | 1.5.0 | 2026-12-06 | Shows a plan set Inactive as Closed in place of the verdict, retests a Bug and has a blocked case wait on it only on the configurations where a test found it, names those configurations in the Bugs view, and says how many outcomes are provisional until someone reviews them, listing their cases or, past ten, filtering to them. |
 | 1.4.0 | 2026-12-06 | Counts as found a Bug whose parent is a work item linked to the plan and names that work item, counts each point's latest result in each build, and hides Builds and configurations when a plan has one build and one configuration. |
 | 1.3.0 | 2026-12-06 | Says above Sign off how many outcomes wait for review, and saves that count with each new sign-off, in its Discussion entry and in the sign-offs table. |
