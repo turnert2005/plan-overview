@@ -61,7 +61,8 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 40 | Locks, waivers and linked Bugs | Scott, 2026-12-07, choosing all three of "Org defaults with a lock", "Waiver for unfixed Bugs" and "Warn on linked Bugs", which replaces decision 13 and decision 11 and settles the waiver that decision 37 and rule 110 left open. |
 | 41 | A second sandbox account | Scott, 2026-12-07, choosing "Add a second account": Scott adds one more Microsoft account to the sandbox at the lowest access level each check needs, for the checks that one account cannot run. |
 | 42 | The project's retest default | Scott, 2026-12-08, choosing "Recorded, no new scope": a project sets one ready-for-retest state for each plan with no exit criteria of its own, recorded as an entry in the Discussion of a plan's work item, where the latest such entry on any plan of the project decides, with no lock and no new scope. |
-| 43 | Report export | Scott, 2026-12-10, choosing "PDF report and Excel workbook": a PDF of every section through the browser's print dialog, and a one-click .xlsx workbook that the page writes with no library and no formula, while the button that prints the sign-off sheet stays. |
+| 43 | Report export | Scott, 2026-12-10, choosing route A: a Word report and an Excel workbook that the page writes with no library, the report laid out by the mechanics of his authoring standard in neutral colors, and his document toolkit rebuilding it from the workbook in his organization's brand and running his gate, while the button that prints the sign-off sheet stays. |
+| 44 | Text from Azure DevOps in a report | Scott, 2026-12-10: every title, name, state and note that Azure DevOps gives counts as verbatim, so no writing rule rewords it and the gate's rules on stranded words and broken tokens pass over it. |
 
 Decisions 38 to 41 hold these parts, as Scott chose them on 2026-12-07.
 
@@ -156,12 +157,37 @@ Decision 43 adds two buttons beside Refresh, and each exports the plan as the pa
 
 | Button | What it makes |
 | --- | --- |
-| PDF report | The print dialog opens on a report of every section the plan shows, and the viewer picks Save as PDF. |
+| Word report | One .docx file downloads at once, with every section the plan shows, laid out by the rules below. |
 | Excel workbook | One .xlsx file downloads at once, with one sheet for each table the page shows. |
+
+The viewer saves the Word report as PDF from Word, and the button that prints the sign-off sheet stays as it is.
+Scott's document toolkit rebuilds the report from the workbook in his organization's own brand and runs his document gate on it, so the workbook is the hand-off between the two.
+
+### The Word report
+
+- The page writes the file itself with no library, with the same zip writer as the workbook.
+- The layout follows the mechanics of Scott's authoring standard in neutral colors, with no organization's logo, palette or copyright line.
+- Each page is US Letter with 0.6 inch margins, in Arial, with 10 point body text and 9 point table text.
+- The cover holds the plan's name, a rule and a block that names the plan, its project and organization, who exported it, when the page read it and the extension's version.
+- The cover has no running header and no page number.
+- Each later page has the report's title in its running header and its page number in the footer.
+- The report opens with the verdict, each exit criterion and what is needed, then gives the sections in the page's order.
+- Each heading keeps with the text after it, and Heading 1 to 3 give Word's navigation pane and the PDF's bookmarks.
+- Each table has horizontal rules only, a header row that repeats, right aligned numbers and columns sized to their content.
+- No table should cross a page, so each table holds together, and a long list splits into sub-tables of at most a set number of rows, by suite where it can, each with its own header.
+- Text from Azure DevOps, such as a title, a name, a state or a note, is verbatim by decision 44.
+- Each piece of it sits in its own paragraph in the Verbatim style, in Consolas, exactly as Azure DevOps gives it.
+- The page's own words follow this repository's writing rules, with no em or en dash, one sentence per table cell and no contraction.
+- The trend shows as a table of days, with no chart.
+- The report lists every row of each list where the page shows the first few, except the cases, where it lists those not yet passed and the workbook lists them all.
+- The plan's description stays out of both files, since it can hold any formatting.
+- The page cannot measure Word's layout, so the gate on Scott's desktop checks what the page cannot, such as a table that crosses a page or a stranded word.
+
+### The Excel workbook
 
 | Sheet | What each row holds |
 | --- | --- |
-| Summary | The plan, its project and organization, when the page read it, the verdict, the pass rate, the counts and each exit criterion with its result. |
+| Summary | The plan, its project and organization, when the page read it, the verdict, the pass rate, the counts, each exit criterion with its result, the extension's version and the workbook's layout number. |
 | Suites | A suite or requirement with its passed, failed, blocked, not run and not applicable points and its pass rate. |
 | Cases | A case with its suite, its counts and its pass rate across its runs. |
 | Bugs | A Bug with its severity, state, target date, assignee, whether it holds the go-live and the cases it fails. |
@@ -175,12 +201,12 @@ Decision 43 adds two buttons beside Refresh, and each exports the plan as the pa
 | Sign-offs | A sign-off with its role, verdict, pass rate and time, and whether it stands. |
 
 - Each cell holds text, a number or a date and never a formula, so a title that starts with an equals sign stays text.
+- Text from Azure DevOps goes in exactly as Azure DevOps gives it, with each run of carriage returns made one line break, so the toolkit can prove the report's verbatim text against it.
 - Each work item id links to the item in Azure DevOps.
 - Each sheet has a frozen header row with a filter, and the workbook leaves out the sheet of a section the plan does not show.
 - Each date is an Excel date in the viewer's time zone, as rule 136 says.
-- The page writes the file itself with no library, and the download needs no new scope.
-- The report lists every row of each list where the page shows the first few, except the cases, where it lists those not yet passed and the workbook lists them all.
-- The PDF report and the sign-off sheet share the print dialog, so the page marks which one it prints before the dialog opens and clears the mark after.
+- The toolkit reads the sheet names and column headings, so the layout number on the Summary sheet changes whenever they do.
+- The page writes the file itself with no library, and neither download needs a new scope.
 - A file that leaves Azure DevOps holds the names of testers and of those who signed off, and the listing says that its permissions no longer guard it.
 
 ## Rules
@@ -384,13 +410,14 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | In progress: since 2026-12-08, 22 of the 23 Lows it fixes are done in code, as the notes say, with the live checks on dev copy 2.1.1 in the notes of 2026-12-09 and the rest waiting on the next dev copy. |
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which Scott runs. | Open. |
 | 62 | Let a project set one ready-for-retest state for each plan with no exit criteria of its own, as decision 42 rules. | Done 2026-12-08 in code and checked live on dev copy 2.1.0, while its release follows release 2. |
-| 63 | Plan the report export, as decision 43 rules. | Done 2026-12-10. |
-| 64 | Write an .xlsx workbook from sheets of rows in the page, with no library and no formula, test-first. | Open. |
+| 63 | Plan the report export, as decisions 43 and 44 rule. | Done 2026-12-10. |
+| 64 | Write a zip file in the page, and from it an .xlsx workbook of sheets of rows, with no library and no formula, test-first. | Open. |
 | 65 | Build the workbook's sheets from the overview, as the Export section lists them, test-first. | Open. |
-| 66 | Draw the PDF report of every section for print, beside the sign-off sheet, test-first. | Open. |
-| 67 | Add the two buttons beside Refresh, with the download and its file name, test-first. | Open. |
+| 66 | Write the Word report of every section from the overview, as the Export section rules, with no library, test-first. | Open. |
+| 67 | Add the two buttons beside Refresh, with the downloads and their file names, test-first. | Open. |
 | 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Open. |
-| 69 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both exports in Chrome, Edge and Firefox, Scott's check of the workbook in Excel and of Save as PDF, then the public version, each publish on Scott's word. | Open. |
+| 69 | Give Scott a prompt for the session that keeps his document toolkit, to rebuild the report from the workbook in his organization's brand and run his gate. | Open. |
+| 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, Scott's check of the report in Word and of the workbook in Excel, then the public version, each publish on Scott's word. | Open. |
 
 ## After 1.0.0
 
@@ -824,5 +851,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | Scott said to publish 2.1.0, and the public listing read back Valid at version 2.1.0. |
 | 2026-12-10 | Checkpoint 4 passed, because the package on the Marketplace and the hub.js it serves both match the hash of e4fbcc7. |
 | 2026-12-10 | On Scott's word the tag v2.1.0 was pushed at e028031, and GitHub then held only main and that tag. |
-| 2026-12-10 | Scott chose a PDF report through the print dialog and an .xlsx workbook, keeping the sign-off sheet, as decision 43 records. |
+| 2026-12-10 | Scott first chose a PDF report through the print dialog and an .xlsx workbook, keeping the sign-off sheet. |
 | 2026-12-10 | The hub's frame on dev copy 2.1.3 had no sandbox flags, so no sandbox flag blocks a download or the print dialog from it. |
+| 2026-12-10 | Scott then judged the print dialog short of his documentation standard and chose route A, which decision 43 now records. |
+| 2026-12-10 | Scott ruled that text from Azure DevOps counts as verbatim, as decision 44 records. |
+| 2026-12-10 | The Verbatim style of his standard sets such text in Consolas, so each title, name and state in the report reads in that face. |
