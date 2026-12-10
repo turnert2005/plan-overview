@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { configurationName, countsWords, dayWords, escapeHtml, notRunRateWords, passWords, percentWords, plural, shortDate, spanWords, timeWords, zonedDayWords, zonedSpanWords, zoneWords } from "../src/words"
+import { configurationName, countsWords, dayWords, escapeHtml, notRunRateWords, passWords, percentWords, plural, shortDate, spanWords, timeWords, wallClock, zonedDayWords, zonedSpanWords, zoneWords } from "../src/words"
 
 describe("escaping", () => {
   it("escapes the five characters that can break out of text or an attribute", () => {
@@ -46,6 +46,15 @@ describe("days and times", () => {
 
   it("says nothing for a time it cannot read", () => {
     expect(timeWords("yesterday")).toBe("")
+  })
+
+  it("gives the time a clock in the zone shows, to the minute, for a cell of a workbook", () => {
+    expect(wallClock("2026-12-03T14:05:59.000Z", "UTC")).toBe("2026-12-03T14:05")
+    expect(wallClock("2026-12-03T14:05:59.000Z", "America/Chicago")).toBe("2026-12-03T08:05")
+    expect(wallClock("2026-12-04T05:30:00.000Z", "America/Chicago")).toBe("2026-12-03T23:30")
+    expect(wallClock("2026-12-03T20:00:00.000Z", "Asia/Kolkata")).toBe("2026-12-04T01:30")
+    expect(wallClock("2026-12-03T06:00:00.000Z", "America/Chicago")).toBe("2026-12-03T00:00")
+    expect(wallClock("yesterday", "UTC")).toBe("")
   })
 })
 

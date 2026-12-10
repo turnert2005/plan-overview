@@ -213,15 +213,24 @@ function inline(ref: string, text: string, style: number): string {
 
 const EPOCH = Date.UTC(1899, 11, 30)
 
+// Whether a day, as yyyy-mm-dd, is a real day.
+function isDay(day: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false
+  const at = new Date(`${day}T00:00:00Z`)
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === day
+}
+
+// Whether Excel holds a day as a date: a real day from 1900-03-01, since Excel counts a 29 February
+// in 1900 that never was, to 9999-12-31.
+export function isExcelDay(day: string): boolean {
+  return isDay(day) && day >= "1900-03-01"
+}
+
 // Excel's serial for a day, and a time of day when given: days since 1899-12-30, with the time as a fraction.
 function serial(day: string, time: [number, number] | null): number {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day)
-  const [y, m, d] = match ? [Number(match[1]), Number(match[2]), Number(match[3])] : [0, 0, 0]
-  const at = new Date(Date.UTC(y, m - 1, d))
-  if (!match || at.getUTCFullYear() !== y || at.getUTCMonth() !== m - 1 || at.getUTCDate() !== d) {
-    throw new Error(`Not a day in full: "${day}".`)
-  }
-  const days = (at.getTime() - EPOCH) / 86400000
+  if (!isDay(day)) throw new Error(`Not a day in full: "${day}".`)
+  if (!isExcelDay(day)) throw new Error(`Excel cannot hold the day "${day}".`)
+  const days = (Date.parse(`${day}T00:00:00Z`) - EPOCH) / 86400000
   if (time === null) return days
   const [h, min] = time
   if (h > 23 || min > 59) throw new Error(`Not a time of day: "${day}T${h}:${min}".`)

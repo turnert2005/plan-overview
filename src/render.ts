@@ -159,7 +159,7 @@ const summaryHtml = (d: Draw) => gonogoSection(d) + needsSection(d) + aboutSecti
 const link = (url: string, text: string) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`
 
 // Where the plan, a suite, a build and a result open in Azure DevOps, under the project's address.
-const PATHS = {
+export const PATHS = {
   plans: () => "_testPlans/execute",
   plan: (planId: number) => `_testPlans/execute?planId=${planId}`,
   suite: (planId: number, suiteId: number) => `_testPlans/execute?planId=${planId}&suiteId=${suiteId}`,
@@ -580,7 +580,7 @@ function outcomesBody(d: Draw): string {
 // The order of outcomes from worst to best, which sorts the cases failed first.
 const WORST_FIRST: readonly Outcome[] = ["failed", "blocked", "notRun", "passed", "notApplicable"]
 
-const worstOf = (c: Counts): Outcome => WORST_FIRST.find(o => c[o] > 0) ?? "notRun"
+export const worstOf = (c: Counts): Outcome => WORST_FIRST.find(o => c[o] > 0) ?? "notRun"
 
 // Every case of every suite, with its worst outcome, its counts and its runs, found and sorted as the
 // viewer asks. The hub draws it again alone as the viewer types, so the box keeps its focus.

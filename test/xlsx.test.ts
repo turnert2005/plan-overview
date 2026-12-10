@@ -1,6 +1,6 @@
 // Tests for the workbook writer: the package's parts, cells of each kind, text kept exactly as given, and the sheet names Excel refuses.
 import { describe, expect, it } from "vitest"
-import { workbook, type Sheet } from "../src/xlsx"
+import { isExcelDay, workbook, type Sheet } from "../src/xlsx"
 import { entry, unzip } from "./unzip"
 
 const CREATED = new Date("2026-12-10T15:04:05.678Z")
@@ -163,6 +163,16 @@ describe("cells", () => {
     const xml = sheetXml(one({ time: "2026-12-10T15:30" }))
     expect(xml).toContain('<c r="A2" s="3"><v>')
     expect(Number(/<c r="A2" s="3"><v>([^<]+)<\/v>/.exec(xml)?.[1])).toBeCloseTo(46366 + 930 / 1440, 9)
+  })
+
+  it("knows the days Excel holds as dates: a real day from 1900-03-01, where its count is right, to 9999-12-31", () => {
+    for (const day of ["1900-03-01", "2026-12-10", "2028-02-29", "9999-12-31"]) expect(isExcelDay(day)).toBe(true)
+    for (const day of ["1900-02-28", "1899-12-31", "0001-01-01", "2026-02-30", "2027-02-29", "2026-13-01", "10000-01-01", "2026-12-1", ""]) expect(isExcelDay(day)).toBe(false)
+  })
+
+  it("refuses a day or time Excel cannot hold as a date", () => {
+    expect(() => sheetXml(one({ day: "1900-02-28" }))).toThrow("Excel cannot hold the day")
+    expect(() => sheetXml(one({ time: "0001-01-01T00:00" }))).toThrow("Excel cannot hold the day")
   })
 
   it("refuses a day or time that is not written in full", () => {

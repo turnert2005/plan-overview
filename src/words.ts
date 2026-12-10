@@ -54,6 +54,13 @@ export function dayIn(time: number, timeZone: string): string {
   return new Date(wallTime(time, timeZone)).toISOString().slice(0, 10)
 }
 
+// The time a clock in the time zone shows, to the minute, as yyyy-mm-ddThh:mm, or nothing for a time
+// it cannot read: the time a workbook's cell holds, since Excel keeps no time zone.
+export function wallClock(iso: string, timeZone?: string): string {
+  const time = new Date(iso).getTime()
+  return Number.isNaN(time) ? "" : new Date(wallTime(time, timeZone)).toISOString().slice(0, 16)
+}
+
 // The short name of the time zone on a day, "CST" in en-US for America/Chicago in December, as it
 // stands at noon that day, since clocks change in the night. Noon in the zone is noon in UTC less the
 // zone's offset, and a second step takes the offset at that noon.
