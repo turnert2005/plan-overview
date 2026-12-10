@@ -61,6 +61,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 40 | Locks, waivers and linked Bugs | Scott, 2026-12-07, choosing all three of "Org defaults with a lock", "Waiver for unfixed Bugs" and "Warn on linked Bugs", which replaces decision 13 and decision 11 and settles the waiver that decision 37 and rule 110 left open. |
 | 41 | A second sandbox account | Scott, 2026-12-07, choosing "Add a second account": Scott adds one more Microsoft account to the sandbox at the lowest access level each check needs, for the checks that one account cannot run. |
 | 42 | The project's retest default | Scott, 2026-12-08, choosing "Recorded, no new scope": a project sets one ready-for-retest state for each plan with no exit criteria of its own, recorded as an entry in the Discussion of a plan's work item, where the latest such entry on any plan of the project decides, with no lock and no new scope. |
+| 43 | Report export | Scott, 2026-12-10, choosing "PDF report and Excel workbook": a PDF of every section through the browser's print dialog, and a one-click .xlsx workbook that the page writes with no library and no formula, while the button that prints the sign-off sheet stays. |
 
 Decisions 38 to 41 hold these parts, as Scott chose them on 2026-12-07.
 
@@ -148,6 +149,39 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | 8 | Since yesterday | The plan's results by completed date, and each Bug's state as of 24 hours ago. |
 | 9 | Builds and configurations | The build of each result and the configuration of each point. |
 | 10 | Sign-off | The sign-off entries on the record of the plan's work item. |
+
+## Export
+
+Decision 43 adds two buttons beside Refresh, and each exports the plan as the page last read it.
+
+| Button | What it makes |
+| --- | --- |
+| PDF report | The print dialog opens on a report of every section the plan shows, and the viewer picks Save as PDF. |
+| Excel workbook | One .xlsx file downloads at once, with one sheet for each table the page shows. |
+
+| Sheet | What each row holds |
+| --- | --- |
+| Summary | The plan, its project and organization, when the page read it, the verdict, the pass rate, the counts and each exit criterion with its result. |
+| Suites | A suite or requirement with its passed, failed, blocked, not run and not applicable points and its pass rate. |
+| Cases | A case with its suite, its counts and its pass rate across its runs. |
+| Bugs | A Bug with its severity, state, target date, assignee, whether it holds the go-live and the cases it fails. |
+| Retest queue | A point that waits for a retest, with its configuration, its Bugs and its owner. |
+| Blocked | A blocked point, with its configuration, what it waits on and who owns that. |
+| Linked work items | A work item linked to the plan, with its type, title and state. |
+| Since yesterday | An outcome or a Bug state that changed since the day before. |
+| Builds | A build with the counts of its latest results, when the plan has more than one build. |
+| Configurations | A configuration with its counts, when the plan has more than one configuration. |
+| Trend | A day's counts by outcome, when Analytics could be read. |
+| Sign-offs | A sign-off with its role, verdict, pass rate and time, and whether it stands. |
+
+- Each cell holds text, a number or a date and never a formula, so a title that starts with an equals sign stays text.
+- Each work item id links to the item in Azure DevOps.
+- Each sheet has a frozen header row with a filter, and the workbook leaves out the sheet of a section the plan does not show.
+- Each date is an Excel date in the viewer's time zone, as rule 136 says.
+- The page writes the file itself with no library, and the download needs no new scope.
+- The report lists every row of each list where the page shows the first few, except the cases, where it lists those not yet passed and the workbook lists them all.
+- The PDF report and the sign-off sheet share the print dialog, so the page marks which one it prints before the dialog opens and clears the mark after.
+- A file that leaves Azure DevOps holds the names of testers and of those who signed off, and the listing says that its permissions no longer guard it.
 
 ## Rules
 
@@ -350,6 +384,13 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 60 | Fix each Low finding of the review of 2026-12-07, or put it to Scott. | In progress: since 2026-12-08, 22 of the 23 Lows it fixes are done in code, as the notes say, with the live checks on dev copy 2.1.1 in the notes of 2026-12-09 and the rest waiting on the next dev copy. |
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which Scott runs. | Open. |
 | 62 | Let a project set one ready-for-retest state for each plan with no exit criteria of its own, as decision 42 rules. | Done 2026-12-08 in code and checked live on dev copy 2.1.0, while its release follows release 2. |
+| 63 | Plan the report export, as decision 43 rules. | Done 2026-12-10. |
+| 64 | Write an .xlsx workbook from sheets of rows in the page, with no library and no formula, test-first. | Open. |
+| 65 | Build the workbook's sheets from the overview, as the Export section lists them, test-first. | Open. |
+| 66 | Draw the PDF report of every section for print, beside the sign-off sheet, test-first. | Open. |
+| 67 | Add the two buttons beside Refresh, with the download and its file name, test-first. | Open. |
+| 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Open. |
+| 69 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both exports in Chrome, Edge and Firefox, Scott's check of the workbook in Excel and of Save as PDF, then the public version, each publish on Scott's word. | Open. |
 
 ## After 1.0.0
 
@@ -371,6 +412,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 - How long a plan with many runs takes to load, since each run's results are a separate read.
 - Who may write the extension's data storage in an organization, which Microsoft does not document.
 - Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
+- Whether a file the page makes downloads from the hub's frame in Chrome, Edge and Firefox, since on 2026-12-10 the frame had no sandbox flags.
 
 ## Progress notes
 
@@ -782,3 +824,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | Scott said to publish 2.1.0, and the public listing read back Valid at version 2.1.0. |
 | 2026-12-10 | Checkpoint 4 passed, because the package on the Marketplace and the hub.js it serves both match the hash of e4fbcc7. |
 | 2026-12-10 | On Scott's word the tag v2.1.0 was pushed at e028031, and GitHub then held only main and that tag. |
+| 2026-12-10 | Scott chose a PDF report through the print dialog and an .xlsx workbook, keeping the sign-off sheet, as decision 43 records. |
+| 2026-12-10 | The hub's frame on dev copy 2.1.3 had no sandbox flags, so no sandbox flag blocks a download or the print dialog from it. |
