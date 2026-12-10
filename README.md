@@ -92,6 +92,19 @@ It never publishes.
 
 An independent implementation by Scott Turner, MIT license.
 
+## Upgrading from 1.x
+
+Version 2.1.0 can change a plan's verdict in five cases.
+
+- A plan with no exit criteria of its own uses the stricter defaults, so an open Bug with no severity, a failed or blocked point, or an outcome waiting for review now keeps it from Go.
+- Exit criteria held in the extension's data storage with no entry in the Discussion of the plan's work item are ignored, and the page says so.
+- When the page cannot read that Discussion, or the latest exit criteria entry in it, it shows no verdict in place of a wrong one.
+- A run whose name starts with Roll-up is left out whenever other runs have a result for each of its points, even when the outcomes differ.
+- A Bug from another project counts as Closed or open by the state categories of its own project.
+
+A plan whose criteria were saved before 2.0 keeps them as saved, so only the last four cases apply to it.
+Sign-offs held in the extension's data storage with no entry in the Discussion are ignored as well, and the page counts them.
+
 ## Version History
 
 | Version | Date | Description |
