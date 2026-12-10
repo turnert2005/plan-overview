@@ -411,7 +411,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which Scott runs. | Open. |
 | 62 | Let a project set one ready-for-retest state for each plan with no exit criteria of its own, as decision 42 rules. | Done 2026-12-08 in code and checked live on dev copy 2.1.0, while its release follows release 2. |
 | 63 | Plan the report export, as decisions 43 and 44 rule. | Done 2026-12-10. |
-| 64 | Write a zip file in the page, and from it an .xlsx workbook of sheets of rows, with no library and no formula, test-first. | Open. |
+| 64 | Write a zip file in the page, and from it an .xlsx workbook of sheets of rows, with no library and no formula, test-first. | Done 2026-12-10 in commit c7d64d4. |
 | 65 | Build the workbook's sheets from the overview, as the Export section lists them, test-first. | Open. |
 | 66 | Write the Word report of every section from the overview, as the Export section rules, with no library, test-first. | Open. |
 | 67 | Add the two buttons beside Refresh, with the downloads and their file names, test-first. | Open. |
@@ -856,3 +856,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | Scott then judged the print dialog short of his documentation standard and chose route A, which decision 43 now records. |
 | 2026-12-10 | Scott ruled that text from Azure DevOps counts as verbatim, as decision 44 records. |
 | 2026-12-10 | The Verbatim style of his standard sets such text in Consolas, so each title, name and state in the report reads in that face. |
+| 2026-12-10 | Task 64 added a zip writer and a workbook writer with 47 tests, and a sample workbook opened in Excel 16 with no repair. |
+| 2026-12-10 | In that sample Excel showed a guarded "_x0041_" as written, a cell that starts with "=" as text, and each day, time and percent in its format. |
