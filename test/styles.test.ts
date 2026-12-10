@@ -103,3 +103,13 @@ describe("Windows high contrast", () => {
     expect(ruleIn(media("(forced-colors: active)"), ".po-chip").border).toBe("1px solid CanvasText")
   })
 })
+
+describe("the exit criteria editor", () => {
+  it("lets a criterion's choice grow past the 360 px cap of other selects, so its longest label is not cut", () => {
+    expect(rule(".po-row select")["max-width"]).toBe("100%")
+  })
+
+  it("lets a criterion's field narrow below its choice, so on a narrow page the choice fits the form", () => {
+    expect(rule(".po-row .po-field")["min-width"]).toBe("0")
+  })
+})

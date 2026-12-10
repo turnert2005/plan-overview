@@ -1024,8 +1024,15 @@ button[aria-disabled="true"] {
   gap: 8px 12px;
 }
 
+/* A criterion's choice is as wide as its longest label, past the cap on other selects, and narrows to
+   fit the form only on a page too narrow for it. */
 .po-row .po-field {
+  min-width: 0;
   margin-bottom: 8px;
+}
+
+.po-row select {
+  max-width: 100%;
 }
 
 .po-row button {
