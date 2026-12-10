@@ -34,7 +34,7 @@ Each list shows its first 10 and its count, with a button to the section that ha
 
 ![The Bugs the plan found, with the three that hold the go-live first, and a Bug its cases only test](images/screenshot-bugs-dark.png)
 
-![The builds, the configurations and a No go sign-off](images/screenshot-signoff-dark.png)
+![The builds, the configurations and a No go sign-off that replaced the same person's earlier one](images/screenshot-signoff-dark.png)
 
 Each suite, build and changed result links to its page in Azure DevOps.
 To mark a run as a roll-up, give it a name that starts with Roll-up, and the page leaves it out when other runs have each of its points.
