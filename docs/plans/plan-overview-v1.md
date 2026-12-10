@@ -202,9 +202,10 @@ Scott's document toolkit rebuilds the report from the workbook in his organizati
 
 - Each cell holds text, a number or a date and never a formula, so a title that starts with an equals sign stays text.
 - Text from Azure DevOps goes in exactly as Azure DevOps gives it, with each run of carriage returns made one line break, so the toolkit can prove the report's verbatim text against it.
-- Each work item id links to the item in Azure DevOps.
-- Each sheet has a frozen header row with a filter, and the workbook leaves out the sheet of a section the plan does not show.
+- Each work item's title links to the item in Azure DevOps, and its id stays a number.
+- Each sheet has a frozen header row, each sheet but Summary has a filter, and the workbook leaves out the sheet of a section the plan does not show.
 - Each date is an Excel date in the viewer's time zone, as rule 136 says.
+- A date Excel cannot hold stays as the text Azure DevOps gave, so a bad date cannot stop the export.
 - The toolkit reads the sheet names and column headings, so the layout number on the Summary sheet changes whenever they do.
 - The page writes the file itself with no library, and neither download needs a new scope.
 - A file that leaves Azure DevOps holds the names of testers and of those who signed off, and the listing says that its permissions no longer guard it.
@@ -412,7 +413,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 62 | Let a project set one ready-for-retest state for each plan with no exit criteria of its own, as decision 42 rules. | Done 2026-12-08 in code and checked live on dev copy 2.1.0, while its release follows release 2. |
 | 63 | Plan the report export, as decisions 43 and 44 rule. | Done 2026-12-10. |
 | 64 | Write a zip file in the page, and from it an .xlsx workbook of sheets of rows, with no library and no formula, test-first. | Done 2026-12-10 in commit c7d64d4. |
-| 65 | Build the workbook's sheets from the overview, as the Export section lists them, test-first. | Open. |
+| 65 | Build the workbook's sheets from the overview, as the Export section lists them, test-first. | Done 2026-12-10 in commit a20f045. |
 | 66 | Write the Word report of every section from the overview, as the Export section rules, with no library, test-first. | Open. |
 | 67 | Add the two buttons beside Refresh, with the downloads and their file names, test-first. | Open. |
 | 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Open. |
@@ -858,3 +859,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | The Verbatim style of his standard sets such text in Consolas, so each title, name and state in the report reads in that face. |
 | 2026-12-10 | Task 64 added a zip writer and a workbook writer with 47 tests, and a sample workbook opened in Excel 16 with no repair. |
 | 2026-12-10 | In that sample Excel showed a guarded "_x0041_" as written, a cell that starts with "=" as text, and each day, time and percent in its format. |
+| 2026-12-10 | Task 65 built the twelve sheets with 28 tests, and a sample workbook of them opened in Excel 16 with no repair. |
+| 2026-12-10 | In that sample each title linked to its item, a title written as a formula stayed text, and each time read in the sample's Chicago time. |
+| 2026-12-10 | Each id stays a number so it sorts and filters, and the title carries the link, so the Excel workbook section now says that. |
+| 2026-12-10 | The Summary sheet has no filter, because its rows are fields and values that nobody sorts. |
+| 2026-12-10 | Excel counts a 29 February 1900 that never was, so a date before 1 March 1900 stays text like any date Excel cannot hold. |
