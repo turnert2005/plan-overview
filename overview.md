@@ -82,7 +82,7 @@ The Bug state that puts a case in the retest queue is a setting, chosen from the
 By default it is their state in the Resolved category, and a Scrum or Basic project, which has none, sets one in the exit criteria.
 When the setting names no state the project has, the retest queue says why it stays empty.
 
-![The exit criteria editor with the two default criteria](images/screenshot-criteria-dark.png)
+![The exit criteria editor with the five default criteria](images/screenshot-criteria-dark.png)
 
 ## Light and dark
 
