@@ -168,15 +168,19 @@ Scott's document toolkit rebuilds the report from the workbook in his organizati
 - The page writes the file itself with no library, with the same zip writer as the workbook.
 - The layout follows the mechanics of Scott's authoring standard in neutral colors, with no organization's logo, palette or copyright line.
 - Each page is US Letter with 0.6 inch margins, in Arial, with 10 point body text and 9 point table text.
-- The cover holds the plan's name, a rule and a block that names the plan, its project and organization, who exported it, when the page read it and the extension's version.
+- The cover holds the plan's name, a rule and a block that names the plan, its project and organization, its iteration and owner, who exported it, when the page read it and the extension's version.
 - The cover has no running header and no page number.
 - Each later page has the report's title in its running header and its page number in the footer.
 - The report opens with the verdict, each exit criterion and what is needed, then gives the sections in the page's order.
 - Each heading keeps with the text after it, and Heading 1 to 3 give Word's navigation pane and the PDF's bookmarks.
 - Each table has horizontal rules only, a header row that repeats, right aligned numbers and columns sized to their content.
-- No table should cross a page, so each table holds together, and a long list splits into sub-tables of at most a set number of rows, by suite where it can, each with its own header.
+- A table wider than the page puts its headings on two lines before any cell wraps, and a number never wraps.
+- A part from one Heading 1 to the next turns the page landscape when a line of its table would still wrap onto three lines upright, as Scott's standard says.
+- The next part that fits upright turns the page back, and the running header, page number and margins carry through each turn.
+- No table should cross a page, so each table holds together, and a list too tall for one page splits into sub-tables of about even height, by suite where it can, each with its own header.
 - Text from Azure DevOps, such as a title, a name, a state or a note, is verbatim by decision 44.
-- Each piece of it sits in its own paragraph in the Verbatim style, in Consolas, exactly as Azure DevOps gives it.
+- Each piece of it sits in its own paragraph or cell in the Verbatim style, in Consolas, exactly as Azure DevOps gives it.
+- Where a sentence on the page holds such text, the report ends its own sentence with a colon and gives the text below it, as in "A Bug is ready for a retest in this state:".
 - The page's own words follow this repository's writing rules, with no em or en dash, one sentence per table cell and no contraction.
 - The trend shows as a table of days, with no chart.
 - The report lists every row of each list where the page shows the first few, except the cases, where it lists those not yet passed and the workbook lists them all.
@@ -414,7 +418,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 63 | Plan the report export, as decisions 43 and 44 rule. | Done 2026-12-10. |
 | 64 | Write a zip file in the page, and from it an .xlsx workbook of sheets of rows, with no library and no formula, test-first. | Done 2026-12-10 in commit c7d64d4. |
 | 65 | Build the workbook's sheets from the overview, as the Export section lists them, test-first. | Done 2026-12-10 in commit a20f045. |
-| 66 | Write the Word report of every section from the overview, as the Export section rules, with no library, test-first. | Open. |
+| 66 | Write the Word report of every section from the overview, as the Export section rules, with no library, test-first. | Done 2026-12-10 in commits 6a4edc6, a33333d and 1d29d4e. |
 | 67 | Add the two buttons beside Refresh, with the downloads and their file names, test-first. | Open. |
 | 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Open. |
 | 69 | Give Scott a prompt for the session that keeps his document toolkit, to rebuild the report from the workbook in his organization's brand and run his gate. | Open. |
@@ -864,3 +868,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | Each id stays a number so it sorts and filters, and the title carries the link, so the Excel workbook section now says that. |
 | 2026-12-10 | The Summary sheet has no filter, because its rows are fields and values that nobody sorts. |
 | 2026-12-10 | Excel counts a 29 February 1900 that never was, so a date before 1 March 1900 stays text like any date Excel cannot hold. |
+| 2026-12-10 | Task 66 wrote the Word report with 62 tests of the document writer and 25 of the report, and a sample opened in Word 16 with no repair. |
+| 2026-12-10 | The sample ran to 7 pages and 19 tables, each table on one page, with Heading 1 to 3 at outline levels 1 to 3 and Consolas for the Verbatim style. |
+| 2026-12-10 | Its Bugs table of ten columns left a Bug's title about 1,170 twips upright, so its part now turns landscape, where each title sits on one line. |
+| 2026-12-10 | A number column with a long heading kept that heading on one line and squeezed the titles, so each heading now wraps first. |
+| 2026-12-10 | Text right after a table sat on its closing rule, so it now has 240 twips of space above it. |
