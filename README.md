@@ -35,7 +35,14 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Reads | `src/reads.ts` | Reads every list page by page, a few reads at once, as slowly as Azure DevOps asks, while it keeps answering. |
 | Errors | `src/errors.ts` | Tells a document not saved yet from a lost save race and reads a message fit to show. |
 | Plan reads | `src/loading.ts` | Lets the read started last win, keeps the page when a read fails and offers Try again when the first read fails. |
-| Page | `src/hub.ts` | Reads the plan and its record, draws it, and records criteria changes and sign-offs on the plan's work item. |
+| Zip | `src/zip.ts` | Writes the zip archive that a Word report and an Excel workbook share, with every entry stored as is. |
+| Office XML | `src/ooxml.ts` | Holds the XML pieces that every Word and Excel file shares. |
+| Workbook | `src/xlsx.ts` | Writes an Excel workbook of sheets of rows, with no formula. |
+| Sheets | `src/sheets.ts` | Builds the workbook's sheets, one for each table the page shows. |
+| Word document | `src/docx.ts` | Writes a Word document of headings, paragraphs, verbatim text and tables sized to fit the page. |
+| Report | `src/report.ts` | Builds the Word report's cover and sections from the overview. |
+| Export | `src/exportFiles.ts` | Names each file and writes its bytes for the button that asks. |
+| Page | `src/hub.ts` | Reads the plan and its record, draws it, records criteria changes and sign-offs on the plan's work item, and downloads the exports. |
 | Preview | `src/preview.ts` | Draws the page with an invented plan, for a check on screen. |
 
 A team's exit criteria and sign-offs live on the record of the plan's work item, as entries in its Discussion, so Azure DevOps keeps who made each and when.
@@ -62,11 +69,16 @@ Or its first or second sentence opens with "Pending my review".
 The phrase in any other sentence marks nothing, so a comment that denies or clears review never counts.
 The band, the sign-off form and the printed sheet say how many outcomes have the phrase in a form that does not count, so a person reads those comments.
 
+**Word report** and **Excel workbook**, beside Refresh, download the plan as the page last read it.
+The page writes both files itself with no library, and the report uses neutral grays so a team can rebuild it in its own brand.
+Text from Azure DevOps goes into both exactly as given, so a tool that rebuilds the report from the workbook can check its text against it.
+The workbook's Summary sheet carries a layout number that changes whenever a sheet name or a column heading does.
+
 ## Local build
 
 ```bash
 npm install
-npm test           # the model, the go/no-go, every section, the drawing and the adapter
+npm test           # the model, the go/no-go, every section, the drawing, the exports and the adapter
 npm run typecheck
 npm run preview    # screenshots of static/preview.html in light and dark, to out/preview/
 npm run package    # tests, build, then a .vsix in out/

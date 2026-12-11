@@ -14,7 +14,7 @@ The publisher runs no server, and no data from the extension reaches the publish
 - It reads the plan's outcomes day by day from Analytics, to draw the trend.
 - It reads exit criteria and sign-offs that earlier versions stored in the extension's data, when a plan has them.
 - It searches the project's test plans for the entries that set the project's retest default, and reads the Discussion of each plan it needs.
-- It reads your name and id from Azure DevOps, to say who signs off.
+- It reads your name and id from Azure DevOps, to say who signs off and who exported a Word report.
 
 ## What it stores
 
@@ -27,7 +27,14 @@ The publisher runs no server, and no data from the extension reaches the publish
 - Those entries are part of the work item's history, so they stay when the extension is removed.
 - It stores your choice of view in the extension's data in Azure DevOps, for you alone.
 - It puts the plan's id and the open tab in the page's URL, so a link or a reload opens the same view.
-- It stores nothing in your browser and sets no cookies.
+- Apart from a file you export, it stores nothing in your browser and sets no cookies.
+
+## What you export
+
+- **Word report** and **Excel workbook** write a file of the plan in your browser, and your browser saves it with your downloads.
+- The extension keeps no copy of the file and sends it nowhere.
+- The file holds the names of testers, assignees and those who signed off, and the Word report names you as the one who exported it.
+- Once the file leaves Azure DevOps, Azure DevOps permissions no longer guard it, so share it as you would share the plan.
 
 ## What it sends
 

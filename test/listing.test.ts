@@ -34,6 +34,18 @@ describe("the listing", () => {
     expect(privacy).toContain("It sends no data anywhere else, and it has no telemetry.")
   })
 
+  // A Word report or an Excel workbook leaves Azure DevOps with the names it holds, so the listing and the
+  // statement say what it holds and that Azure DevOps permissions stop at the download.
+  it("says what an exported file holds and that Azure DevOps permissions no longer guard it", () => {
+    const privacy = read("PRIVACY.md")
+    expect(privacy).toContain("\n## What you export\n")
+    for (const text of [listing, privacy]) {
+      expect(text).toContain("holds the names of testers, assignees and those who signed off, and the Word report names you as the one who exported it.")
+      expect(text).toContain("Azure DevOps permissions no longer guard it")
+      expect(text).toMatch(/keeps no copy/)
+    }
+  })
+
   it("says how a team marks a run as a roll-up", () => {
     expect(listing).toContain("To mark a run as a roll-up, give it a name that starts with Roll-up, and the page leaves it out when other runs have each of its points.")
   })

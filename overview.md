@@ -49,6 +49,22 @@ The link keeps the plan and the tab, so a shared link opens the same plan on the
 Back and forward in the browser step through the tabs a viewer picked.
 The plan picker lists active plans first, and in a project with many plans a box finds one by name or id.
 
+## Export the plan
+
+Select **Word report** or **Excel workbook** beside **Refresh** to download the plan as the page last read it.
+The page writes each file in your browser, with no other service.
+
+- The **Word report** gives the verdict, each exit criterion and what is needed, then every section in the page's order, ready to share or to save as PDF from Word.
+- It lists every row of each list the page shortens, and the cases not yet passed.
+- Each table holds together on one page, a list too long for a page splits into tables that each have a header row, and a part whose table is too wide turns landscape.
+- The **Excel workbook** has one sheet for each table the page shows, with every case, a frozen header row and a filter on each sheet but Summary.
+- Each title links to its work item, each id stays a number, and each date is an Excel date in your time zone.
+- Neither file holds a formula or the plan's description.
+- Text from Azure DevOps, such as a title, a name or a state, appears exactly as Azure DevOps gives it.
+
+Each file is named for the plan and the day the page read it, as `test-plan-41-report-2026-12-03.docx`.
+**Print the sign-off sheet** under Sign-off still prints the sheet to sign.
+
 ## Set the exit criteria
 
 Select **Exit criteria** to set what the plan needs to go live.
@@ -109,6 +125,9 @@ The page follows your Azure DevOps theme.
 - Before it records a sign-off, it shows you what the entry will say.
 - Your later sign-off replaces your earlier one, and you can withdraw your own with a reason, which the Discussion also keeps.
 - It stores your choice of view for you alone.
+- A file you export goes only to your browser's downloads, and the extension keeps no copy.
+- That file holds the names of testers, assignees and those who signed off, and the Word report names you as the one who exported it.
+- Once a file leaves Azure DevOps, Azure DevOps permissions no longer guard it.
 - It sends no data anywhere else, and it has no telemetry.
 - It needs the scopes **Test management (read)**, **Work items (read and write)** and **Analytics (read)**.
 - It writes to work items only to add those Discussion entries to the plan's own work item.
