@@ -159,6 +159,12 @@ describe("the header", () => {
     )
   })
 
+  it("keeps the time read and the four buttons in one group, so a narrow header wraps them together", () => {
+    expect(page).toContain('<div class="po-head-tools"><span class="po-read" id="po-read-at" role="status"></span><button type="button" data-action="refresh">')
+    expect(page).toContain('<button type="button" data-action="edit">Exit criteria</button></div></header>')
+    expect(page).not.toContain("po-spacer")
+  })
+
   it("shows a failed read again first, above the notes, as an alert", () => {
     const html = draw(samplePlan(), { alert: "Test Plan Overview could not read the plan again: <timeout>.", notes: ["A note."] })
     expect(html).toContain('<p class="po-errors" role="alert">Test Plan Overview could not read the plan again: &lt;timeout&gt;.</p>')

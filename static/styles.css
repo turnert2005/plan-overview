@@ -163,8 +163,14 @@ textarea {
   font-weight: 600;
 }
 
-.po-spacer {
-  flex: 1;
+/* The time read and the buttons keep to the right, and wrap onto a line of their own together when the
+   header has no room for them beside the plan. */
+.po-head-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-left: auto;
 }
 
 .po-find {

@@ -302,12 +302,11 @@ function headerHtml(d: Draw): string {
     `${find}<select id="po-plan" data-plan aria-label="Test plan">${planOptionsHtml(v.plans, plan, query)}</select>` +
     (v.projectUrl ? link(`${v.projectUrl}${PATHS.plan(plan.id)}`, "Open in Test Plans") : "") +
     `<div class="po-toggle" role="group" aria-label="Layout">${layout("page", "One page")}${layout("tabs", "Tabs")}</div>` +
-    `<span class="po-spacer"></span>` +
-    `<span class="po-read" id="po-read-at" role="status">${v.readAt ? `As of ${esc(timeWords(v.readAt, d.locale, v.timeZone))}` : ""}</span>` +
+    `<div class="po-head-tools"><span class="po-read" id="po-read-at" role="status">${v.readAt ? `As of ${esc(timeWords(v.readAt, d.locale, v.timeZone))}` : ""}</span>` +
     `<button type="button" data-action="refresh">Refresh</button>` +
     `<button type="button" data-action="export-report" title="Download a .docx file of the plan as the page last read it">Word report</button>` +
     `<button type="button" data-action="export-workbook" title="Download an .xlsx file of the plan as the page last read it">Excel workbook</button>` +
-    `<button type="button" data-action="edit">Exit criteria</button></header>`
+    `<button type="button" data-action="edit">Exit criteria</button></div></header>`
 }
 
 // ---- The go/no-go ----
