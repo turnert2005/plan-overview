@@ -214,7 +214,7 @@ const daysPast = (plan: PlanInfo, today: string) => (plan.endDate ? Math.max(0, 
 
 // "Mon 11/23 to Fri 12/11 CST, 8 days left." On the screen a chip beside the verdict counts the days
 // past the end, so with a chip the line gives only the dates, as it does for a closed plan.
-function datesWords(plan: PlanInfo, today: string, locale: string, timeZone: string | undefined, chip = false): string {
+export function datesWords(plan: PlanInfo, today: string, locale: string, timeZone: string | undefined, chip = false): string {
   const { startDate: start, endDate: end } = plan
   if (!start && !end) return "The plan has no start or end date."
   if (!end) return `From ${zonedDayWords(start!, locale, timeZone)}, with no end date.`
@@ -381,7 +381,7 @@ function idsWords(ids: readonly number[], drawId: (id: number) => string): strin
 
 // The work items this plan names that the page could not read, each drawn by the function given, as
 // two sentences, or nothing when it read every one. Any of them may be a Bug the verdict leaves out.
-function unreadWords(ids: readonly number[] | undefined, drawId: (id: number) => string): string {
+export function unreadWords(ids: readonly number[] | undefined, drawId: (id: number) => string): string {
   if (!ids?.length) return ""
   if (ids.length === 1) {
     return `The page could not read work item ${drawId(ids[0])}, which this plan names, so the verdict may leave out a Bug. ` +
