@@ -3,6 +3,7 @@
 // Text from Azure DevOps is kept exactly as given: each run of carriage returns becomes one line break,
 // characters XML cannot carry are dropped, and an underscore Excel would read as an escape is guarded.
 // Pure: no SDK, no DOM, no clock.
+import { HEAD, PACKAGE_REL, REL, coreXml, escapeXml as escape, xmlText } from "./ooxml"
 import { utf8, zip, type ZipEntry } from "./zip"
 
 // A cell: empty, text, a number, a whole percent, a day ("2026-12-10"), a wall time ("2026-12-10T15:30") or a link.
@@ -35,9 +36,6 @@ export interface WorkbookProps {
 }
 
 const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
-const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-const PACKAGE_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
-const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 
 // The cell styles in styles.xml, by their index.
 const STYLE = { header: 1, day: 2, time: 3, percent: 4, link: 5, wrap: 6 }
@@ -59,7 +57,7 @@ export function workbook(sheets: readonly Sheet[], props: WorkbookProps): Uint8A
       `<Relationship Id="rId2" Type="${PACKAGE_REL}/metadata/core-properties" Target="docProps/core.xml"/>` +
       `</Relationships>`,
   )
-  add("docProps/core.xml", core(props))
+  add("docProps/core.xml", coreXml(props.title, props.created))
   add("xl/workbook.xml", book(sheets))
   add(
     "xl/_rels/workbook.xml.rels",
@@ -108,19 +106,6 @@ function contentTypes(count: number): string {
     override("/xl/styles.xml", `${office}.styles+xml`) +
     override("/docProps/core.xml", "application/vnd.openxmlformats-package.core-properties+xml") +
     `</Types>`
-  )
-}
-
-// The file's title and when it was made; never who made it, since the file may travel.
-function core(props: WorkbookProps): string {
-  const created = props.created.toISOString().replace(/\.\d{3}Z$/, "Z")
-  return (
-    `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties"` +
-    ` xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/"` +
-    ` xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">` +
-    `<dc:title>${escape(clean(props.title))}</dc:title>` +
-    `<dcterms:created xsi:type="dcterms:W3CDTF">${created}</dcterms:created>` +
-    `</cp:coreProperties>`
   )
 }
 
@@ -252,9 +237,9 @@ function longestLine(text: string): number {
   return Math.max(...clean(text).split("\n").map((line) => line.length))
 }
 
-// Text as Excel will hold it: each carriage return run one line break, no character XML cannot carry, and at most a cell's limit.
+// Text as Excel will hold it: as XML can carry it, and at most a cell's limit.
 function clean(text: string): string {
-  let out = text.replace(/\r+\n?/g, "\n").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]|[\ud800-\udfff]/gu, "")
+  let out = xmlText(text)
   if (out.length > CELL_LIMIT) {
     out = out.slice(0, CELL_LIMIT)
     if (/[\ud800-\udbff]$/.test(out)) out = out.slice(0, -1)
@@ -265,11 +250,6 @@ function clean(text: string): string {
 // Excel reads "_x0041_" in a cell as the character it names; "_x005F_" keeps the underscore.
 function guard(text: string): string {
   return text.replace(/_(x[0-9A-Fa-f]{4}_)/g, "_x005F_$1")
-}
-
-// Every attribute here is in double quotes, so an apostrophe needs no escape.
-function escape(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
 
 // A column's letters from its index: 0 is A, 26 is AA.
