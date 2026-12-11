@@ -160,6 +160,8 @@ Decision 43 adds two buttons beside Refresh, and each exports the plan as the pa
 | Word report | One .docx file downloads at once, with every section the plan shows, laid out by the rules below. |
 | Excel workbook | One .xlsx file downloads at once, with one sheet for each table the page shows. |
 
+Each file is named for the plan and the day the page read it on the viewer's clock, as `test-plan-41-report-2026-12-03.docx` and `test-plan-41-workbook-2026-12-03.xlsx`.
+A file the page cannot write is said in the page's alert, which stays until a read or an export succeeds.
 The viewer saves the Word report as PDF from Word, and the button that prints the sign-off sheet stays as it is.
 Scott's document toolkit rebuilds the report from the workbook in his organization's own brand and runs his document gate on it, so the workbook is the hand-off between the two.
 
@@ -419,7 +421,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 64 | Write a zip file in the page, and from it an .xlsx workbook of sheets of rows, with no library and no formula, test-first. | Done 2026-12-10 in commit c7d64d4. |
 | 65 | Build the workbook's sheets from the overview, as the Export section lists them, test-first. | Done 2026-12-10 in commit a20f045. |
 | 66 | Write the Word report of every section from the overview, as the Export section rules, with no library, test-first. | Done 2026-12-10 in commits 6a4edc6, a33333d and 1d29d4e. |
-| 67 | Add the two buttons beside Refresh, with the downloads and their file names, test-first. | Open. |
+| 67 | Add the two buttons beside Refresh, with the downloads and their file names, test-first. | Done 2026-12-10 in commit 635023e. |
 | 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Open. |
 | 69 | Give Scott a prompt for the session that keeps his document toolkit, to rebuild the report from the workbook in his organization's brand and run his gate. | Open. |
 | 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, Scott's check of the report in Word and of the workbook in Excel, then the public version, each publish on Scott's word. | Open. |
@@ -873,3 +875,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | Its Bugs table of ten columns left a Bug's title about 1,170 twips upright, so its part now turns landscape, where each title sits on one line. |
 | 2026-12-10 | A number column with a long heading kept that heading on one line and squeezed the titles, so each heading now wraps first. |
 | 2026-12-10 | Text right after a table sat on its closing rule, so it now has 240 twips of space above it. |
+| 2026-12-10 | Task 67 added the two buttons with 8 tests, and 758 tests pass. |
+| 2026-12-10 | A file's name takes its day from when the page read the plan, not from when the viewer made the file, so it matches the page's "As of" time. |
