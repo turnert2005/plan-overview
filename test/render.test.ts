@@ -150,6 +150,15 @@ describe("the header", () => {
     expect(page).toContain('<span class="po-read" id="po-read-at" role="status"></span>')
   })
 
+  it("offers the Word report and the Excel workbook beside Refresh, each of the plan as last read", () => {
+    expect(page).toContain(
+      '<button type="button" data-action="refresh">Refresh</button>' +
+      '<button type="button" data-action="export-report" title="Download a .docx file of the plan as the page last read it">Word report</button>' +
+      '<button type="button" data-action="export-workbook" title="Download an .xlsx file of the plan as the page last read it">Excel workbook</button>' +
+      '<button type="button" data-action="edit">Exit criteria</button>',
+    )
+  })
+
   it("shows a failed read again first, above the notes, as an alert", () => {
     const html = draw(samplePlan(), { alert: "Test Plan Overview could not read the plan again: <timeout>.", notes: ["A note."] })
     expect(html).toContain('<p class="po-errors" role="alert">Test Plan Overview could not read the plan again: &lt;timeout&gt;.</p>')

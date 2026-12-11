@@ -44,7 +44,7 @@ const CELL_LIMIT = 32767
 const MIN_WIDTH = 8
 const MAX_WIDTH = 60
 
-export function workbook(sheets: readonly Sheet[], props: WorkbookProps): Uint8Array {
+export function workbook(sheets: readonly Sheet[], props: WorkbookProps): Uint8Array<ArrayBuffer> {
   if (sheets.length === 0) throw new Error("A workbook needs at least one sheet.")
   checkNames(sheets)
   const entries: ZipEntry[] = []

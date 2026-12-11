@@ -305,6 +305,8 @@ function headerHtml(d: Draw): string {
     `<span class="po-spacer"></span>` +
     `<span class="po-read" id="po-read-at" role="status">${v.readAt ? `As of ${esc(timeWords(v.readAt, d.locale, v.timeZone))}` : ""}</span>` +
     `<button type="button" data-action="refresh">Refresh</button>` +
+    `<button type="button" data-action="export-report" title="Download a .docx file of the plan as the page last read it">Word report</button>` +
+    `<button type="button" data-action="export-workbook" title="Download an .xlsx file of the plan as the page last read it">Excel workbook</button>` +
     `<button type="button" data-action="edit">Exit criteria</button></header>`
 }
 

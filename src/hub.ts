@@ -24,7 +24,8 @@ import { criteriaEntry, historyPatch, retestDefaultEntry, signoffEntry, withdraw
 import {
   defaultWords, draftAfterDefault, draftOf, editorHtml, FIRST_FIELD, readDefaultDraft, readDraft, readyStateFrom, retestDefaultHtml, settingsOf, type CriteriaDraft,
 } from "./editor"
-import { isMissing, messageOf } from "./errors"
+import { isMissing, messageOf, writeFailureWords } from "./errors"
+import { exportFile, type ExportFile, type ExportKind } from "./exportFiles"
 import { fitChart } from "./fit"
 import { defaultsFor, type PlanSettings } from "./gonogo"
 import { pickerPace, planLoads } from "./loading"
@@ -122,6 +123,8 @@ let planFind = ""
 const opened = new Set<string>()
 // Why the last read failed while the page kept what it read before, until a read succeeds.
 let readProblem: string | undefined
+// Why the last export failed, until a read or an export succeeds.
+let exportProblem: string | undefined
 let saving = false
 
 // Shows one sentence in place of the page, and a way to try again when a read failed.
@@ -591,6 +594,7 @@ const plans = planLoads<Loaded>((requested, onRun) => whileAnswering(readPlan(re
   show: (data, again, focus) => {
     loaded = data
     readProblem = undefined
+    exportProblem = undefined
     draw(focus, again)
   },
   keep: (problem, again, focus) => {
@@ -626,7 +630,7 @@ function view(data: Loaded): PageView {
     sinceAll,
     open: [...opened],
     readAt: data.readAt,
-    alert: readProblem,
+    alert: readProblem ?? exportProblem,
     retestDefault: set ? { by: set.by, at: set.at } : undefined,
   }
 }
@@ -996,6 +1000,34 @@ function showCases(outcome: CaseFilter["outcome"]): void {
   filter?.focus({ preventScroll: true })
 }
 
+// Writes the Word report or the Excel workbook of the plan as the page last read it, and hands the file
+// to the browser to download. A file the page cannot write is said in the page's alert.
+function exportPlan(kind: ExportKind): void {
+  if (!loaded || !current) return
+  try {
+    download(exportFile(kind, current, view(loaded), SDK.getExtensionContext().version, new Date()))
+    if (exportProblem === undefined) return
+    exportProblem = undefined
+  } catch (error) {
+    exportProblem = writeFailureWords(error, kind === "report" ? "the Word report" : "the Excel workbook")
+  }
+  draw(`[data-action="export-${kind}"]`, true)
+}
+
+// Hands a file to the browser to download under its own name.
+function download(file: ExportFile): void {
+  const url = URL.createObjectURL(new Blob([file.bytes], { type: file.type }))
+  const link = document.createElement("a")
+  link.href = url
+  link.download = file.name
+  link.hidden = true
+  document.body.append(link)
+  link.click()
+  link.remove()
+  // The browser holds the file once its download starts; a minute leaves room for a slow start.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 function onClick(event: MouseEvent): void {
   const button = (event.target as HTMLElement).closest("button")
   if (button?.dataset.action === "retry") {
@@ -1022,6 +1054,8 @@ function onClick(event: MouseEvent): void {
   } else if (action === "refresh") {
     if (plans.isReading()) return
     void plans.load(loaded.facts.plan.id, '[data-action="refresh"]')
+  } else if (action === "export-report" || action === "export-workbook") {
+    exportPlan(action === "export-report" ? "report" : "workbook")
   } else if (action === "edit") {
     criteriaDraft = undefined
     drawEditor(draftOf(loaded.settings))

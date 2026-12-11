@@ -42,7 +42,7 @@ const LOCAL = 30
 const CENTRAL = 46
 const END = 22
 
-export function zip(entries: readonly ZipEntry[]): Uint8Array {
+export function zip(entries: readonly ZipEntry[]): Uint8Array<ArrayBuffer> {
   const seen = new Set<string>()
   const names = entries.map((e) => {
     if (e.name === "" || e.name.startsWith("/") || e.name.includes("\\")) {

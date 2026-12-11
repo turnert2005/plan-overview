@@ -71,3 +71,8 @@ export function readFailureWords(error: unknown, what: "the plan" | "the plan ag
   }
   return `Test Plan Overview could not read ${what}: ${asSentence(messageOf(error))}`
 }
+
+// Why the page could not write a file the viewer asked for, in words fit to show.
+export function writeFailureWords(error: unknown, what: "the Word report" | "the Excel workbook"): string {
+  return `Test Plan Overview could not write ${what}: ${asSentence(messageOf(error))}`
+}

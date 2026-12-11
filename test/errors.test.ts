@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { isConflict, isDenied, isMissing, messageOf, readFailureWords } from "../src/errors"
+import { isConflict, isDenied, isMissing, messageOf, readFailureWords, writeFailureWords } from "../src/errors"
 
 // What the SDK's REST client throws: an Error carrying the status and the server's error.
 function restError(status: number, typeKey: string, message: string): Error {
@@ -101,6 +101,13 @@ describe("the words for a failed read of the plan", () => {
   it("says what Azure DevOps said otherwise, as a sentence", () => {
     expect(readFailureWords(new Error("Azure DevOps has not answered for 60 seconds."), "the plan again")).toBe("Test Plan Overview could not read the plan again: Azure DevOps has not answered for 60 seconds.")
     expect(readFailureWords(restError(500, "", "Internal error"), "the plan you chose")).toBe("Test Plan Overview could not read the plan you chose: Internal error.")
+  })
+})
+
+describe("the words for an export that failed", () => {
+  it("names the file the page could not write and why, as a sentence", () => {
+    expect(writeFailureWords(new Error("A table needs at least one column"), "the Word report")).toBe("Test Plan Overview could not write the Word report: A table needs at least one column.")
+    expect(writeFailureWords(new Error("A workbook needs at least one sheet."), "the Excel workbook")).toBe("Test Plan Overview could not write the Excel workbook: A workbook needs at least one sheet.")
   })
 })
 

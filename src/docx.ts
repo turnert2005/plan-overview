@@ -94,7 +94,7 @@ class Links {
   }
 }
 
-export function wordDocument(cover: Cover, blocks: readonly Block[], props: DocumentProps): Uint8Array {
+export function wordDocument(cover: Cover, blocks: readonly Block[], props: DocumentProps): Uint8Array<ArrayBuffer> {
   const links = new Links()
   const document =
     `<w:document xmlns:w="${W}" xmlns:r="${REL}"><w:body>` +
