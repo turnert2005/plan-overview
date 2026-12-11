@@ -423,7 +423,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 66 | Write the Word report of every section from the overview, as the Export section rules, with no library, test-first. | Done 2026-12-10 in commits 6a4edc6, a33333d and 1d29d4e. |
 | 67 | Add the two buttons beside Refresh, with the downloads and their file names, test-first. | Done 2026-12-10 in commit 635023e. |
 | 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Done 2026-12-10 in commits 2b9be38 and 512a77e. |
-| 69 | Give Scott a prompt for the session that keeps his document toolkit, to rebuild the report from the workbook in his organization's brand and run his gate. | Open. |
+| 69 | Give Scott a prompt for the session that keeps his document toolkit, to rebuild the report from the workbook in his organization's brand and run his gate. | Done 2026-12-10 in chat. |
 | 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, Scott's check of the report in Word and of the workbook in Excel, then the public version, each publish on Scott's word. | Open. |
 
 ## After 1.0.0
@@ -884,3 +884,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | In Chrome on dev copy 2.2.0 both buttons downloaded from the hub's frame, as test-plan-22-report-2026-12-10.docx and test-plan-22-workbook-2026-12-10.xlsx, with no alert. |
 | 2026-12-10 | Each file opened as a zip whose parts were all well formed and typed, and the report named extension version 2.2.0. |
 | 2026-12-10 | The Summary screenshot was retaken from dev copy 2.2.0 with the view's save blocked, and its alt text now names the two buttons. |
+| 2026-12-10 | Task 69 gave Scott a prompt with the workbook's sheets, headings, cells and verbatim columns, and each heading in it matched a workbook from dev copy 2.2.0. |
+| 2026-12-10 | The page's Word report says seven things the workbook does not hold, such as the forecast, the ready-for-retest state and who exported the file. |
+| 2026-12-10 | The prompt tells the toolkit to leave those out and to name any its report needs, so the workbook can add them. |
