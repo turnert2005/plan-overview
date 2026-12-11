@@ -5,7 +5,7 @@ It does not say whether the plan can go live, or what it still needs before it c
 Test Plan Overview adds a **Test Plan Overview** page to the Test Plans group that answers both for one plan at a time.
 It runs on Azure DevOps Services only, not on Azure DevOps Server.
 
-![The Summary of a sample plan in the dark theme: the No go verdict band, the two unmet criteria and the What is needed band](images/screenshot-dark.png)
+![The Summary of a sample plan in the dark theme: the Word report and Excel workbook buttons, the No go verdict band, the two unmet criteria and the What is needed band](images/screenshot-dark.png)
 
 ## What it shows
 
