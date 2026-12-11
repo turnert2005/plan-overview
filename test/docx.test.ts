@@ -2,7 +2,7 @@
 // Azure DevOps kept verbatim in its own style, links, and tables with horizontal rules only that size to
 // their content, hold together and split when they are taller than a page.
 import { describe, expect, it } from "vitest"
-import { MEASURE, textWidth, wordDocument, type Block, type Cover, type DocCell, type DocTable } from "../src/docx"
+import { MEASURE, textWidth, WIDE_MEASURE, wordDocument, type Block, type Cover, type DocCell, type DocTable } from "../src/docx"
 import { entry, unzip } from "./unzip"
 import { expectWellFormed } from "./xml"
 
@@ -229,6 +229,22 @@ describe("headings and paragraphs", () => {
     expect(content([{ paragraph: "One." }, { verbatim: "two\nthree" }, { paragraph: "Four." }])).not.toContain("<w:keepNext/>")
   })
 
+  it("leaves space above the text after a table, so it never sits on the table's closing rule", () => {
+    const below = (blocks: Block[]) => {
+      const xml = content(blocks)
+      return xml.slice(xml.lastIndexOf("</w:tbl>") + "</w:tbl>".length).split("<w:p>").slice(1)
+    }
+    const SPACE = '<w:spacing w:before="240"/>'
+    const said = below([table(["Id"], [[1]]), { paragraph: "Each exit criterion." }, { paragraph: "And more." }])
+    expect(said[0]).toMatch(/^<w:pPr><w:spacing w:before="240"\/><\/w:pPr>/)
+    expect(said[1]).not.toContain(SPACE)
+    const quoted = below([table(["Id"], [[1]]), { verbatim: "Resolved\nActive" }])
+    expect(quoted[0]).toMatch(/^<w:pPr><w:pStyle w:val="Verbatim"\/><w:spacing w:before="240"\/><\/w:pPr>/)
+    expect(quoted[1]).not.toContain(SPACE)
+    expect(below([table(["Id"], [[1]]), { heading: 2, text: "Blocked cases" }])[0]).not.toContain(SPACE)
+    expect(content([{ paragraph: "One." }, { verbatim: "two" }, { paragraph: "Three." }])).not.toContain(SPACE)
+  })
+
   it("writes a paragraph's parts with bold and links", () => {
     const doc = content([{ paragraph: ["Verdict: ", { text: "No go", bold: true }, ". See ", { text: "the plan", url: "https://example.test/plan" }, "."] }])
     expect(textOf(doc)).toBe("Verdict: No go. See the plan.")
@@ -365,13 +381,42 @@ describe("a table wider than the page", () => {
   const long = "Pay by card with a saved card when the shopper has two cards and the first one has expired last month"
   const [t] = tables(body([table(["Case id", "Case", "Passed", "Failed"], [[103, { verbatim: long }, 2, 1], [104, { verbatim: "Short" }, 0, 0]])]))
 
-  it("fills the measure exactly and wraps only the text, keeping each number column at its own width", () => {
+  it("fills the measure exactly, putting each heading on two lines before any text wraps, and never wraps a number", () => {
     const widths = widthsOf(t)
     expect(widths.reduce((a, b) => a + b, 0)).toBe(MEASURE)
+    // "Case id" goes onto two lines, as wide as "Case"; "Passed" and "Failed" are one word each and keep their width.
+    expect(widths[0]).toBe(Math.ceil(textWidth("Case", "bold", 18)) + 100 + 80 + 220)
     const [, narrow] = tables(body([table(["Case id", "Case", "Passed", "Failed"], [[103, { verbatim: "Short" }, 2, 1], [104, { verbatim: "Short" }, 0, 0]]), { heading: 2, text: "x" }, table(["Case id", "Case", "Passed", "Failed"], [[103, { verbatim: "Short" }, 2, 1]])]))
-    expect(widthsOf(narrow)[0]).toBe(widths[0])
     expect(widths[2]).toBe(widthsOf(narrow)[2])
+    expect(widths[3]).toBe(widthsOf(narrow)[3])
     expect(widths[1]).toBeLessThan(Math.ceil(textWidth(long, "consolas", 16)))
+  })
+})
+
+describe("a table a little wider than the page", () => {
+  const room = 100 + 80 + 220
+  const one = (heading: string) => Math.ceil(textWidth(heading, "bold", 18)) + room
+  const id = Math.ceil(textWidth("201", "regular", 18)) + room
+  // Each heading on two lines, cut where the longer part is shortest.
+  const two = { na: one("applicable"), cases: one("Cases failed") }
+  const title = Array(14).fill("word").join(" ")
+  const bug = Math.ceil(textWidth(title, "consolas", 16)) + room
+  const [t] = tables(body([table(["Id", "Bug", "Not applicable", "Cases failed or blocked"], [[201, { verbatim: title }, 0, 2]])]))
+
+  it("is too wide with every heading on one line, and has room to spare with each on two", () => {
+    expect(id + bug + one("Not applicable") + one("Cases failed or blocked")).toBeGreaterThan(MEASURE)
+    const spare = MEASURE - (id + bug + two.na + two.cases)
+    expect(spare).toBeGreaterThanOrEqual(one("Not applicable") - two.na)
+    expect(spare).toBeLessThan(one("Not applicable") - two.na + one("Cases failed or blocked") - two.cases)
+  })
+
+  it("keeps the text on one line and puts back on one line the headings the room allows, the cheapest first", () => {
+    const widths = widthsOf(t)
+    expect(widths.reduce((a, b) => a + b, 0)).toBe(MEASURE)
+    expect(widths[0]).toBe(id)
+    expect(widths[1]).toBeGreaterThanOrEqual(bug)
+    expect(widths[2]).toBe(one("Not applicable"))
+    expect(widths[3]).toBe(two.cases)
   })
 })
 
@@ -443,6 +488,98 @@ describe("a table taller than a page", () => {
     const tall = Array.from({ length: 60 }, (_, i): DocCell[] => [i + 1, { verbatim: "one\ntwo\nthree\nfour" }, 1])
     const tallParts = tables(body([table(["Case id", "Case", "Passed"], tall)]))
     expect(Math.max(...tallParts.map(p => rowsOf(p).length))).toBeLessThan(rowsOf(parts[0]).length / 2)
+  })
+})
+
+describe("a part too wide to read upright", () => {
+  const UPRIGHT = '<w:pgSz w:w="12240" w:h="15840"/>'
+  const SIDEWAYS = '<w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/>'
+  const TINY = '<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>'
+  const title = "Card payment declined for a valid card"
+  // Upright, ten columns leave the title a column so narrow that it wraps onto five lines.
+  const BUGS = table(
+    ["Id", "Bug", "Severity", "State", "Assigned to", "Target date", "Go-live", "Cases failed or blocked", "Case ids", "Parent id"],
+    [[201, { verbatim: title }, 2, { verbatim: "Resolved" }, { verbatim: "Developer A" }, "Tue 12/8 UTC", "Holds", 2, "103, 109", 303]],
+  )
+  const sectionsOf = (xml: string) => [...xml.matchAll(/<w:sectPr>(.*?)<\/w:sectPr>/g)].map(m => m[1])
+  const turns = (xml: string) => sectionsOf(xml).map(s => (s.includes(SIDEWAYS) ? "landscape" : s.includes(UPRIGHT) ? "upright" : "neither"))
+  const at = (xml: string, text: string) => xml.indexOf(`<w:t xml:space="preserve">${text}</w:t>`)
+  const doc = body([
+    { heading: 1, text: "Go/no-go" },
+    { paragraph: "Upright." },
+    { heading: 1, text: "Bugs" },
+    { paragraph: "Wide." },
+    BUGS,
+    { heading: 2, text: "Under test" },
+    { paragraph: "Still wide." },
+    { heading: 1, text: "Sign-off" },
+    { paragraph: "Upright again." },
+  ])
+  const sections = sectionsOf(doc)
+
+  it("turns the page landscape from the Heading 1 over the table to the next Heading 1, and back", () => {
+    expect(turns(doc)).toEqual(["upright", "landscape", "upright"])
+    const ends = [...doc.matchAll(/<w:sectPr>/g)].map(m => m.index ?? -1)
+    expect(ends[0]).toBeGreaterThan(at(doc, "Upright."))
+    expect(ends[0]).toBeLessThan(at(doc, "Bugs"))
+    expect(ends[1]).toBeGreaterThan(at(doc, "Still wide."))
+    expect(ends[1]).toBeLessThan(at(doc, "Sign-off"))
+  })
+
+  it("ends each section but the last in a paragraph too small to push a page of its own", () => {
+    const carriers = doc.split("<w:p>").slice(1).map(p => p.slice(0, p.indexOf("</w:p>"))).filter(p => p.includes("<w:sectPr>"))
+    expect(carriers).toHaveLength(2)
+    for (const c of carriers) {
+      expect(c.startsWith(`<w:pPr>${TINY}<w:sectPr>`)).toBe(true)
+      expect(c.endsWith("</w:sectPr></w:pPr>")).toBe(true)
+    }
+    expect(doc.endsWith("</w:sectPr></w:body></w:document>")).toBe(true)
+  })
+
+  it("keeps the running header, the page number and the margins on every page after the cover", () => {
+    expect(sections[0]).toContain("<w:titlePg/>")
+    for (const s of sections.slice(1)) {
+      expect(s).toContain('<w:headerReference w:type="default" r:id="rId3"/>')
+      expect(s).toContain('<w:footerReference w:type="default" r:id="rId5"/>')
+      expect(s).not.toContain('w:type="first"')
+      expect(s).not.toContain("titlePg")
+      expect(s).toContain('<w:pgMar w:top="864" w:right="864" w:bottom="864" w:left="864" w:header="504" w:footer="504" w:gutter="0"/>')
+    }
+  })
+
+  it("starts each turn on a new page through the section break alone", () => {
+    expect(doc.match(/<w:pageBreakBefore\/>/g)).toHaveLength(1)
+  })
+
+  it("sizes the table to the landscape measure, with the title on one line", () => {
+    const widths = widthsOf(tables(doc)[0])
+    const total = widths.reduce((a, b) => a + b, 0)
+    expect(total).toBeGreaterThan(MEASURE)
+    expect(total).toBeLessThanOrEqual(WIDE_MEASURE)
+    expect(widths[1]).toBeGreaterThanOrEqual(Math.ceil(textWidth(title, "consolas", 16)) + 100 + 80 + 220)
+  })
+
+  it("puts a landscape first part straight after the cover", () => {
+    const first = body([{ heading: 1, text: "Bugs" }, BUGS])
+    expect(turns(first)).toEqual(["upright", "landscape"])
+    expect(sectionsOf(first)[0]).toContain("<w:titlePg/>")
+    expect(first.indexOf("<w:sectPr>")).toBeLessThan(at(first, "Bugs"))
+    expect(first).not.toContain("<w:pageBreakBefore/>")
+  })
+
+  it("keeps the page upright when each line of a table wraps onto two lines at most", () => {
+    const long = "Pay by card with a saved card when the shopper has two cards and the first one has expired last month"
+    const upright = body([LEAD, table(["Case id", "Case", "Passed", "Failed"], [[103, { verbatim: long }, 2, 1]])])
+    expect(turns(upright)).toEqual(["upright"])
+    expect(upright).not.toContain("landscape")
+  })
+
+  it("splits a long table on a landscape page into shorter sub-tables", () => {
+    const rows = Array.from({ length: 200 }, (_, i): DocCell[] => [i + 1, { verbatim: `Case ${i + 1}` }, 1])
+    const xml = body([LEAD, { heading: 1, text: "Bugs" }, BUGS, table(["Case id", "Case", "Passed"], rows)])
+    const parts = tables(xml).filter(t => textOf(rowsOf(t)[0]) === "Case idCasePassed")
+    for (const part of parts) expect(rowsOf(part).length).toBeLessThanOrEqual(25)
+    expect(rowsOf(parts[0]).length).toBeGreaterThan(18)
   })
 })
 

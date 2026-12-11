@@ -1,7 +1,8 @@
 // Writes a Word document with no library: a cover with a document control block, then headings, paragraphs,
 // text from Azure DevOps kept verbatim in a style of its own, and tables with horizontal rules only.
 // A table sizes its columns to their content, holds together on one page, and splits into sub-tables,
-// each with its own header row, when it is taller than a page.
+// each with its own header row, when it is taller than a page. A part whose table is too wide to read
+// upright turns landscape.
 // The colors are neutral grays and the link blue, so a team can rebuild the report in its own brand.
 // Pure: no SDK, no DOM, no clock.
 import { HEAD, PACKAGE_REL, REL, coreXml, escapeXml, xmlText } from "./ooxml"
@@ -45,6 +46,8 @@ const OFFICE = "application/vnd.openxmlformats-officedocument.wordprocessingml"
 // US Letter with 0.6 inch margins, and the header and footer 0.35 inch from the edge, in twips.
 const PAGE = { width: 12240, height: 15840, margin: 864, edge: 504 }
 export const MEASURE = PAGE.width - 2 * PAGE.margin
+// The measure of a page turned landscape, for a part with a table too wide to read upright.
+export const WIDE_MEASURE = PAGE.height - 2 * PAGE.margin
 
 // A column's room past its longest line: one character, the left pad, and a gutter that grows with the columns.
 const CHAR = 100
@@ -54,8 +57,8 @@ const gutterFor = (columns: number) => (columns >= 4 ? 220 : 120)
 const CELL_PAD = 70
 // One line of table text in Arial at 9 point, and of verbatim text in Consolas at 8 point.
 const LINE = { text: 207, verbatim: 187 }
-// The most a sub-table's rows may take, short of a page's 14112 so a heading or note fits above it.
-const BUDGET = 12000
+// The most a sub-table's rows may take: the page's height inside its margins, less room for a heading or note above.
+const budgetOf = (wide: boolean) => (wide ? PAGE.width : PAGE.height) - 2 * PAGE.margin - 2112
 // A table of this many columns or more bands its rows once it has more than BAND_ROWS rows or a cell wraps.
 const BAND_COLUMNS = 4
 const BAND_ROWS = 8
@@ -97,13 +100,7 @@ export function wordDocument(cover: Cover, blocks: readonly Block[], props: Docu
     `<w:document xmlns:w="${W}" xmlns:r="${REL}"><w:body>` +
     coverXml(cover, links) +
     bodyXml(blocks, links) +
-    `<w:sectPr>` +
-    `<w:headerReference w:type="default" r:id="rId3"/><w:headerReference w:type="first" r:id="rId4"/>` +
-    `<w:footerReference w:type="default" r:id="rId5"/><w:footerReference w:type="first" r:id="rId6"/>` +
-    `<w:pgSz w:w="${PAGE.width}" w:h="${PAGE.height}"/>` +
-    `<w:pgMar w:top="${PAGE.margin}" w:right="${PAGE.margin}" w:bottom="${PAGE.margin}" w:left="${PAGE.margin}" w:header="${PAGE.edge}" w:footer="${PAGE.edge}" w:gutter="0"/>` +
-    `<w:titlePg/>` +
-    `</w:sectPr></w:body></w:document>`
+    `</w:body></w:document>`
   const entries: ZipEntry[] = []
   const add = (name: string, xml: string) => entries.push({ name, data: utf8(HEAD + xml) })
   const override = (part: string, type: string) => `<Override PartName="${part}" ContentType="${type}"/>`
@@ -230,47 +227,93 @@ function coverXml(cover: Cover, links: Links): string {
   )
 }
 
-// A paragraph that ends the body after a table, too small to push a page of its own.
-const END = '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:pPr></w:p>'
+// The properties of a paragraph too small to push a page of its own.
+const TINY = '<w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/><w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr>'
+// A paragraph that ends the body after a table.
+const END = `<w:p><w:pPr>${TINY}</w:pPr></w:p>`
+// The space above text that follows a table, twice what parts one paragraph from the next.
+const BELOW_TABLE = '<w:spacing w:before="240"/>'
 
-// The blocks after the cover, the first on a page of its own.
+// A section's page, upright or landscape. The first section holds the cover, whose page has an empty header
+// and footer; each later one carries the running header and page number on every page.
+function sectPr(wide: boolean, first: boolean): string {
+  const [width, height] = wide ? [PAGE.height, PAGE.width] : [PAGE.width, PAGE.height]
+  return (
+    `<w:sectPr>` +
+    `<w:headerReference w:type="default" r:id="rId3"/>${first ? `<w:headerReference w:type="first" r:id="rId4"/>` : ""}` +
+    `<w:footerReference w:type="default" r:id="rId5"/>${first ? `<w:footerReference w:type="first" r:id="rId6"/>` : ""}` +
+    `<w:pgSz w:w="${width}" w:h="${height}"${wide ? ' w:orient="landscape"' : ""}/>` +
+    `<w:pgMar w:top="${PAGE.margin}" w:right="${PAGE.margin}" w:bottom="${PAGE.margin}" w:left="${PAGE.margin}" w:header="${PAGE.edge}" w:footer="${PAGE.edge}" w:gutter="0"/>` +
+    (first ? `<w:titlePg/>` : "") +
+    `</w:sectPr>`
+  )
+}
+
+// The blocks from each Heading 1 to the next, and any before the first.
+function partsOf(blocks: readonly Block[]): Block[][] {
+  const parts: Block[][] = []
+  for (const block of blocks) {
+    if (parts.length === 0 || ("heading" in block && block.heading === 1)) parts.push([])
+    parts[parts.length - 1].push(block)
+  }
+  return parts
+}
+
+// The blocks after the cover, the first on a page of its own, and the last section's properties. A part turns
+// the page landscape when a table in it is too wide to read upright, and a section break, which starts a
+// new page, turns it back for the next part that is not.
 function bodyXml(blocks: readonly Block[], links: Links): string {
   const out: string[] = []
   let breakNext = true
   // The cover ends with its control block, a table.
   let afterTable = true
+  let wide = false
+  let first = true
   const pageBreak = () => {
     const b = breakNext
     breakNext = false
     return b
   }
-  blocks.forEach((block, k) => {
-    // Text that leads into a table stays on the table's page.
-    const next = blocks[k + 1]
-    const intoTable = next !== undefined && "table" in next
-    if ("table" in block) {
-      if (pageBreak()) out.push(`<w:p>${pPr({ pageBreak: true, spacing: '<w:spacing w:after="0"/>' })}</w:p>`)
-      else if (afterTable) out.push("<w:p/>")
-      out.push(tableXml(block.table, links))
-      afterTable = true
-      return
+  for (const part of partsOf(blocks)) {
+    const turn = part.some((block) => "table" in block && crowded(block.table))
+    if (turn !== wide) {
+      out.push(`<w:p><w:pPr>${TINY}${sectPr(wide, first)}</w:pPr></w:p>`)
+      wide = turn
+      first = false
+      breakNext = false
+      afterTable = false
     }
-    afterTable = false
-    if ("heading" in block) {
-      out.push(`<w:p>${pPr({ style: `Heading${block.heading}`, keepNext: true, keepLines: true, pageBreak: pageBreak() })}${run(xmlText(block.text))}</w:p>`)
-    } else if ("paragraph" in block) {
-      const parts = typeof block.paragraph === "string" ? [block.paragraph] : block.paragraph
-      const runs = parts.map((part) => (typeof part === "string" ? run(xmlText(part)) : linked(xmlText(part.text), part.url, part.bold === true, links)))
-      out.push(`<w:p>${pPr({ keepNext: intoTable, pageBreak: pageBreak() })}${runs.join("")}</w:p>`)
-    } else {
-      xmlText(block.verbatim)
-        .split("\n")
-        .forEach((line, i) =>
-          out.push(`<w:p>${pPr({ style: "Verbatim", keepNext: intoTable, pageBreak: i === 0 && pageBreak() })}${linked(line, block.url, false, links)}</w:p>`),
-        )
-    }
-  })
+    part.forEach((block, k) => {
+      // Text that leads into a table stays on the table's page.
+      const next = part[k + 1]
+      const intoTable = next !== undefined && "table" in next
+      if ("table" in block) {
+        if (pageBreak()) out.push(`<w:p>${pPr({ pageBreak: true, spacing: '<w:spacing w:after="0"/>' })}</w:p>`)
+        else if (afterTable) out.push("<w:p/>")
+        out.push(tableXml(block.table, links, wide))
+        afterTable = true
+        return
+      }
+      // Text right after a table stands clear of its closing rule; a heading has space of its own.
+      const clear = afterTable ? BELOW_TABLE : undefined
+      afterTable = false
+      if ("heading" in block) {
+        out.push(`<w:p>${pPr({ style: `Heading${block.heading}`, keepNext: true, keepLines: true, pageBreak: pageBreak() })}${run(xmlText(block.text))}</w:p>`)
+      } else if ("paragraph" in block) {
+        const parts = typeof block.paragraph === "string" ? [block.paragraph] : block.paragraph
+        const runs = parts.map((part) => (typeof part === "string" ? run(xmlText(part)) : linked(xmlText(part.text), part.url, part.bold === true, links)))
+        out.push(`<w:p>${pPr({ keepNext: intoTable, pageBreak: pageBreak(), spacing: clear })}${runs.join("")}</w:p>`)
+      } else {
+        xmlText(block.verbatim)
+          .split("\n")
+          .forEach((line, i) =>
+            out.push(`<w:p>${pPr({ style: "Verbatim", keepNext: intoTable, pageBreak: i === 0 && pageBreak(), spacing: i === 0 ? clear : undefined })}${linked(line, block.url, false, links)}</w:p>`),
+          )
+      }
+    })
+  }
   if (afterTable) out.push(END)
+  out.push(sectPr(wide, first))
   return out.join("")
 }
 
@@ -310,7 +353,18 @@ const widest = (cell: Prepared, pieces: (line: string) => string[]) => {
   return Math.max(0, ...cell.lines.flatMap(pieces).map((piece) => textWidth(piece, face, size)))
 }
 
-function tableXml(t: DocTable, links: Links): string {
+// A table made ready to write on a page of a given measure: its cells, its column widths and its pads.
+interface Layout {
+  header: Prepared[]
+  body: Prepared[][]
+  numeric: boolean[]
+  widths: number[]
+  gutter: number
+  left: number
+  banded: boolean
+}
+
+function layout(t: DocTable, measure: number): Layout {
   const count = t.columns.length
   if (count === 0) throw new Error("A table needs at least one column.")
   if (t.rows.some((row) => row.length > count)) throw new Error("A table row has more cells than headings.")
@@ -323,28 +377,44 @@ function tableXml(t: DocTable, links: Links): string {
   const gutter = gutterFor(count)
   const room = CHAR + PAD + gutter
   const columnOf = (i: number) => [header[i], ...body.map((row) => row[i])]
-  const natural = t.columns.map((_, i) => Math.ceil(Math.max(...columnOf(i).map((cell) => widest(cell, (line) => [line])))) + room)
+  const whole = (line: string) => [line]
+  const natural = t.columns.map((_, i) => Math.ceil(Math.max(...columnOf(i).map((cell) => widest(cell, whole)))) + room)
+  // Each column with its heading on two lines at most and its body on one.
+  const snug = t.columns.map(
+    (_, i) => Math.ceil(Math.max(widest(header[i], (line) => halves(line, "bold", 18)), ...body.map((row) => widest(row[i], whole)))) + room,
+  )
   const least = t.columns.map((_, i) => Math.ceil(Math.max(...columnOf(i).map((cell) => widest(cell, (line) => line.split(/[ \t]+/))))) + room)
-  const widths = fit(natural, least, numeric)
+  const widths = fit(natural, snug, least, numeric, measure)
   const wraps = widths.some((w, i) => w < natural[i]) || body.some((row) => row.some((cell) => cell.lines.length > 1))
   const banded = count >= BAND_COLUMNS && (t.rows.length > BAND_ROWS || wraps)
-  const left = banded ? PAD : 0
+  return { header, body, numeric, widths, gutter, left: banded ? PAD : 0, banded }
+}
+
+// How many lines each line of a cell wraps onto in its column.
+function wrapsOf(l: Layout, cell: Prepared, column: number): number[] {
+  const [face, size] = faceOf(cell)
+  const area = l.widths[column] - l.left - l.gutter
+  return cell.lines.map((line) => Math.max(1, Math.ceil(textWidth(line, face, size) / area)))
+}
+
+// A table is too wide to read upright when a line of a cell below its header would wrap onto three lines or more.
+function crowded(t: DocTable): boolean {
+  const l = layout(t, MEASURE)
+  return l.body.some((row) => row.some((cell, i) => wrapsOf(l, cell, i).some((lines) => lines >= 3)))
+}
+
+function tableXml(t: DocTable, links: Links, wide: boolean): string {
+  const l = layout(t, wide ? WIDE_MEASURE : MEASURE)
+  const { header, body, numeric, widths, gutter, left, banded } = l
 
   // A row's height: its tallest cell's wrapped lines, and the pads above and below.
   const height = (row: Prepared[]) =>
     CELL_PAD * 2 +
-    Math.max(
-      ...row.map((cell, i) => {
-        const [face, size] = faceOf(cell)
-        const area = widths[i] - left - gutter
-        const lines = cell.lines.reduce((sum, line) => sum + Math.max(1, Math.ceil(textWidth(line, face, size) / area)), 0)
-        return lines * (cell.verbatim ? LINE.verbatim : LINE.text)
-      }),
-    )
+    Math.max(...row.map((cell, i) => wrapsOf(l, cell, i).reduce((a, b) => a + b, 0) * (cell.verbatim ? LINE.verbatim : LINE.text)))
 
   const parts: Prepared[][][] = []
   let at = 0
-  for (const size of split(body.map(height), height(header))) {
+  for (const size of split(body.map(height), height(header), budgetOf(wide))) {
     parts.push(body.slice(at, at + size))
     at += size
   }
@@ -380,11 +450,11 @@ function tableXml(t: DocTable, links: Links): string {
 
 // How many rows each sub-table holds. As few sub-tables as fit the budget, with the rows spread evenly
 // across them so the last is not a stub; when an even spread would overrun the budget, each fills in turn.
-function split(heights: number[], header: number): number[] {
+function split(heights: number[], header: number, budget: number): number[] {
   const greedy: number[] = [0]
   let used = header
   for (const h of heights) {
-    if (greedy[greedy.length - 1] > 0 && used + h > BUDGET) {
+    if (greedy[greedy.length - 1] > 0 && used + h > budget) {
       greedy.push(0)
       used = header
     }
@@ -413,32 +483,58 @@ function split(heights: number[], header: number): number[] {
   const fits = sizes.every((size) => {
     const h = header + heights.slice(at, at + size).reduce((a, b) => a + b, 0)
     at += size
-    return h <= BUDGET
+    return h <= budget
   })
   return fits ? sizes : greedy
 }
 
-// Column widths that total the measure at most: each column its natural width when they fit; when not, the
-// number columns keep theirs and the text columns give way in proportion to how far each can, down to its
-// longest word; when even that is too wide, every column shrinks alike.
-function fit(natural: number[], least: number[], numeric: boolean[]): number[] {
-  const total = natural.reduce((a, b) => a + b, 0)
-  if (total <= MEASURE) return natural
-  const text = natural.map((_, i) => i).filter((i) => !numeric[i])
-  const slack = text.reduce((sum, i) => sum + natural[i] - least[i], 0)
-  const excess = total - MEASURE
-  let widths: number[]
-  if (text.length > 0 && slack >= excess) {
-    widths = natural.map((w, i) => (numeric[i] ? w : Math.floor(w - ((w - least[i]) * excess) / slack)))
-  } else {
-    const floor = natural.map((w, i) => (numeric[i] ? w : least[i]))
-    const sum = floor.reduce((a, b) => a + b, 0)
-    widths = floor.map((w) => Math.floor((w * MEASURE) / sum))
+// A line cut at the space that leaves the longer of its two parts shortest, or whole when no cut is shorter.
+function halves(line: string, face: Face, size: number): string[] {
+  let best = [line]
+  let bestWidth = textWidth(line, face, size)
+  for (let at = line.indexOf(" "); at > 0; at = line.indexOf(" ", at + 1)) {
+    const parts = [line.slice(0, at).trimEnd(), line.slice(at).trimStart()]
+    const width = Math.max(...parts.map((part) => textWidth(part, face, size)))
+    if (width < bestWidth) {
+      best = parts
+      bestWidth = width
+    }
   }
-  // Give what rounding left over to the widest column that can wrap.
-  const pool = text.length > 0 ? text : widths.map((_, i) => i)
+  return best
+}
+
+// Column widths that total the measure at most: each column its natural width when they fit. When not, every
+// heading goes onto two lines, and those the room allows go back onto one, the cheapest first, so a heading
+// wraps before any cell does. When two-line headings still leave too little room, the number columns keep
+// that width and the text columns give way in proportion to how far each can, down to its longest word;
+// when even that is too wide, every column shrinks alike.
+function fit(natural: number[], snug: number[], least: number[], numeric: boolean[], measure: number): number[] {
+  const sum = (ws: number[]) => ws.reduce((a, b) => a + b, 0)
+  if (sum(natural) <= measure) return natural
+  const columns = natural.map((_, i) => i)
+  const text = columns.filter((i) => !numeric[i])
+  const slack = text.reduce((total, i) => total + snug[i] - least[i], 0)
+  const excess = sum(snug) - measure
+  let widths: number[]
+  if (excess <= 0) {
+    widths = [...snug]
+    let spare = -excess
+    const cost = (i: number) => natural[i] - snug[i]
+    for (const i of columns.filter((i) => cost(i) > 0).sort((a, b) => cost(a) - cost(b) || a - b)) {
+      if (cost(i) > spare) break
+      widths[i] = natural[i]
+      spare -= cost(i)
+    }
+  } else if (text.length > 0 && slack >= excess) {
+    widths = snug.map((w, i) => (numeric[i] ? w : Math.floor(w - ((w - least[i]) * excess) / slack)))
+  } else {
+    const floor = snug.map((w, i) => (numeric[i] ? w : least[i]))
+    widths = floor.map((w) => Math.floor((w * measure) / sum(floor)))
+  }
+  // Give what is left over to the widest column that can wrap.
+  const pool = text.length > 0 ? text : columns
   const widestAt = pool.reduce((best, i) => (widths[i] > widths[best] ? i : best), pool[0])
-  widths[widestAt] += MEASURE - widths.reduce((a, b) => a + b, 0)
+  widths[widestAt] += measure - sum(widths)
   return widths
 }
 
