@@ -422,7 +422,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 65 | Build the workbook's sheets from the overview, as the Export section lists them, test-first. | Done 2026-12-10 in commit a20f045. |
 | 66 | Write the Word report of every section from the overview, as the Export section rules, with no library, test-first. | Done 2026-12-10 in commits 6a4edc6, a33333d and 1d29d4e. |
 | 67 | Add the two buttons beside Refresh, with the downloads and their file names, test-first. | Done 2026-12-10 in commit 635023e. |
-| 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Open. |
+| 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Done 2026-12-10 in commits 2b9be38 and 512a77e. |
 | 69 | Give Scott a prompt for the session that keeps his document toolkit, to rebuild the report from the workbook in his organization's brand and run his gate. | Open. |
 | 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, Scott's check of the report in Word and of the workbook in Excel, then the public version, each publish on Scott's word. | Open. |
 
@@ -446,7 +446,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 - How long a plan with many runs takes to load, since each run's results are a separate read.
 - Who may write the extension's data storage in an organization, which Microsoft does not document.
 - Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
-- Whether a file the page makes downloads from the hub's frame in Chrome, Edge and Firefox, since on 2026-12-10 the frame had no sandbox flags.
+- Whether a file the page makes downloads from the hub's frame in Edge and Firefox, as both files did in Chrome on 2026-12-10.
 
 ## Progress notes
 
@@ -877,3 +877,10 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | Text right after a table sat on its closing rule, so it now has 240 twips of space above it. |
 | 2026-12-10 | Task 67 added the two buttons with 8 tests, and 758 tests pass. |
 | 2026-12-10 | A file's name takes its day from when the page read the plan, not from when the viewer made the file, so it matches the page's "As of" time. |
+| 2026-12-10 | The four buttons left Excel workbook and Exit criteria alone at the left of a second header row, so commit c3cb11f wraps the time and the buttons together at the right. |
+| 2026-12-10 | Task 68 described the export in the listing, the README and the privacy statement, and a test now checks that the listing and the privacy statement say what an exported file holds. |
+| 2026-12-10 | With that test 760 tests pass. |
+| 2026-12-10 | On Scott's word dev copy 2.2.0 was published from 2b9be38, and it read back Valid. |
+| 2026-12-10 | In Chrome on dev copy 2.2.0 both buttons downloaded from the hub's frame, as test-plan-22-report-2026-12-10.docx and test-plan-22-workbook-2026-12-10.xlsx, with no alert. |
+| 2026-12-10 | Each file opened as a zip whose parts were all well formed and typed, and the report named extension version 2.2.0. |
+| 2026-12-10 | The Summary screenshot was retaken from dev copy 2.2.0 with the view's save blocked, and its alt text now names the two buttons. |
