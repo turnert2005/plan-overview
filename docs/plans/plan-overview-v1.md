@@ -446,7 +446,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 - How long a plan with many runs takes to load, since each run's results are a separate read.
 - Who may write the extension's data storage in an organization, which Microsoft does not document.
 - Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
-- Whether a file the page makes downloads from the hub's frame in Edge and Firefox, as both files did in Chrome on 2026-12-10.
 
 ## Progress notes
 
@@ -887,3 +886,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | Task 69 gave Scott a prompt with the workbook's sheets, headings, cells and verbatim columns, and each heading in it matched a workbook from dev copy 2.2.0. |
 | 2026-12-10 | The page's Word report says seven things the workbook does not hold, such as the forecast, the ready-for-retest state and who exported the file. |
 | 2026-12-10 | The prompt tells the toolkit to leave those out and to name any its report needs, so the workbook can add them. |
+| 2026-12-10 | In Playwright's Firefox 159 build on dev copy 2.2.0, both buttons downloaded from the hub's frame under the same two file names, with no alert. |
+| 2026-12-10 | Edge 158 signed itself in with an account that has no access to the sandbox, so the hub could not read the plan until Edge ran InPrivate. |
+| 2026-12-10 | In Edge 158 InPrivate on dev copy 2.2.0, both buttons downloaded from the hub's frame with no alert, and Edge saved the files to its own download folder. |
+| 2026-12-10 | All four files opened as zips whose parts were well formed and typed, both reports named version 2.2.0, and every workbook heading matched the toolkit prompt. |
+| 2026-12-10 | Scott chose to hold the public 2.2.0 until the toolkit names the facts its report needs from the workbook. |
