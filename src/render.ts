@@ -510,9 +510,12 @@ function retestItem(row: RetestRow, d: Draw): string {
 }
 
 function waitsWords(w: WaitsOn, d: Draw): string {
-  if (w.kind === "bug") return `Waits on ${link(d.url(w.bug.id), bugName(w.bug))}, ${esc(w.bug.title)}`
+  if (w.kind === "bug") {
+    const closed = isClosed(w.bug) ? `, now ${esc(w.bug.state)}, so the case needs a rerun` : ""
+    return `Waits on ${link(d.url(w.bug.id), bugName(w.bug))}, ${esc(w.bug.title)}${closed}`
+  }
   if (w.kind === "note") return `Note: ${esc(w.text)}`
-  return "No open Bug or comment says what it waits on"
+  return "No Bug or comment of its latest result says what it waits on"
 }
 
 function blockedItem(row: BlockedRow, d: Draw): string {
@@ -734,7 +737,7 @@ function blockedBody(d: Draw): string {
     `<tr><td>${link(d.url(r.caseId), r.title)}</td><td>${configuration(r.configuration)}</td>` +
     `<td>${r.waitsOn.map(w => `<div>${waitsWords(w, d)}</div>`).join("")}</td>` +
     `<td>${r.waitsOn.map(w => `<div>${who(w.owner)}</div>`).join("")}</td></tr>`)
-  return `<p class="po-intro">Each blocked point and what it waits on: its case's open Bugs, or else the comment of its latest result.</p>` +
+  return `<p class="po-intro">Each blocked point and what it waits on: the Bugs its latest result links, or else the first sentence of that result's comment.</p>` +
     table(heads("Case", "Configuration", "Waits on", "Owner"), rows)
 }
 

@@ -287,7 +287,7 @@ function blockedBlocks(c: Context): Block[] {
     return waits.map(w => [...point, ...waitsCells(c, w)])
   })
   return [
-    paragraph("Each blocked point and what it waits on: its case's open Bugs, or else the comment of its latest result."),
+    paragraph("Each blocked point and what it waits on: the Bugs its latest result links, or else the first sentence of that result's comment."),
     table(["Case id", "Case", "Configuration", "Waits on", "Id", "Title or note", "Owner"], rows),
   ]
 }

@@ -400,7 +400,7 @@ describe("the What is needed band", () => {
     expect(band).toContain("Card payment declined for a valid card")
     expect(band).toContain("Gift card service times out")
     expect(band).toContain("Waiting for a test voucher from the payments team")
-    expect(band).toContain("No open Bug or comment says what it waits on")
+    expect(band).toContain("No Bug or comment of its latest result says what it waits on")
     expect(count(band, /<span class="po-who"><span class="po-hidden">Owner: <\/span>Developer A<\/span>/g)).toBe(1)
     expect(count(band, /<span class="po-who"><span class="po-hidden">Owner: <\/span>Tester A<\/span>/g)).toBe(4)
   })
@@ -644,6 +644,17 @@ describe("the sections", () => {
     const blocked = sectionOf(page, "blocked")
     expect(count(blocked, /<tr><td>/g)).toBe(3)
     expect(blocked).toContain("Waiting for a test voucher from the payments team")
+    expect(blocked).toContain("Each blocked point and what it waits on: the Bugs its latest result links, or else the first sentence of that result's comment.")
+    expect(blocked).not.toContain("needs a rerun")
+  })
+
+  it("says when a Bug a blocked case waits on is Closed, so its tester owns the rerun", () => {
+    const facts = samplePlan()
+    const closed = { ...facts, bugs: facts.bugs.map(b => b.id === 203 ? { ...b, state: "Closed", stateCategory: "Completed" as const } : b) }
+    const blocked = sectionOf(draw(closed), "blocked")
+    expect(blocked).toContain(`Waits on ${itemLink(203, "Bug 203")}, Gift card service times out, now Closed, so the case needs a rerun`)
+    const row = blocked.slice(blocked.indexOf("Gift card service times out"))
+    expect(row.slice(0, row.indexOf("</tr>"))).toContain("Tester B")
   })
 
   it("lists the work items linked to the plan with each one's type, or says there are none", () => {

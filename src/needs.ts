@@ -144,21 +144,30 @@ export function linkedToFailing(underTest: readonly Bug[], points: readonly Poin
   return underTest.filter(bug => holdsGoLive(bug, holding) && (testLinks.get(bug.id) ?? []).some(caseId => failing.has(caseId))).sort((a, b) => a.id - b.id)
 }
 
-// Each blocked point and what it waits on: its open Bugs, each owned by the Bug's assignee, or with
-// none, the comment of its latest result, owned by its tester. A Bug is the point's as the retest queue
-// has it. The comments come from the results given; when those leave out roll-up runs, give every
-// result as bugResults, since the Bugs come from every result.
-export function blockedList(points: readonly Point[], bugs: readonly Bug[], results: readonly Result[], bugResults: readonly Result[] = results): BlockedRow[] {
+// The first sentence of a comment: its first line, up to a full stop, a question mark or an exclamation
+// mark followed by a space, trimmed.
+export function firstSentence(comment: string): string {
+  const line = comment.trim().split(/\r?\n/)[0] ?? ""
+  return (line.split(/(?<=[.!?])\s+/)[0] ?? "").trim()
+}
+
+// Each blocked point and what it waits on, read from its latest result alone: each Bug that result
+// links, an open one owned by the Bug's assignee and a Closed one by the point's tester, since only a
+// rerun clears it; or, when it links none, the first sentence of its comment, owned by the tester. It
+// never reads the case's links, which hold the Bugs of earlier rounds. Give it the results without
+// roll-up runs, so a roll-up that records the outcome again does not hide the result's Bugs.
+export function blockedList(points: readonly Point[], bugs: readonly Bug[], results: readonly Result[]): BlockedRow[] {
   const blocked = points.filter(p => p.outcome === "blocked")
   const byPoint = resultsByPoint(blocked, results)
-  const pinned = bugPoints(points, bugResults)
+  const byId = new Map(bugs.map(b => [b.id, b]))
   return blocked.map(p => {
-    const open = bugs.filter(b => !isClosed(b) && isPointsBug(b, p, pinned))
+    const latest = latestResult(byPoint.get(p.id) ?? [])
+    const linked = [...new Set(latest?.bugIds ?? [])].flatMap(id => byId.get(id) ?? [])
     let waitsOn: WaitsOn[]
-    if (open.length) {
-      waitsOn = open.map(bug => ({ kind: "bug", bug, owner: bug.assignedTo }))
+    if (linked.length) {
+      waitsOn = linked.map(bug => ({ kind: "bug", bug, owner: isClosed(bug) ? p.tester : bug.assignedTo }))
     } else {
-      const text = latestResult(byPoint.get(p.id) ?? [])?.comment.trim() ?? ""
+      const text = firstSentence(latest?.comment ?? "")
       waitsOn = [text ? { kind: "note", text, owner: p.tester } : { kind: "unknown", owner: p.tester }]
     }
     return { pointId: p.id, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, waitsOn }

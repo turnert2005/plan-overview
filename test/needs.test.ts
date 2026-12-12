@@ -158,56 +158,58 @@ describe("the retest queue", () => {
 })
 
 describe("the blocked cases", () => {
-  it("waits on the case's open Bugs, each owned by its assignee", () => {
-    const bugs = [bug(31, 2, "Active", "InProgress", [101], "Developer B"), bug(32, 3, "Resolved", "Resolved", [101]), bug(33, 1, "Closed", "Completed", [101])]
-    const blocked = blockedList(POINTS, bugs, [])
-    const first = blocked.find(b => b.caseId === 101)!
+  it("waits on the Bugs its latest result links, an open one owned by its assignee and a Closed one by its tester", () => {
+    const bugs = [bug(31, 2, "Active", "InProgress", [], "Developer B"), bug(32, 3, "Resolved", "Resolved", []), bug(33, 1, "Closed", "Completed", [])]
+    const results = [
+      result(6, 2, 101, "blocked", "2026-12-01T10:00:00Z", "", [32]),
+      result(7, 2, 101, "blocked", "2026-12-02T10:00:00Z", "", [31, 33]),
+    ]
+    const first = blockedList(POINTS, bugs, results).find(b => b.caseId === 101)!
     expect(first.configuration).toBe("Edge")
     expect(first.waitsOn).toEqual([
       { kind: "bug", bug: bugs[0], owner: { name: "Developer B" } },
-      { kind: "bug", bug: bugs[1], owner: { name: "Developer A" } },
+      { kind: "bug", bug: bugs[2], owner: { name: "Tester A" } },
     ])
   })
 
-  it("waits only on the open Bugs a result of the point found, when a result of its case found them", () => {
-    const found = bug(34, 2, "Active", "InProgress", [101])
-    const linked = bug(35, 3, "Active", "InProgress", [101])
+  it("never waits on its case's links or an earlier result's Bugs, which hold earlier rounds", () => {
+    const linked = bug(34, 2, "Active", "InProgress", [101])
     const results = [
-      result(6, 1, 101, "failed", "2026-12-01T10:00:00Z", "", [34]),
-      result(7, 2, 101, "blocked", "2026-12-02T10:00:00Z", "Login page will not load"),
+      result(6, 2, 101, "blocked", "2026-12-01T10:00:00Z", "", [34]),
+      result(7, 2, 101, "blocked", "2026-12-02T10:00:00Z", "Login page will not load. Tried it twice."),
     ]
-    const row = blockedList(POINTS, [found, linked], results).find(b => b.caseId === 101)!
-    expect(row.waitsOn).toEqual([{ kind: "bug", bug: linked, owner: { name: "Developer A" } }])
-    const own = blockedList(POINTS, [found], [...results, result(8, 2, 101, "blocked", "2026-12-03T10:00:00Z", "", [34])]).find(b => b.caseId === 101)!
-    expect(own.waitsOn).toEqual([{ kind: "bug", bug: found, owner: { name: "Developer A" } }])
+    const row = blockedList(POINTS, [linked], results).find(b => b.caseId === 101)!
+    expect(row.waitsOn).toEqual([{ kind: "note", text: "Login page will not load.", owner: { name: "Tester A" } }])
   })
 
-  it("with only another point's Bug, waits on the comment of its latest result", () => {
+  it("does not take another point's Bug", () => {
     const found = bug(34, 2, "Active", "InProgress", [101])
     const results = [
-      result(6, 1, 101, "failed", "2026-12-01T10:00:00Z", "", [34]),
+      result(6, 1, 101, "failed", "2026-12-03T10:00:00Z", "", [34]),
       result(7, 2, 101, "blocked", "2026-12-02T10:00:00Z", "Login page will not load"),
     ]
     const row = blockedList(POINTS, [found], results).find(b => b.caseId === 101)!
     expect(row.waitsOn).toEqual([{ kind: "note", text: "Login page will not load", owner: { name: "Tester A" } }])
   })
 
-  it("finds the Bugs in every result while it takes the comment from the results it is given", () => {
-    const found = bug(34, 2, "Active", "InProgress", [101])
-    const ran = [result(7, 2, 101, "blocked", "2026-12-02T10:00:00Z", "Login page will not load")]
-    const every = [...ran, result(9, 1, 101, "failed", "2026-12-01T10:00:00Z", "", [34])]
-    const row = blockedList(POINTS, [found], ran, every).find(b => b.caseId === 101)!
-    expect(row.waitsOn).toEqual([{ kind: "note", text: "Login page will not load", owner: { name: "Tester A" } }])
-  })
-
-  it("with no open Bug, waits on the comment of the point's latest result, owned by the tester", () => {
+  it("with no Bug linked, waits on the first sentence of the latest result's comment, owned by the tester", () => {
     const results = [
       result(1, 5, 104, "blocked", "2026-12-01T10:00:00Z", "Waiting for a test account"),
-      result(2, 5, 104, "blocked", "2026-12-02T10:00:00Z", "Waiting for the payment sandbox"),
+      result(2, 5, 104, "blocked", "2026-12-02T10:00:00Z", "  Waiting for the payment sandbox! The vendor said Monday."),
       result(3, 5, 104, "blocked", "2026-11-30T10:00:00Z", "Older note"),
     ]
     const row = blockedList(POINTS, [], results).find(b => b.caseId === 104)!
-    expect(row.waitsOn).toEqual([{ kind: "note", text: "Waiting for the payment sandbox", owner: { name: "Tester B" } }])
+    expect(row.waitsOn).toEqual([{ kind: "note", text: "Waiting for the payment sandbox!", owner: { name: "Tester B" } }])
+  })
+
+  it("ends the first sentence at the end of its line", () => {
+    const row = blockedList(POINTS, [], [result(1, 5, 104, "blocked", "2026-12-02T10:00:00Z", "Needs a test account\r\nAsked for one on Monday")]).find(b => b.caseId === 104)!
+    expect(row.waitsOn).toEqual([{ kind: "note", text: "Needs a test account", owner: { name: "Tester B" } }])
+  })
+
+  it("takes a linked work item that is not a Bug the page holds as no Bug", () => {
+    const row = blockedList(POINTS, [], [result(1, 5, 104, "blocked", "2026-12-02T10:00:00Z", "Needs data", [99])]).find(b => b.caseId === 104)!
+    expect(row.waitsOn).toEqual([{ kind: "note", text: "Needs data", owner: { name: "Tester B" } }])
   })
 
   it("matches a result with no point by its case and configuration", () => {
@@ -215,9 +217,10 @@ describe("the blocked cases", () => {
     expect(row.waitsOn).toEqual([{ kind: "note", text: "Needs data", owner: { name: "Tester A" } }])
   })
 
-  it("says nothing is known when there is no open Bug and no comment, and the tester owns finding out", () => {
-    const row = blockedList(POINTS, [], [result(5, 6, 105, "blocked", "2026-12-02T10:00:00Z", "   ")]).find(b => b.caseId === 105)!
+  it("says nothing is known when the latest result links no Bug and has no comment, and the tester owns finding out", () => {
+    const row = blockedList(POINTS, [bug(36, 2, "Active", "InProgress", [105])], [result(5, 6, 105, "blocked", "2026-12-02T10:00:00Z", "   ")]).find(b => b.caseId === 105)!
     expect(row.waitsOn).toEqual([{ kind: "unknown", owner: { name: "Tester A" } }])
+    expect(blockedList(POINTS, [bug(36, 2, "Active", "InProgress", [105])], []).find(b => b.caseId === 105)!.waitsOn).toEqual([{ kind: "unknown", owner: { name: "Tester A" } }])
   })
 
   it("lists only blocked points, in the plan's order", () => {
