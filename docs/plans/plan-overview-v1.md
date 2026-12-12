@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-10
+lastUpdated: 2026-12-12
 owner: Scott Turner
 ---
 
@@ -63,6 +63,26 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 42 | The project's retest default | Scott, 2026-12-08, choosing "Recorded, no new scope": a project sets one ready-for-retest state for each plan with no exit criteria of its own, recorded as an entry in the Discussion of a plan's work item, where the latest such entry on any plan of the project decides, with no lock and no new scope. |
 | 43 | Report export | Scott, 2026-12-10, choosing route A: a Word report and an Excel workbook that the page writes with no library, the report laid out by the mechanics of his authoring standard in neutral colors, and his document toolkit rebuilding it from the workbook in his organization's brand and running his gate, while the button that prints the sign-off sheet stays. |
 | 44 | Text from Azure DevOps in a report | Scott, 2026-12-10: every title, name, state and note that Azure DevOps gives counts as verbatim, so no writing rule rewords it and the gate's rules on stranded words and broken tokens pass over it. |
+| 45 | Rounds | Scott's brief of 2026-12-12: a plan's runs group into rounds, by a run name that starts "UAT round N" or else by round dates the plan's owner records, and a Rounds section and the Summary show them. |
+| 46 | Each case's results | Scott's brief of 2026-12-12: "Show each case and its runs" splits each case's runs by round, and a case's row opens to list each of its results. |
+| 47 | A Bug's cases | Scott's brief of 2026-12-12: a case counts under a Bug's "Cases failed or blocked" by the latest result of its failed or blocked point, with the cases the Bug failed in an earlier round that pass now. |
+| 48 | What a blocked point waits on | Scott's brief of 2026-12-12: a blocked point waits on what its latest result says and never on its case's links, which replaces decision 36. |
+| 49 | Dates | Scott's brief of 2026-12-12: every day and time stays in the viewer's own time zone, as the Rules section says, and this work changes no date display. |
+| 50 | A round's runs | Default: a roll-up counts in no round, nor does a run whose name carries no round when another's does, nor a run outside every round's dates, and the section counts each such run. |
+| 51 | Names or dates | Default: round dates on the record apply only while no run name carries a round, and the section says when names set them aside. |
+| 52 | Who records round dates | Default: only an entry by the plan's current owner counts, matched by its comment's account id, and only the owner sees the form. |
+| 53 | Round days | Default: each round is a first and a last whole day in the owner's time zone, which the entry names, so each run falls in the same round for every viewer. |
+| 54 | A run's round by date | Default: a run joins the round whose days hold its earliest result. |
+| 55 | A case's outcome in a round | Default: the worst of each point's latest passed, failed or blocked result in that round, where failed is worse than blocked. |
+| 56 | The current round | Default: the highest round with a result. |
+| 57 | Movement | Default: the brief's six words, plus "still passing" and "still blocked", so every case that ran in a round has one. |
+| 58 | Roll-ups and rounds | Default: a run in a round is a roll-up by its outcomes only of runs in the same round, so a full rerun with the same outcomes stays its own round. |
+| 59 | Who decided a result | Default: the judge its comment names while the outcome waits for review, else the account that last updated the result, else the tester who ran it. |
+| 60 | Attached files | Default: counted when a case's row opens, with one read for each of its results, so the first read of the plan stays as fast as before. |
+| 61 | Earlier failures now passing | Default: a case counts when every point that failed in an earlier round with a result linking the Bug now passes, and the count shows only when two rounds have results. |
+| 62 | The case link a Bug's cases fall back to | Default: a link by Tests or Tested By, and never Related. |
+| 63 | A Closed Bug a blocked point waits on | Default: listed, and owned by the point's tester, since only a rerun clears it. |
+| 64 | The export in 2.3.0 | Default: the report and the workbook keep their layout and layout number, so the Rounds section and the new count wait until the toolkit asks for them. |
 
 Decisions 38 to 41 hold these parts, as Scott chose them on 2026-12-07.
 
@@ -106,6 +126,36 @@ Decision 42, the project's retest default, as Scott chose it on 2026-12-08:
 - It adds no scope, so an organization takes the update with no administrator step.
 - The page names no state of its own, since each project picks from its own Bug states.
 
+Decisions 45 to 49 hold these parts, as Scott's brief of 2026-12-12 gave them.
+
+Decision 45, rounds:
+
+- A run whose name starts "UAT round" and a number belongs to that round.
+- When no run name carries a round, the plan's owner records round dates as an entry in the Discussion of the plan's work item, as the criteria are.
+- The Rounds section has one row per round, with its dates and its cases run, passed, failed and blocked.
+- Under it, one row per case gives its last outcome in each round and its movement.
+- The movements are fixed, still failing, newly failing, newly blocked, first run and not rerun.
+- The Summary names the current round and its dates.
+
+Decision 46, each case's results:
+
+- The Runs count of each case is split by round.
+- A case's row opens to list each of its results.
+- Each result shows its round, its run's name linked to the result, its date, its outcome, who decided it, its linked Bugs and how many files it holds.
+
+Decision 47, a Bug's cases:
+
+- A case counts under a Bug when the latest result of its failed or blocked point links that Bug.
+- When that latest result links no Bug at all, the case counts under each Bug it links by Tested By.
+- Beside the count, the page says how many cases the Bug failed in an earlier round that pass now.
+- The retest queue keeps decision 33's rule.
+
+Decision 48, what a blocked point waits on:
+
+- A blocked point waits on the Bugs its latest result links.
+- When that result links none, the point waits on the first sentence of that result's comment.
+- It never waits on its case's links, since they hold the Bugs of earlier rounds.
+
 ## Layout
 
 The viewer picks a plan, and the URL keeps it as the query value `planId`, so a link opens the same plan. A toggle switches between two views of the same sections. The page opens in the one-page view and remembers each viewer's choice.
@@ -128,28 +178,30 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | # | Section | What it shows |
 | --- | --- | --- |
 | 1 | Go/no-go | The verdict, the plan's dates, the pass line and the bar, then each exit criterion with its result, the unmet first and each linked to its cause. |
-| 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, and each case with its worst outcome and its pass rate across its runs, to find, filter and sort. |
-| 3 | Trend | Outcomes by day toward the end date, with a forecast. |
-| 4 | Bugs | Each Bug's severity, state, target date, whether it holds the go-live and the cases it fails, with the configurations where a test found it when the plan has more than one, ranked by cases held. |
-| 5 | Retest queue | The cases whose Bug is in the state the team sets as ready for retest, on the configurations where a test found it. |
-| 6 | Blocked | Each blocked case, what it waits on and who owns that. |
-| 7 | Linked work items | The work items linked to the plan, of any type, with how many of each type. |
-| 8 | Since yesterday | The outcomes and Bug states that changed since the day before. |
-| 9 | Builds and configurations | Each point's latest outcome in each build and on each configuration, when the plan has more than one build or configuration. |
-| 10 | Sign-off | Who signed off, when and on what counts, with a print view. |
+| 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, and each case with its worst outcome, its pass rate across its runs, its runs by round and each of its results, to find, filter and sort. |
+| 3 | Rounds | Each round with its dates and its cases run, passed, failed and blocked, then each case's last outcome in each round and its movement. |
+| 4 | Trend | Outcomes by day toward the end date, with a forecast. |
+| 5 | Bugs | Each Bug's severity, state, target date, whether it holds the go-live and the cases it fails, with the configurations where a test found it when the plan has more than one, ranked by cases held. |
+| 6 | Retest queue | The cases whose Bug is in the state the team sets as ready for retest, on the configurations where a test found it. |
+| 7 | Blocked | Each blocked case, what it waits on and who owns that. |
+| 8 | Linked work items | The work items linked to the plan, of any type, with how many of each type. |
+| 9 | Since yesterday | The outcomes and Bug states that changed since the day before. |
+| 10 | Builds and configurations | Each point's latest outcome in each build and on each configuration, when the plan has more than one build or configuration. |
+| 11 | Sign-off | Who signed off, when and on what counts, with a print view. |
 
 | # | Section | Source |
 | --- | --- | --- |
 | 1 | Go/no-go | The test plan, its points and its Bugs, with the criteria from the record of the plan's work item. |
-| 2 | Outcomes | The plan's suites and test points, and the results of the plan's test runs. |
-| 3 | Trend | The Analytics entity set `TestPointHistorySnapshot`, filtered by plan and date and grouped by day and outcome. |
-| 4 | Bugs | The links of the plan's test cases, the Bugs associated with the plan's results and the children of the work items linked to the plan. |
-| 5 | Retest queue | The Bugs of section 4 and the setting for the ready-for-retest state. |
-| 6 | Blocked | The blocked points, their cases' open Bugs and their latest results. |
-| 7 | Linked work items | The links of the test plan's own work item. |
-| 8 | Since yesterday | The plan's results by completed date, and each Bug's state as of 24 hours ago. |
-| 9 | Builds and configurations | The build of each result and the configuration of each point. |
-| 10 | Sign-off | The sign-off entries on the record of the plan's work item. |
+| 2 | Outcomes | The plan's suites and test points, the results of the plan's test runs and, when a case's row opens, the attachments of its results. |
+| 3 | Rounds | The names of the plan's test runs, or the round dates on the record of the plan's work item, and the results of those runs. |
+| 4 | Trend | The Analytics entity set `TestPointHistorySnapshot`, filtered by plan and date and grouped by day and outcome. |
+| 5 | Bugs | The links of the plan's test cases, the Bugs associated with the plan's results and the children of the work items linked to the plan. |
+| 6 | Retest queue | The Bugs of section 5 and the setting for the ready-for-retest state. |
+| 7 | Blocked | The blocked points and their latest results, with the Bugs those results link. |
+| 8 | Linked work items | The links of the test plan's own work item. |
+| 9 | Since yesterday | The plan's results by completed date, and each Bug's state as of 24 hours ago. |
+| 10 | Builds and configurations | The build of each result and the configuration of each point. |
+| 11 | Sign-off | The sign-off entries on the record of the plan's work item. |
 
 ## Export
 
@@ -163,6 +215,7 @@ Decision 43 adds two buttons beside Refresh, and each exports the plan as the pa
 Each file is named for the plan and the day the page read it on the viewer's clock, as `test-plan-41-report-2026-12-03.docx` and `test-plan-41-workbook-2026-12-03.xlsx`.
 A file the page cannot write is said in the page's alert, which stays until a read or an export succeeds.
 The viewer saves the Word report as PDF from Word, and the button that prints the sign-off sheet stays as it is.
+Neither file holds the Rounds section or a Bug's earlier failures now passing in 2.3.0, as decision 64 rules.
 Scott's document toolkit rebuilds the report from the workbook in his organization's own brand and runs his document gate on it, so the workbook is the hand-off between the two.
 
 ### The Word report
@@ -242,8 +295,21 @@ Scott's document toolkit rebuilds the report from the workbook in his organizati
 - A run of only some of the points is never a roll-up, so a retest keeps its place in each case's runs.
 - A run whose name starts with Roll-up, in any case, is a roll-up when another run has a result for each of its points, whatever the outcomes.
 - A run named Roll-up that holds a point's only result is not a roll-up, so the name never hides a result.
+- A run in a round is a roll-up by its outcomes only when it repeats runs of its own round, so a full rerun in a later round with the same outcomes is never set aside.
+- A run belongs to round N when its name starts "UAT round" and the number N, in any case, with N at least 1.
+- When no run name carries a round, a run belongs to the round whose days hold its earliest result, by the latest round dates entry of the plan's owner.
+- When a run name carries a round, round dates on the record are set aside, and the Rounds section says so.
+- A roll-up counts in no round, and the Rounds section counts each other run that falls in none.
+- A case's outcome in a round is the worst of each point's latest passed, failed or blocked result in that round, where failed is worse than blocked.
+- The current round is the highest round with a result.
+- A case's movement compares its outcome in the current round with its outcome in the latest earlier round where it ran.
+- A round's dates are its first and last result days, or its recorded days when dates set the rounds, each in the viewer's own time zone.
+- The Rounds section lists the cases that need attention first and shows its first 100 cases until the viewer asks for every case.
 - Bugs rank by the number of cases they hold failed or blocked, then open before Closed, then by severity, then by id.
 - A Closed Bug holds no case, so it ranks below every open Bug that holds one.
+- An open Bug holds a case when the latest result of one of the case's failed or blocked points links the Bug.
+- When that latest result links no Bug, or the point has no result, the open Bug holds the case when the case links it by Tests or Tested By.
+- A Bug's earlier failures now passing are the cases whose every point that failed in an earlier round, with a result that links the Bug, now passes.
 - The retest queue holds each failed or blocked point whose Bug is in the ready-for-retest state: a Bug a test found matches only the points whose results found it, and a Bug linked to a case matches every point of that case.
 - Until the record names criteria, the ready-for-retest state is the project's retest default when one stands.
 - With no default standing, it is the first state in the Resolved category of the project's Bug types, its default Bug type first, and a project with no such state has none until the criteria or a default name one.
@@ -257,8 +323,9 @@ Scott's document toolkit rebuilds the report from the workbook in his organizati
 - Each list of What is needed shows its first 10 items and its whole count, and past 10 a button opens the section that lists them all.
 - Each table of Since yesterday shows its first 100 rows until the viewer asks for every change, so the outcomes shown are the latest.
 - The printed sheet lists the first 20 Bugs that hold the go-live and counts the rest.
-- A blocked point waits on the open Bugs its case links, and each is owned by the Bug's assignee.
-- A blocked point with no open Bug waits on its latest result's comment, owned by its tester.
+- A blocked point waits on each Bug its latest result links, an open one owned by the Bug's assignee and a Closed one by the point's tester.
+- A blocked point whose latest result links no Bug waits on the first sentence of that result's comment, owned by its tester.
+- A blocked point never waits on its case's links, since they hold the Bugs of earlier rounds.
 - The forecast carries the average daily change in passed points over the last 7 days of the trend forward to the plan's end date.
 - The forecast is rounded down and held between none and the points that apply.
 - Every text from Azure DevOps or from a team is escaped before it is drawn.
@@ -292,6 +359,7 @@ The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: t
 | --- | --- | --- |
 | Exit criteria, the ready-for-retest state and sign-offs | The Discussion of the plan's work item, written through its field `System.History` | An HTML entry from `src/audit.ts`, in a comment on that work item, which `src/record.ts` reads back from its comments |
 | The project's retest default | The Discussion of the work item of the plan where it was saved | The entry from `src/audit.ts`, which the page finds with a work item query on `System.History` |
+| Round dates | The Discussion of the plan's work item, written through its field `System.History` | An HTML entry from `src/audit.ts` that opens "Test Plan Overview round dates changed." and names each round's first and last day and the owner's time zone |
 | Each viewer's view | A value scoped to the user | `"page"` or `"tabs"` |
 | Exit criteria and sign-offs saved before 2.0 | Collections `plan-settings` and `plan-signoffs`, one document per plan, keyed by the plan id, which the page only reads | `{ version: 1, criteria: [...], readyForRetest: "Resolved" }` and `{ version: 1, signoffs: [...] }` |
 
@@ -306,6 +374,8 @@ Sign off shows what the entry will record and waits for Record the sign-off. A l
 A criteria save reads the record again first, and stops when someone else changed the criteria meanwhile. It sends the revision it read, so Azure DevOps refuses the entry when the work item changed after that read. The page writes nothing to extension storage for a plan, and names a stored document that no entry backs as not on the record and ignores it.
 
 A save of the project's retest default reads the plan's record and finds the latest default entry first, and stops when someone else changed the default meanwhile, unless the same state already stands. It sends the revision it read, as a criteria save does, so Azure DevOps refuses the entry when the plan's work item changed after that read. A save made meanwhile on another plan is not refused that way, so the later of the two entries decides, and each stays on its plan's record.
+
+A round dates entry counts only when its comment's account id is the account id of the plan's current owner, and the latest such entry decides. An entry by anyone else is named under the Rounds section and set aside, and an entry the page cannot read is named and decides nothing. A save reads the record again first, stops when the owner's round dates changed meanwhile, and sends the revision it read, as a criteria save does.
 
 The search for the latest default entry has four known limits:
 
@@ -325,6 +395,7 @@ The search for the latest default entry has four known limits:
 Microsoft's manifest reference says an organization that installed an earlier version must authorize new scopes before it can upgrade. So every scope ships in 1.0.0.
 Microsoft's OAuth scopes table names Work items (read and write) `vso.work_write`, verified 2026-12-04.
 Decision 42 adds no scope, since its entry is written as a criteria entry is, and its search is a work item query, which `vso.work_write` already allows.
+Decisions 45 and 46 add no scope, since a round dates entry is written as a criteria entry is, and `vso.test` already reads a result's attachments.
 
 ## Toolchain
 
@@ -425,6 +496,13 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Done 2026-12-10 in commits 2b9be38 and 512a77e. |
 | 69 | Give Scott a prompt for the session that keeps his document toolkit, to rebuild the report from the workbook in his organization's brand and run his gate. | Done 2026-12-10 in chat. |
 | 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, Scott's check of the report in Word and of the workbook in Excel, then the public version, each publish on Scott's word. | Open. |
+| 71 | Plan rounds, each case's results, a Bug's cases and the blocked list, as decisions 45 to 64 rule. | Done 2026-12-12. |
+| 72 | Group runs into rounds by name or by the owner's round dates, and draw the Rounds section and the current round in the Summary, test-first. | Open. |
+| 73 | Record round dates as an entry in the Discussion of the plan's work item, with a form only the plan's owner sees, test-first. | Open. |
+| 74 | Split each case's runs by round, and open a case's row to list each of its results, test-first. | Open. |
+| 75 | Count a Bug's cases by each point's latest result, with its earlier failures now passing, test-first. | Open. |
+| 76 | Read what a blocked point waits on from its latest result, test-first. | Open. |
+| 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on Scott's word, a live check on a sandbox plan with two rounds, then the public version on Scott's word. | Open. |
 
 ## After 1.0.0
 
@@ -446,6 +524,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 - How long a plan with many runs takes to load, since each run's results are a separate read.
 - Who may write the extension's data storage in an organization, which Microsoft does not document.
 - Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
+- Whether a plan owner's account id matches the account id Azure DevOps writes on that owner's comments.
+- Whether the read of a run's results gives each result's tester and last updater.
 
 ## Progress notes
 
@@ -891,3 +971,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | In Edge 158 InPrivate on dev copy 2.2.0, both buttons downloaded from the hub's frame with no alert, and Edge saved the files to its own download folder. |
 | 2026-12-10 | All four files opened as zips whose parts were well formed and typed, both reports named version 2.2.0, and every workbook heading matched the toolkit prompt. |
 | 2026-12-10 | Scott chose to hold the public 2.2.0 until the toolkit names the facts its report needs from the workbook. |
+| 2026-12-12 | Scott reviewed a live plan that ran two UAT rounds and could not see the second, so his brief asks for rounds, each case's results, a Bug's cases and the blocked list by latest result. |
+| 2026-12-12 | A full rerun with the outcomes of the round before would have counted as a roll-up and been set aside, so decision 58 keeps such a run in its own round. |
+| 2026-12-12 | A blocked point waited on every open Bug its case linked, so a Bug of the first round showed as the cause of a block in the second. |
