@@ -89,6 +89,17 @@ describe("the overview of the sample plan", () => {
     expect(rolled.outcomeChanges).toEqual(o.outcomeChanges)
   })
 
+  it("counts a Bug's cases by each point's latest result, and by Tests or Tested By when that result links no Bug", () => {
+    const facts = samplePlan()
+    const related = { ...facts, bugs: facts.bugs.map(b => b.id === 202 ? { ...b, caseIds: [102, 111] } : b) }
+    expect(overview(related, DEFAULT_SETTINGS, SAMPLE_SINCE).bugs.find(r => r.bug.id === 202)?.held).toBe(1)
+    const tested = overview({ ...related, testLinks: new Map([[202, [102, 111]]]) }, DEFAULT_SETTINGS, SAMPLE_SINCE)
+    expect(tested.bugs.find(r => r.bug.id === 202)?.held).toBe(2)
+    expect(tested.bugs.find(r => r.bug.id === 203)?.held).toBe(1)
+    // A Bug under test keeps counting the failed or blocked cases linked to it, by any link.
+    expect(tested.underTest.find(r => r.bug.id === 207)?.held).toBe(1)
+  })
+
   it("has no forecast and no Bug changes when Analytics or yesterday's states could not be read", () => {
     const facts = { ...samplePlan(), trend: null, bugStatesBefore: null }
     const bare = overview(facts, DEFAULT_SETTINGS, SAMPLE_SINCE)

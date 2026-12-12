@@ -12,7 +12,7 @@ import type { Overview } from "./overview"
 import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
 import { madeBy, type Signoff, type Standing } from "./signoff"
 import { daysBetween } from "./trend"
-import { configurationName, countsWords, escapeHtml as esc, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords, zonedSpanWords } from "./words"
+import { configurationName, countsWords, escapeHtml as esc, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords, zonedSpanWords } from "./words"
 
 export const SECTIONS = [
   { id: "outcomes", title: "Outcomes" },
@@ -685,7 +685,7 @@ function bugTable(d: Draw, rows: readonly BugRow[], found: boolean): string {
 function bugsBody(d: Draw): string {
   const { o } = d
   const found = o.bugs.length
-    ? `<p class="po-intro">The Bugs a test of this plan found, most cases failed or blocked first.${o.bugs.some(r => r.bug.under !== null) ? " A Bug whose parent is a work item linked to the plan counts as found too." : ""}</p>` +
+    ? `<p class="po-intro">The Bugs a test of this plan found, most cases failed or blocked first. ${HELD_WORDS}${o.bugs.some(r => r.bug.under !== null) ? " A Bug whose parent is a work item linked to the plan counts as found too." : ""}</p>` +
       bugTable(d, o.bugs, true)
     : empty("No test of this plan has found a Bug.")
   const underTest = o.underTest.length

@@ -11,8 +11,23 @@ export interface BugRow {
   // The cases of the plan it fails, each with the configurations of the points whose results found it,
   // none when it is only linked to the case.
   cases: { caseId: number; title: string; configurations: string[] }[]
-  // How many of those cases have a failed or blocked point, or 0 when the Bug is Closed.
+  // How many cases it holds failed or blocked, or 0 when the Bug is Closed.
   held: number
+  // How many cases it failed in a round before the current one whose every such point passes now, or 0
+  // without such a round.
+  earlierPassing: number
+}
+
+// What a Bug's cases are counted by: each failed or blocked point's latest result, and the rounds.
+export interface HeldBy {
+  // The results without roll-up runs.
+  ran: readonly Result[]
+  // The cases that link each work item by Tests or Tested By.
+  testLinks: ReadonlyMap<number, readonly number[]>
+  // The work items the results name outside the Bug category.
+  others?: ReadonlySet<number>
+  // The round of each run, by run id, and the current round, when two rounds have results.
+  rounds?: { of: ReadonlyMap<number, number>; current: number }
 }
 
 export interface RetestRow {
@@ -50,20 +65,73 @@ function titles(points: readonly Point[]): Map<number, string> {
 
 // The Bugs by the number of cases they hold failed or blocked, then open before Closed, then by
 // severity with no severity last, then by id. Give it the results that found the Bugs, so each case
-// names its configurations.
-export function rankBugs(bugs: readonly Bug[], points: readonly Point[], holding: Holding, results: readonly Result[] = []): BugRow[] {
+// names its configurations. Given what to count by, a Bug holds the cases whose failed or blocked
+// point's latest result links it, or, when that result links no Bug or there is none, the cases that
+// link it by Tests or Tested By; without it, a Bug holds every failed or blocked case linked to it.
+export function rankBugs(bugs: readonly Bug[], points: readonly Point[], holding: Holding, results: readonly Result[] = [], by?: HeldBy): BugRow[] {
   const title = titles(points)
-  const heldCases = new Set(points.filter(isHeld).map(p => p.caseId))
   const pinned = bugPoints(points, results)
+  const held = by ? heldByLatest(points, by) : heldByLinks(bugs, points)
+  const earlier = by?.rounds ? earlierPassing(points, by.ran, by.rounds) : new Map<number, number>()
   const rows = bugs.map(bug => ({
     bug,
     holds: holdsGoLive(bug, holding),
     cases: casesOf(bug.id, bug.caseIds, title, pinned),
-    held: isClosed(bug) ? 0 : bug.caseIds.filter(id => heldCases.has(id)).length,
+    held: isClosed(bug) ? 0 : held.get(bug.id)?.size ?? 0,
+    earlierPassing: earlier.get(bug.id) ?? 0,
   }))
   const severity = (b: Bug) => b.severity ?? Number.MAX_SAFE_INTEGER
   return rows.sort((a, b) =>
     b.held - a.held || Number(isClosed(a.bug)) - Number(isClosed(b.bug)) || severity(a.bug) - severity(b.bug) || a.bug.id - b.bug.id)
+}
+
+// The failed or blocked cases linked to each Bug, by the Bug's id.
+function heldByLinks(bugs: readonly Bug[], points: readonly Point[]): Map<number, Set<number>> {
+  const heldCases = new Set(points.filter(isHeld).map(p => p.caseId))
+  return new Map(bugs.map(bug => [bug.id, new Set(bug.caseIds.filter(id => heldCases.has(id)))]))
+}
+
+// The cases each work item holds, by its id: the Bugs a failed or blocked point's latest result links,
+// or, when it links none, the work items its case links by Tests or Tested By.
+function heldByLatest(points: readonly Point[], by: HeldBy): Map<number, Set<number>> {
+  const held = new Map<number, Set<number>>()
+  const linking = new Map<number, number[]>()
+  for (const [id, caseIds] of by.testLinks) for (const caseId of caseIds) pushTo(linking, caseId, id)
+  const heldPoints = points.filter(isHeld)
+  const byPoint = resultsByPoint(heldPoints, by.ran)
+  for (const p of heldPoints) {
+    const latest = latestResult(byPoint.get(p.id) ?? [])
+    const linked = (latest?.bugIds ?? []).filter(id => !by.others?.has(id))
+    for (const id of linked.length ? linked : linking.get(p.caseId) ?? []) {
+      let cases = held.get(id)
+      if (!cases) held.set(id, (cases = new Set()))
+      cases.add(p.caseId)
+    }
+  }
+  return held
+}
+
+// How many cases each Bug failed in a round before the current one whose every point that failed so,
+// with a result that links the Bug, passes now, by the Bug's id.
+function earlierPassing(points: readonly Point[], ran: readonly Result[], rounds: NonNullable<HeldBy["rounds"]>): Map<number, number> {
+  const byPoint = resultsByPoint(points, ran)
+  // Each Bug's cases, each with whether every such point passes now.
+  const cases = new Map<number, Map<number, boolean>>()
+  const seen = new Set<number>()
+  for (const p of points) {
+    if (seen.has(p.id)) continue
+    seen.add(p.id)
+    const failedEarlier = (byPoint.get(p.id) ?? []).filter(r => {
+      const round = rounds.of.get(r.runId)
+      return r.outcome === "failed" && round !== undefined && round < rounds.current
+    })
+    for (const id of new Set(failedEarlier.flatMap(r => r.bugIds))) {
+      let ofBug = cases.get(id)
+      if (!ofBug) cases.set(id, (ofBug = new Map()))
+      ofBug.set(p.caseId, (ofBug.get(p.caseId) ?? true) && p.outcome === "passed")
+    }
+  }
+  return new Map([...cases].map(([id, ofBug]) => [id, [...ofBug.values()].filter(Boolean).length]))
 }
 
 // Each case with its title and the configurations of the points whose results name the work item.

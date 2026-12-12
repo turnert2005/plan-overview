@@ -78,6 +78,108 @@ describe("the Bugs, ranked by the cases they hold", () => {
   })
 })
 
+// A result of a given run, for the rounds a Bug's cases look back on.
+const runResult = (id: number, runId: number, pointId: number, caseId: number, outcome: Result["outcome"], completed: string, bugIds: number[] = []): Result => ({
+  ...result(id, pointId, caseId, outcome, completed, "", bugIds), runId,
+})
+
+describe("a Bug's cases, by each point's latest result", () => {
+  const holding = { maxSeverity: 2, noSeverity: true }
+  const DAY1 = "2026-12-01T10:00:00Z"
+  const DAY2 = "2026-12-08T10:00:00Z"
+  const DAY3 = "2026-12-09T10:00:00Z"
+  const heldOf = (rows: ReturnType<typeof rankBugs>) => Object.fromEntries(rows.map(r => [r.bug.id, r.held]))
+
+  it("counts a case under the Bugs its failed or blocked point's latest result links, and not an earlier result's", () => {
+    const points = [point(51, 121, "failed")]
+    const ran = [runResult(151, 1, 51, 121, "failed", DAY1, [61]), runResult(152, 2, 51, 121, "failed", DAY2, [62])]
+    const bugs = [bug(61, 2, "Active", "InProgress", [121]), bug(62, 2, "Active", "InProgress", [121])]
+    const rows = rankBugs(bugs, points, holding, ran, { ran, testLinks: new Map([[61, [121]]]) })
+    expect(heldOf(rows)).toEqual({ 61: 0, 62: 1 })
+    expect(rows.map(r => r.bug.id)).toEqual([62, 61])
+  })
+
+  it("falls back to the Bugs the case links by Tests or Tested By only when the latest result links no Bug", () => {
+    const points = [point(51, 121, "failed"), point(52, 122, "blocked"), point(53, 123, "failed")]
+    const ran = [runResult(151, 1, 51, 121, "failed", DAY1), runResult(153, 1, 53, 123, "failed", DAY1, [62])]
+    const bugs = [bug(61, 2, "Active", "InProgress", [121, 122, 123]), bug(62, 2, "Active", "InProgress", [123])]
+    const testLinks = new Map([[61, [121, 122, 123]]])
+    expect(heldOf(rankBugs(bugs, points, holding, ran, { ran, testLinks }))).toEqual({ 61: 2, 62: 1 })
+  })
+
+  it("never falls back to a case that only relates to a Bug", () => {
+    const points = [point(51, 121, "failed")]
+    const ran = [runResult(151, 1, 51, 121, "failed", DAY1)]
+    expect(heldOf(rankBugs([bug(63, 2, "Active", "InProgress", [121])], points, holding, ran, { ran, testLinks: new Map() }))).toEqual({ 63: 0 })
+  })
+
+  it("takes a work item outside the Bug category as no Bug, so the case falls back to its links", () => {
+    const points = [point(51, 121, "failed")]
+    const ran = [runResult(151, 1, 51, 121, "failed", DAY1, [71])]
+    const rows = rankBugs([bug(61, 2, "Active", "InProgress", [121])], points, holding, ran, { ran, testLinks: new Map([[61, [121]]]), others: new Set([71]) })
+    expect(heldOf(rows)).toEqual({ 61: 1 })
+  })
+
+  it("counts each case once, however many of its points hold it, and none for a passed point or a Closed Bug", () => {
+    const points = [point(51, 121, "failed"), point(52, 121, "blocked", "Edge"), point(53, 122, "passed"), point(54, 123, "failed")]
+    const ran = [
+      runResult(151, 1, 51, 121, "failed", DAY1, [61]),
+      runResult(152, 1, 52, 121, "blocked", DAY1, [61]),
+      runResult(153, 1, 53, 122, "passed", DAY1, [61]),
+      runResult(154, 1, 54, 123, "failed", DAY1, [64]),
+    ]
+    const bugs = [bug(61, 2, "Active", "InProgress", [121, 122]), bug(64, 1, "Closed", "Completed", [123])]
+    const rows = rankBugs(bugs, points, holding, ran, { ran, testLinks: new Map() })
+    expect(heldOf(rows)).toEqual({ 61: 1, 64: 0 })
+    expect(rows.map(r => r.bug.id)).toEqual([61, 64])
+  })
+
+  it("keeps the case list of the Bug as it was", () => {
+    const points = [point(51, 121, "failed")]
+    const ran = [runResult(151, 1, 51, 121, "failed", DAY1, [61]), runResult(152, 2, 51, 121, "failed", DAY2, [62])]
+    const bugs = [bug(61, 2, "Active", "InProgress", [121])]
+    expect(rankBugs(bugs, points, holding, ran, { ran, testLinks: new Map() })[0].cases).toEqual([{ caseId: 121, title: "Case 121", configurations: ["Chrome"] }])
+  })
+
+  it("counts the cases a Bug failed in an earlier round whose every such point passes now", () => {
+    const points = [
+      point(51, 121, "passed"), point(52, 121, "passed", "Edge"),
+      point(53, 122, "passed"), point(54, 122, "failed", "Edge"),
+      point(55, 123, "passed"),
+      point(56, 124, "passed"),
+      point(57, 125, "passed"),
+    ]
+    const ran = [
+      runResult(151, 1, 51, 121, "failed", DAY1, [61]), runResult(152, 2, 51, 121, "passed", DAY2),
+      runResult(153, 1, 52, 121, "failed", DAY1, [61]), runResult(154, 2, 52, 121, "passed", DAY2),
+      runResult(155, 1, 53, 122, "failed", DAY1, [61]), runResult(156, 2, 53, 122, "passed", DAY2),
+      runResult(157, 1, 54, 122, "failed", DAY1, [61]), runResult(158, 2, 54, 122, "failed", DAY2, [61]),
+      runResult(159, 2, 55, 123, "failed", DAY2, [61]), runResult(160, 3, 55, 123, "passed", DAY3),
+      runResult(161, 1, 56, 124, "failed", DAY1, [62]), runResult(162, 2, 56, 124, "passed", DAY2),
+      runResult(163, 1, 57, 125, "blocked", DAY1, [61]), runResult(164, 2, 57, 125, "passed", DAY2),
+    ]
+    const bugs = [bug(61, 2, "Resolved", "Resolved", [121, 122, 123, 125]), bug(62, 2, "Closed", "Completed", [124])]
+    const rounds = { of: new Map([[1, 1], [2, 2], [3, 2]]), current: 2 }
+    const rows = rankBugs(bugs, points, holding, ran, { ran, testLinks: new Map(), rounds })
+    expect(rows.map(r => [r.bug.id, r.earlierPassing])).toEqual([[61, 1], [62, 1]])
+  })
+
+  it("counts no earlier failures without a round before the current one, or without the latest results", () => {
+    const points = [point(51, 121, "passed")]
+    const ran = [runResult(151, 1, 51, 121, "failed", DAY1, [61]), runResult(152, 2, 51, 121, "passed", DAY2)]
+    const bugs = [bug(61, 2, "Active", "InProgress", [121])]
+    expect(rankBugs(bugs, points, holding, ran, { ran, testLinks: new Map() })[0].earlierPassing).toBe(0)
+    expect(rankBugs(bugs, points, holding, ran, { ran, testLinks: new Map(), rounds: { of: new Map([[1, 1], [2, 1]]), current: 1 } })[0].earlierPassing).toBe(0)
+    expect(rankBugs(bugs, points, holding, ran)[0].earlierPassing).toBe(0)
+  })
+
+  it("keeps the case's links as the count when it is not given the latest results, as the Bugs under test are", () => {
+    const points = [point(51, 121, "failed")]
+    const ran = [runResult(151, 1, 51, 121, "failed", DAY1, [62])]
+    expect(heldOf(rankBugs([bug(61, 2, "Active", "InProgress", [121])], points, null, ran))).toEqual({ 61: 1 })
+  })
+})
+
 describe("the retest queue", () => {
   const bugs = [
     bug(21, 2, "Resolved", "Resolved", [101]),

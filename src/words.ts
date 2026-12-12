@@ -108,6 +108,9 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
+// How the page and the report count a case under a Bug, as decision 47 rules.
+export const HELD_WORDS = "A case counts under each Bug the latest result of its failed or blocked point links, or under each Bug the case links by Tests or Tested By when that result links none."
+
 export const OUTCOMES: readonly Outcome[] = ["passed", "failed", "blocked", "notRun", "notApplicable"]
 
 export const OUTCOME_WORDS: Record<Outcome, string> = {

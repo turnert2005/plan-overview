@@ -489,6 +489,7 @@ describe("the sections", () => {
     expect(found).toContain('<td class="po-nowrap">Tue 12/8 UTC</td>')
     expect(found).toContain("Pay by saved card")
     expect(count(found, /<span>Holds<\/span>/g)).toBe(4)
+    expect(found).toContain("most cases failed or blocked first. A case counts under each Bug the latest result of its failed or blocked point links, or under each Bug the case links by Tests or Tested By when that result links none.")
   })
 
   it("counts as found a Bug whose parent is a work item linked to the plan, and names that work item", () => {

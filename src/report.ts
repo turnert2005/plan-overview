@@ -11,7 +11,7 @@ import type { BugRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import { datesWords, PATHS, SECTIONS, tabsOf, unreadWords, verdictLine, worstOf, type PageView, type SectionId } from "./render"
 import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
-import { countsWords, dayWords, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords } from "./words"
+import { countsWords, dayWords, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords } from "./words"
 
 export interface Report {
   cover: Cover
@@ -226,7 +226,7 @@ function bugsBlocks(c: Context): Block[] {
   const blocks: Block[] = [
     heading(2, "Found by this plan"),
     ...(o.bugs.length
-      ? [paragraph(`The Bugs a test of this plan found, most cases failed or blocked first.${under}`), bugTable(c, o.bugs, true)]
+      ? [paragraph(`The Bugs a test of this plan found, most cases failed or blocked first. ${HELD_WORDS}${under}`), bugTable(c, o.bugs, true)]
       : [paragraph("No test of this plan has found a Bug.")]),
     heading(2, "Under test"),
     ...(o.underTest.length

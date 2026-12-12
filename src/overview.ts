@@ -82,9 +82,11 @@ export interface Overview {
 export function overview(facts: PlanFacts, settings: PlanSettings, since: string, withheld: string | null = null): Overview {
   const counts = countOutcomes(facts.points)
   const holding = holdingRule(settings)
-  const bugs = rankBugs(facts.bugs, facts.points, holding, facts.results)
-  // The Bugs come from every result; the runs, builds and changes leave out roll-up runs.
+  // The Bugs come from every result; the runs, builds, changes and the cases a Bug holds leave out
+  // roll-up runs.
   const ran = withoutRollUps(facts.results)
+  const others = new Set((facts.others ?? []).map(item => item.id))
+  const bugs = rankBugs(facts.bugs, facts.points, holding, facts.results, { ran, testLinks: facts.testLinks ?? new Map(), others })
   const runs = runsSince(ran, since)
   const review = waitingForReview(facts.points, ran)
   return {
