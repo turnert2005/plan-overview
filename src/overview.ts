@@ -81,6 +81,8 @@ export interface Overview {
   configurations: ConfigurationRow[]
   // The plan's rounds, by its run names or its owner's round dates.
   rounds: Rounds
+  // Each case's results, those of roll-up runs among them, oldest first, by case id.
+  caseResults: Map<number, Result[]>
 }
 
 // The withheld words say why the page gives no verdict, when it cannot read the criteria.
@@ -126,5 +128,18 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
     builds: buildRows(ran),
     configurations: configurationRows(facts.points),
     rounds,
+    caseResults: resultsByCase(facts.results),
   }
+}
+
+// Each case's results, oldest first, and by id when two share a time.
+function resultsByCase(results: readonly Result[]): Map<number, Result[]> {
+  const byCase = new Map<number, Result[]>()
+  for (const r of results) {
+    const own = byCase.get(r.caseId)
+    if (own) own.push(r)
+    else byCase.set(r.caseId, [r])
+  }
+  for (const own of byCase.values()) own.sort((a, b) => (a.completed < b.completed ? -1 : a.completed > b.completed ? 1 : a.id - b.id))
+  return byCase
 }

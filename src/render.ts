@@ -6,11 +6,11 @@
 import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable, TREND_WIDTH } from "./chart"
 import { holdingOf, holdsGoLive, isClosed, UNTESTED_RULE, type CriterionResult } from "./gonogo"
 import { safeHtml } from "./html"
-import { suiteTotals, type Bug, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo } from "./model"
+import { suiteTotals, type Bug, type CaseRow, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo, type Result } from "./model"
 import type { BlockedRow, BugRow, OtherRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
-import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
-import { roundsCompared, type Movement, type RoundOutcome, type RoundRow } from "./rounds"
+import { isPendingReview, judgeOf, REVIEW_RULE, reviewWords, uncountedWords } from "./review"
+import { roundsCompared, runsByRound, type Movement, type RoundOutcome, type RoundRow } from "./rounds"
 import { madeBy, type Signoff, type Standing } from "./signoff"
 import { daysBetween } from "./trend"
 import { configurationName, countsWords, escapeHtml as esc, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, wallClock, zonedDayWords, zonedSpanWords } from "./words"
@@ -89,6 +89,10 @@ export interface PageView {
   withdraw?: { id: number; reason: string; problems: string[] }
   // How the viewer finds and sorts the cases.
   cases?: CaseFilter
+  // The case rows the viewer opened to list their results, by caseKey, and the files attached to each
+  // result, by resultKey, as CaseRunsView gives them.
+  casesOpen?: readonly string[]
+  files?: ReadonlyMap<string, number | null>
   // The keys of the parts the viewer opened, such as "cases", so a new drawing keeps them open.
   open?: readonly string[]
   // When the page read the plan, so a reader can tell how fresh the numbers are.
@@ -127,6 +131,21 @@ export interface CaseFilter {
 }
 
 export const ANY_CASE: CaseFilter = { text: "", outcome: "any", sort: "worst" }
+
+// The key of a case's row in the list of cases, by its suite and case, and the key of a result, by its
+// run and id.
+export const caseKey = (suiteId: number, caseId: number) => `${suiteId}-${caseId}`
+export const resultKey = (r: Pick<Result, "runId" | "id">) => `${r.runId}-${r.id}`
+
+// The case rows the viewer opened to list their results; the files attached to each result, by
+// resultKey: how many, or null when they could not be read, while a result not here is still being
+// read; and the viewer's locale and time zone, in which each result's time shows.
+export interface CaseRunsView {
+  open?: readonly string[]
+  files?: ReadonlyMap<string, number | null>
+  locale?: string
+  timeZone?: string
+}
 
 export const isCaseSort = (value: unknown): value is CaseSort => value === "worst" || value === "suite" || value === "title"
 
@@ -596,9 +615,64 @@ const WORST_FIRST: readonly Outcome[] = ["failed", "blocked", "notRun", "passed"
 
 export const worstOf = (c: Counts): Outcome => WORST_FIRST.find(o => c[o] > 0) ?? "notRun"
 
+// A case's runs, in each round when the plan has rounds, and the button that opens the list of its
+// results when it has any outside roll-up runs.
+function runsCell(o: Overview, c: CaseRow, key: string, open: boolean): string {
+  const results = o.caseResults.get(c.caseId) ?? []
+  const split = o.rounds.by === "none" ? [] : runsByRound(results, o.rounds)
+  const words = split.length ? split.map(r => `${r.round === null ? "No round" : `Round ${r.round}`}: ${runsWords(r)}`).join("<br>") : runsWords(c.runs)
+  const button = results.some(r => !o.rounds.aside.has(r.runId))
+    ? `<br><button type="button" class="po-linkish" data-action="case-runs" data-case="${key}" aria-expanded="${open}"${open ? ` aria-controls="po-runs-${key}"` : ""}>` +
+      `${open ? "Hide" : "Show"} results<span class="po-hidden"> of case ${c.caseId}</span></button>`
+    : ""
+  return `<td class="po-nowrap">${words}${button}</td>`
+}
+
+// Who decided a result: the judge its comment names while the outcome waits for review, else the
+// account that last changed it, else the tester who ran it, with a mark while it waits for review.
+function decidedCell(r: Result): string {
+  const judge = judgeOf(r.comment)
+  const name = judge ? judge.charAt(0).toUpperCase() + judge.slice(1) : (r.lastUpdatedBy ?? r.runBy)?.name
+  const waiting = isPendingReview(r.comment) ? '<br><span class="po-muted">Waiting for review</span>' : ""
+  return name ? `<td>${esc(name)}${waiting}</td>` : `<td class="po-muted">Not recorded${waiting}</td>`
+}
+
+const filesCell = (n: number | null | undefined) =>
+  n === undefined ? '<td class="po-num po-muted">Reading</td>' : n === null ? '<td class="po-num po-muted">Could not be read</td>' : numCell(n)
+
+// The type of each work item a result can name, by id, so a link says Bug or Issue.
+function itemTypes(o: Overview): Map<number, string> {
+  const types = new Map<number, string>()
+  for (const b of [...o.facts.bugs, ...o.facts.underTest]) types.set(b.id, b.type ?? "Bug")
+  for (const item of o.facts.others ?? []) types.set(item.id, item.type)
+  return types
+}
+
+// The results of an open case, oldest first, outside roll-up runs, each with its round when the plan
+// has rounds, its run, its time, its outcome, who decided it, its Bugs and its attached files.
+function resultsRow(o: Overview, caseId: number, worst: Outcome, key: string, url: (id: number) => string, project: string | undefined, view: CaseRunsView, types: Map<number, string>): string {
+  const all = o.caseResults.get(caseId) ?? []
+  const shown = all.filter(r => !o.rounds.aside.has(r.runId))
+  const rolledUp = all.length - shown.length
+  const rounds = o.rounds.by !== "none"
+  const head = (rounds ? heads("Round") : "") + heads("Run", "Date", "Outcome", "Decided by", "Bugs") + '<th scope="col" class="po-num">Files</th>'
+  const rows = shown.map(r => {
+    const round = o.rounds.of.get(r.runId)
+    const roundCell = rounds ? `<td>${round === undefined ? "No round" : `Round ${round}`}</td>` : ""
+    const run = projectLink(project, PATHS.result(r.runId, r.id), r.runName || `Run ${r.runId}`)
+    const bugs = r.bugIds.length ? `<td>${r.bugIds.map(id => link(url(id), `${types.get(id) ?? "Work item"} ${id}`)).join(", ")}</td>` : '<td class="po-muted">None</td>'
+    return `<tr>${roundCell}<td>${run}</td><td>${esc(timeWords(r.completed, view.locale, view.timeZone))}</td><td>${outcomeTag(r.outcome, r.outcomeName)}</td>` +
+      `${decidedCell(r)}${bugs}${filesCell(view.files?.get(resultKey(r)))}</tr>`
+  })
+  const note = rolledUp ? `<p class="po-intro">This list leaves out ${rolledUp === 1 ? "1 result of a roll-up run" : `${rolledUp} results of roll-up runs`}.</p>` : ""
+  return `<tr class="po-case-runs po-row-${worst}" id="po-runs-${key}"><td colspan="9"><table class="po-table po-results-table"><caption class="po-hidden">Each result of case ${caseId}</caption>` +
+    `<thead><tr>${head}</tr></thead><tbody>${rows.join("")}</tbody></table>${note}</td></tr>`
+}
+
 // Every case of every suite, with its worst outcome, its counts and its runs, found and sorted as the
-// viewer asks. The hub draws it again alone as the viewer types, so the box keeps its focus.
-export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => string, project?: string): { words: string; html: string } {
+// viewer asks, and the results of each case the viewer opened. The hub draws it again alone as the
+// viewer types, so the box keeps its focus.
+export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => string, project?: string, runs: CaseRunsView = {}): { words: string; html: string } {
   const all = o.suites.flatMap(s => s.cases.map(c => ({ c, suite: s.name, suiteId: s.id, worst: worstOf(c.counts) })))
   const words = filter.text.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const waiting = new Set(o.waiting.map(w => `${w.suiteId} ${w.caseId}`))
@@ -614,10 +688,16 @@ export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => 
   const sortedBy = (sort: CaseSort, title: string) =>
     `<th scope="col"${filter.sort === sort ? ` aria-sort="${sort === "worst" ? "descending" : "ascending"}"` : ""}>${title}</th>`
   const head = sortedBy("worst", "Outcome") + sortedBy("title", "Case") + sortedBy("suite", "Suite") + COUNT_HEADS + heads("Runs")
+  const open = new Set(runs.open ?? [])
+  const types = open.size ? itemTypes(o) : new Map<number, string>()
   const rows = shown.length
-    ? shown.map(({ c, suite, suiteId, worst }) =>
-      `<tr class="po-row-${worst}"><td>${outcomeTag(worst)}</td><th scope="row">${link(url(c.caseId), c.title)} <span class="po-id">${c.caseId}</span></th>` +
-      `<td>${projectLink(project, PATHS.suite(o.facts.plan.id, suiteId), suite)}</td>${countCells(c.counts)}<td class="po-nowrap">${runsWords(c.runs)}</td></tr>`).join("")
+    ? shown.map(({ c, suite, suiteId, worst }) => {
+      const key = caseKey(suiteId, c.caseId)
+      const opened = open.has(key) && (o.caseResults.get(c.caseId) ?? []).some(r => !o.rounds.aside.has(r.runId))
+      return `<tr class="po-row-${worst}"><td>${outcomeTag(worst)}</td><th scope="row">${link(url(c.caseId), c.title)} <span class="po-id">${c.caseId}</span></th>` +
+        `<td>${projectLink(project, PATHS.suite(o.facts.plan.id, suiteId), suite)}</td>${countCells(c.counts)}${runsCell(o, c, key, opened)}</tr>` +
+        (opened ? resultsRow(o, c.caseId, worst, key, url, project, runs, types) : "")
+    }).join("")
     : `<tr><td colspan="9" class="po-empty">No case matches.</td></tr>`
   return {
     words: `Showing ${shown.length} of ${plural(all.length, "case")}.`,
@@ -627,7 +707,7 @@ export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => 
 
 function casesHtml(d: Draw): string {
   const filter = d.v.cases ?? ANY_CASE
-  const t = caseTable(d.o, filter, d.url, d.v.projectUrl)
+  const t = caseTable(d.o, filter, d.url, d.v.projectUrl, { open: d.v.casesOpen, files: d.v.files, locale: d.locale, timeZone: d.v.timeZone })
   const option = (value: string, text: string, chosen: string) => `<option value="${value}"${value === chosen ? " selected" : ""}>${text}</option>`
   const waiting = d.o.waiting.length || filter.outcome === "waiting" ? option("waiting", "Waiting for review", filter.outcome) : ""
   const outcomes = option("any", "Any outcome", filter.outcome) + WORST_FIRST.map(o => option(o, OUTCOME_WORDS[o], filter.outcome)).join("") + waiting

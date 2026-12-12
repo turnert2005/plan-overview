@@ -136,3 +136,12 @@ describe("the overview of the sample plan", () => {
     expect(bare.bugChanges).toBeNull()
   })
 })
+
+describe("each case's results", () => {
+  it("keeps each case's results, those of roll-up runs among them, oldest first", () => {
+    const o = overview(rolledUp(), DEFAULT_SETTINGS, SAMPLE_SINCE)
+    expect(o.caseResults.get(101)!.map(r => r.runId)).toEqual([1, 2, 3, 9, 9])
+    expect(o.caseResults.get(103)!.map(r => r.id)).toEqual([3, 8, 9, 902, 907])
+    expect(o.caseResults.has(105)).toBe(false)
+  })
+})

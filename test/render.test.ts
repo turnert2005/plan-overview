@@ -416,7 +416,7 @@ describe("the sections", () => {
   it("shows outcomes per suite, totals with sub-suites and each case's runs", () => {
     const outcomes = sectionOf(page, "outcomes")
     expect(outcomes).toContain('<th scope="row" class="po-d0">Checkout release</th><td class="po-num">6</td><td class="po-num">3</td><td class="po-num">3</td><td class="po-num">1</td>')
-    for (const words of ["3 of 3 runs passed", "2 of 3 runs passed", "0 of 3 runs passed", "1 of 1 run passed", "Not run yet"]) expect(outcomes).toContain(words)
+    for (const words of ["Round 1: 2 of 2 runs passed<br>Round 2: 1 of 1 run passed", "Round 1: 0 of 3 runs passed", "Round 2: 0 of 1 run passed", "Not run yet"]) expect(outcomes).toContain(words)
     expect(outcomes).toContain('<a href="https://example.test/items/7" target="_blank" rel="noopener noreferrer">Requirement 7</a>')
   })
 
@@ -1337,5 +1337,106 @@ describe("the rounds", () => {
     const facts = samplePlan()
     const open = { ...facts, bugs: facts.bugs.map(b => b.id === 204 ? { ...b, state: "Active", stateCategory: "InProgress" as const } : b) }
     expect(sectionOf(draw(open), "needs")).toContain("1 case failed in an earlier round and passes now")
+  })
+})
+
+describe("each case's runs by round and its results", () => {
+  const PROJECT = "https://example.test/project/"
+  const url = (id: number) => `https://example.test/items/${id}`
+  const heads = (...names: string[]) => names.map(n => `<th scope="col">${n}</th>`).join("")
+  const opensIn = (path: string, text: string) => `<a href="${PROJECT}${path.replace(/&/g, "&amp;")}" target="_blank" rel="noopener noreferrer">${text}</a>`
+  const o = overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE)
+  // The sample plan with its runs named outside any round.
+  const noRounds = (): PlanFacts => {
+    const facts = samplePlan()
+    return { ...facts, results: facts.results.map(r => ({ ...r, runName: `Chrome pass ${r.runId}` })) }
+  }
+  // A case's row in the list of cases, and the row of its results when it is open.
+  const rowOf = (html: string, caseId: number) => html.split('<tr class="po-row-').find(s => s.includes(`/items/${caseId}"`))?.split("</tr>")[0] ?? ""
+  const resultsOf = (html: string, key: string) => {
+    const start = html.indexOf(`<tr class="po-case-runs po-row-`, html.indexOf(`aria-controls="po-runs-${key}"`))
+    return start < 0 ? "" : html.slice(start, html.indexOf("</td></tr>", html.indexOf("</tbody></table>", start)) + 10)
+  }
+  const resultIds = (html: string) => [...html.matchAll(/resultId=(\d+)"/g)].map(m => Number(m[1]))
+
+  it("splits each case's runs by round, in round order", () => {
+    const html = caseTable(o, ANY_CASE, url).html
+    expect(rowOf(html, 101)).toContain('<td class="po-nowrap">Round 1: 2 of 2 runs passed<br>Round 2: 1 of 1 run passed<br><button')
+    expect(rowOf(html, 102)).toContain(">Round 1: 2 of 2 runs passed<br>Round 2: 0 of 1 run passed<br>")
+    expect(rowOf(html, 103)).toContain(">Round 1: 0 of 3 runs passed<br>")
+    expect(rowOf(html, 105)).toContain('<td class="po-nowrap">Not run yet</td>')
+  })
+
+  it("counts each case's runs as before when the plan has no rounds", () => {
+    const html = caseTable(overview(noRounds(), DEFAULT_SETTINGS, SAMPLE_SINCE), ANY_CASE, url).html
+    expect(rowOf(html, 101)).toContain('<td class="po-nowrap">3 of 3 runs passed<br><button')
+  })
+
+  it("offers to open the results of each case that has any", () => {
+    const html = caseTable(o, ANY_CASE, url).html
+    expect(rowOf(html, 103)).toContain('<button type="button" class="po-linkish" data-action="case-runs" data-case="3-103" aria-expanded="false">Show results<span class="po-hidden"> of case 103</span></button></td>')
+    expect(rowOf(html, 105)).not.toContain('data-action="case-runs"')
+    expect(html).not.toContain("po-case-runs")
+  })
+
+  it("lists each result of an open case with its round, run, date, outcome, who decided it, Bugs and files", () => {
+    const html = caseTable(o, ANY_CASE, url, PROJECT, { open: ["3-103"], files: new Map([["1-3", 2], ["2-8", 0]]), locale: "en-US", timeZone: "UTC" }).html
+    expect(rowOf(html, 103)).toContain('data-case="3-103" aria-expanded="true" aria-controls="po-runs-3-103">Hide results<span class="po-hidden"> of case 103</span></button>')
+    const rows = resultsOf(html, "3-103")
+    expect(rows).toContain('<td colspan="9">')
+    expect(rows).toContain('<caption class="po-hidden">Each result of case 103</caption>')
+    expect(rows).toContain(heads("Round", "Run", "Date", "Outcome", "Decided by", "Bugs") + '<th scope="col" class="po-num">Files</th>')
+    expect(rows).toContain(
+      `<tr><td>Round 1</td><td>${opensIn("_testManagement/runs?_a=resultSummary&runId=1&resultId=3", "UAT round 1")}</td><td>Wed 11/25, 4:00 PM UTC</td>` +
+      `<td><span class="po-tag"><span class="po-swatch po-failed"></span>Failed</span></td><td>Tester A</td><td>${itemLink(201, "Bug 201")}</td><td class="po-num">2</td></tr>`)
+    expect(resultIds(rows)).toEqual([3, 8, 9])
+    expect(rows).toContain('<td class="po-num po-zero">0</td>')
+    expect(rows).toContain('<td class="po-muted">None</td><td class="po-num po-muted">Reading</td></tr>')
+    expect(caseTable(o, ANY_CASE, url, PROJECT, { open: ["2-103"] }).html).not.toContain("po-case-runs")
+  })
+
+  it("names the judge while the outcome waits for review, else the account that last changed the result, else its tester", () => {
+    const facts = samplePlan()
+    const changed = facts.results.map(r => {
+      if (r.id === 1) return { ...r, lastUpdatedBy: { name: "Reviewer A" } }
+      if (r.id !== 6) return r
+      const copy = { ...r }
+      delete copy.runBy
+      return copy
+    })
+    const html = caseTable(overview({ ...facts, results: changed }, DEFAULT_SETTINGS, SAMPLE_SINCE), ANY_CASE, url, PROJECT, { open: ["2-101"], timeZone: "UTC" }).html
+    const rows = resultsOf(html, "2-101")
+    expect(resultIds(rows)).toEqual([1, 6, 17])
+    expect(rows).toContain("Passed</span></td><td>Reviewer A</td>")
+    expect(rows).toContain('Passed</span></td><td class="po-muted">Not recorded</td>')
+    expect(rows).toContain('Passed</span></td><td>The automated check<br><span class="po-muted">Waiting for review</span></td>')
+    expect(rows).not.toContain("Tester A")
+  })
+
+  it("shows a result's files that could not be read, and no Round column when the plan has no rounds", () => {
+    const html = caseTable(overview(noRounds(), DEFAULT_SETTINGS, SAMPLE_SINCE), ANY_CASE, url, undefined, { open: ["3-103"], files: new Map([["1-3", null]]), timeZone: "UTC" }).html
+    const rows = resultsOf(html, "3-103")
+    expect(rows).not.toContain(">Round<")
+    expect(rows).toContain("<tr><td>Chrome pass 1</td>")
+    expect(rows).toContain('<td class="po-num po-muted">Could not be read</td>')
+  })
+
+  it("marks a result outside every round, and leaves out the results of roll-up runs", () => {
+    const facts = samplePlan()
+    const blocked = facts.results.find(r => r.id === 9)!
+    const spot = { ...blocked, id: 950, runId: 7, runName: "Chrome spot check", completed: "2026-12-02T10:00:00.000Z" }
+    const rollUp = facts.results.filter(r => r.id === 8 || r.id === 9).map((r, i) => ({ ...r, id: 960 + i, runId: 9, runName: "Roll-up for sign-off", namedRollUp: true as const, completed: "2026-12-03T18:00:00.000Z" }))
+    const html = caseTable(overview({ ...facts, results: [...facts.results, spot, ...rollUp] }, DEFAULT_SETTINGS, SAMPLE_SINCE), ANY_CASE, url, undefined, { open: ["3-103"], timeZone: "UTC" }).html
+    expect(rowOf(html, 103)).toContain(">Round 1: 0 of 3 runs passed<br>No round: 0 of 1 run passed<br>")
+    const rows = resultsOf(html, "3-103")
+    expect(rows).toContain("<tr><td>No round</td><td>Chrome spot check</td>")
+    expect(rows).not.toContain("Roll-up for sign-off")
+    expect(rows).toContain('</table><p class="po-intro">This list leaves out 2 results of roll-up runs.</p></td></tr>')
+  })
+
+  it("keeps the cases the viewer opened when the page draws again", () => {
+    const outcomes = sectionOf(draw(samplePlan(), { open: ["cases"], casesOpen: ["3-103"], files: new Map([["1-3", 1]]) }), "outcomes")
+    expect(outcomes).toContain('<tr class="po-case-runs po-row-failed" id="po-runs-3-103">')
+    expect(outcomes).toContain('<td class="po-num">1</td></tr>')
   })
 })

@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { Outcome, Point, Result } from "../src/model"
-import { isPendingReview, reviewWords, uncountedMentions, uncountedWords, waitingForReview, waitingPoints } from "../src/review"
+import { isPendingReview, judgeOf, reviewWords, uncountedMentions, uncountedWords, waitingForReview, waitingPoints } from "../src/review"
 
 // Each comment and whether it marks its outcome as waiting for review. The phrase counts only in the
 // exact sentences that the sessions writing it use, so a comment that denies or clears review is never
@@ -162,5 +162,20 @@ describe("the line that says how many outcomes wait for review", () => {
 
   it("is empty when no outcome waits", () => {
     expect(reviewWords(waiting(0, 0, 0, 12))).toBe("")
+  })
+})
+
+describe("the judge a comment names while its outcome waits for review", () => {
+  it("reads the judge from the sentence that marks the outcome", () => {
+    expect(judgeOf("Passed, the verdict of the nightly check, pending my review.")).toBe("the nightly check")
+    expect(judgeOf("Blocked, not called, the verdict of the nightly check, pending my review. The total was wrong.")).toBe("the nightly check")
+    expect(judgeOf("The total matched the cart. This outcome is the verdict of the nightly check, pending my review.")).toBe("the nightly check")
+    expect(judgeOf("Failed, the verdict of the nightly check. Pending my review.")).toBe("the nightly check")
+  })
+
+  it("names no judge when the comment names none or the outcome does not wait for review", () => {
+    for (const comment of ["Pending my review.", "Pending my review. The total was wrong.", "Failed, the verdict of the nightly check.", "Passed, the verdict of the nightly check, reviewed by me.", ""]) {
+      expect(judgeOf(comment)).toBeNull()
+    }
   })
 })

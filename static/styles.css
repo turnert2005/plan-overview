@@ -873,6 +873,31 @@ button[aria-disabled="true"] {
 .po-row-notRun { --po-c: var(--po-notrun); }
 .po-row-notApplicable { --po-c: var(--po-na); }
 
+/* A case's results, opened under its row: its stripe runs on down beside them on a softer ground, and
+   their heads do not stick, so only the heads of the cases stay at the top of the box. */
+.po-cases-table tbody .po-case-runs > td:first-child {
+  padding: 4px 10px 10px 28px;
+  white-space: normal;
+  background: var(--po-soft);
+}
+
+.po-tablebox .po-results-table thead th {
+  position: static;
+  background: none;
+}
+
+.po-cases-table .po-results-table tbody td:first-child {
+  box-shadow: none;
+}
+
+.po-results-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.po-case-runs .po-intro {
+  margin: 6px 0 0;
+}
+
 .po-req {
   margin-left: 6px;
   font-size: var(--po-type);

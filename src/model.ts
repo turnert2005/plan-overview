@@ -52,6 +52,9 @@ export interface Result {
   namedRollUp?: true
   // The name of the result's run, when Azure DevOps gave one.
   runName?: string
+  // The tester who ran the result and the account that last changed it, when Azure DevOps named them.
+  runBy?: Person
+  lastUpdatedBy?: Person
 }
 
 // Whether a run's name marks it as a roll-up: it starts with Roll-up, in any case.

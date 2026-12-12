@@ -31,8 +31,10 @@ export interface Waiting {
 // The exact sentences that mark an outcome as waiting for review, as the sessions that write them gave
 // them. Until a fixed marker replaces them, the phrase counts in no other sentence, so a comment that
 // denies or clears review never marks its outcome.
-const OF_JUDGE = /^\S.*?, the verdict of the \S.*, pending my review\.$/s
-const OF_RECORD = /^This outcome is the verdict of the \S.*, pending my review\.$/s
+const OF_JUDGE = /^\S.*?, the verdict of (the \S.*), pending my review\.$/s
+const OF_RECORD = /^This outcome is the verdict of (the \S.*), pending my review\.$/s
+// A first sentence that names the verdict and its judge, when the next one opens with Pending my review.
+const OF_JUDGE_ALONE = /^\S.*?, the verdict of (the \S.*)\.$/s
 const OPENS = /^Pending my review\b/
 
 // A sentence ends at a full stop, a question mark or an exclamation mark followed by a space.
@@ -45,6 +47,16 @@ export function isPendingReview(comment: string): boolean {
   const all = sentences(comment.trim())
   const [first = "", second = ""] = all
   return OF_JUDGE.test(first) || all.some(s => OF_RECORD.test(s)) || OPENS.test(first) || OPENS.test(second)
+}
+
+// The judge a comment names while its outcome waits for review, as the comment writes it, such as "the
+// nightly check", or null when it names none or the outcome does not wait.
+export function judgeOf(comment: string): string | null {
+  if (!isPendingReview(comment)) return null
+  const all = sentences(comment.trim())
+  const [first = "", second = ""] = all
+  const named = OF_JUDGE.exec(first) ?? all.map(s => OF_RECORD.exec(s)).find(m => m !== null) ?? (OPENS.test(second) ? OF_JUDGE_ALONE.exec(first) : null)
+  return named ? named[1] : null
 }
 
 type Reviewable = Point & { outcome: WaitingPoint["outcome"] }

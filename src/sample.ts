@@ -81,7 +81,7 @@ let nextResult = 1
 const run = (runId: number, completed: string, entries: [pointId: number, outcome: Outcome, comment?: string, bugIds?: number[]][]): Result[] =>
   entries.map(([pointId, outcome, comment = "", bugIds = []]) => {
     const p = POINTS.find(x => x.id === pointId)!
-    return { id: nextResult++, runId, runName: RUN_NAMES[runId], pointId, caseId: p.caseId, outcome, completed, configuration: p.configuration, build: BUILDS[runId], comment, bugIds }
+    return { id: nextResult++, runId, runName: RUN_NAMES[runId], pointId, caseId: p.caseId, outcome, completed, configuration: p.configuration, build: BUILDS[runId], comment, bugIds, ...(p.tester ? { runBy: p.tester } : {}) }
   })
 
 const RESULTS: Result[] = [

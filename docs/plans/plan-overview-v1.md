@@ -499,7 +499,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 71 | Plan rounds, each case's results, a Bug's cases and the blocked list, as decisions 45 to 64 rule. | Done 2026-12-12. |
 | 72 | Group runs into rounds by name or by the owner's round dates, and draw the Rounds section and the current round in the Summary, test-first. | Done 2026-12-12, and task 73 records the round dates it reads. |
 | 73 | Record round dates as an entry in the Discussion of the plan's work item, with a form only the plan's owner sees, test-first. | Done 2026-12-12. |
-| 74 | Split each case's runs by round, and open a case's row to list each of its results, test-first. | Open. |
+| 74 | Split each case's runs by round, and open a case's row to list each of its results, test-first. | Done 2026-12-12. |
 | 75 | Count a Bug's cases by each point's latest result, with its earlier failures now passing, test-first. | Done 2026-12-12. |
 | 76 | Read what a blocked point waits on from its latest result, test-first. | Done 2026-12-12. |
 | 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on Scott's word, a live check on a sandbox plan with two rounds, then the public version on Scott's word. | Open. |
@@ -986,3 +986,12 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-12 | The form records each round as whole days in the owner's own time zone, and it says when run names set the dates aside. |
 | 2026-12-12 | The page matches the plan owner's account id against the account of each comment, which Scott checks live, since no test can show the two ids agree. |
 | 2026-12-12 | The plan check now passes the plan's owner to the record and prints the round dates it reads. |
+| 2026-12-12 | Each case's Runs count now splits by round, with a line for runs outside every round, while a plan with no rounds keeps the plain count. |
+| 2026-12-12 | A case's row now opens to list each of its results, with its round, run, date, outcome, who decided it, its Bugs and its files. |
+| 2026-12-12 | Who decided a result follows decision 59, and the judge comes from the words of the result's comment. |
+| 2026-12-12 | The page counts a result's files only when its case's row opens, as decision 60 rules, and a read that runs past 20 seconds says the files could not be read. |
+| 2026-12-12 | The list leaves out the results of roll-up runs and says how many it left out. |
+| 2026-12-12 | The list shows no Round column when the plan has no rounds. |
+| 2026-12-12 | The read of a run's results now keeps each result's tester and last updater, which Scott checks live, since no test can show Azure DevOps returns them. |
+| 2026-12-12 | Focus stays on a case's button as its row opens and closes, and open rows stay open when the page reads the plan again. |
+| 2026-12-12 | With task 74, 840 tests pass. |

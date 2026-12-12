@@ -250,6 +250,13 @@ describe("results", () => {
     expect("namedRollUp" in resultsOf([result], 8, "Sprint 4")[0]).toBe(false)
   })
 
+  it("names the tester who ran a result and the account that last changed it, when Azure DevOps names them", () => {
+    const result = { id: 100006, testCase: { id: "101" }, outcome: "Passed", completedDate: "2026-12-03T09:00:00Z" }
+    expect(resultsOf([{ ...result, runBy: { displayName: "Tester A" }, lastUpdatedBy: { displayName: " Reviewer A " } }], 9)[0]).toMatchObject({ runBy: { name: "Tester A" }, lastUpdatedBy: { name: "Reviewer A" } })
+    const none = resultsOf([{ ...result, runBy: { displayName: "" }, lastUpdatedBy: null }], 9)[0]
+    expect("runBy" in none || "lastUpdatedBy" in none).toBe(false)
+  })
+
   it("leaves out a result with no case or no time", () => {
     expect(resultsOf([{ id: 1, outcome: "Passed", completedDate: "2026-12-03T09:00:00Z" }, { id: 2, testCase: { id: "101" }, outcome: "Passed" }], 12)).toEqual([])
   })

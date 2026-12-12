@@ -34,7 +34,7 @@ import type { PlanChoice, Result } from "./model"
 import { overview, type Overview, type PlanFacts } from "./overview"
 import { allPages, answered, pacedFetch, planList, READS_AT_ONCE, runProgressWords, runResults, tracked, waitWords, whileAnswering, withLinkedItems } from "./reads"
 import {
-  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, noPlansHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, tabHash, tabOfHash, TABS, tabsOf, trendFigure, verdictLine, verdictNews,
+  ANY_CASE, caseTable, isCaseOutcome, isCaseSort, isTabId, messageHtml, noPlansHtml, pageHtml, planMatchWords, planOptionsHtml, plansMatching, resultKey, tabHash, tabOfHash, TABS, tabsOf, trendFigure, verdictLine, verdictNews,
   type CaseFilter, type Layout, type PageView, type SectionId, type TabId, type VerdictSeen,
 } from "./render"
 import { entriesOf, needsVersions, readRecord, storedNotices, verdictWithheld, type PlanRecord, type RecordEntry } from "./record"
@@ -57,6 +57,8 @@ const DAY_MS = 86_400_000
 // The viewer's own time zone, as the browser gives it. The page shows every day and time in it.
 const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone
 const SAVE_TIMEOUT_MS = 15_000
+// A read of the files attached to one result gives up after this long, and the result says so.
+const FILES_TIMEOUT_MS = 20_000
 // A read of the plan stops when Azure DevOps has not answered for this long, however long it has run.
 const QUIET_MS = 60_000
 // The host hides the page behind its spinner until the page says it has loaded. A plan that reads in
@@ -128,6 +130,12 @@ let roundsAll = false
 // What the viewer typed in the box that finds a plan, kept across drawings and plans.
 let planFind = ""
 const opened = new Set<string>()
+// The case rows the viewer opened to list their results, kept until another plan opens.
+const casesOpen = new Set<string>()
+// How many files are attached to each result, by resultKey, or null when they could not be read, and
+// the results being read, both kept until the plan is read again.
+let files = new Map<string, number | null>()
+let filesReading = new Set<string>()
 // Why the last read failed while the page kept what it read before, until a read succeeds.
 let readProblem: string | undefined
 // Why the last export failed, until a read or an export succeeds.
@@ -607,7 +615,10 @@ const plans = planLoads<Loaded>((requested, onRun) => whileAnswering(readPlan(re
     loaded = data
     readProblem = undefined
     exportProblem = undefined
+    files = new Map()
+    filesReading = new Set()
     draw(focus, again)
+    for (const key of casesOpen) void readFiles(key)
   },
   keep: (problem, again, focus) => {
     readProblem = problem
@@ -639,6 +650,8 @@ function view(data: Loaded): PageView {
     signoff: signoffDraft,
     withdraw: withdrawDraft,
     cases,
+    casesOpen: [...casesOpen],
+    files,
     sinceAll,
     roundsAll,
     ownsPlan: ownsPlan(data),
@@ -656,14 +669,66 @@ const projectUrl = (data: Loaded) => `${data.collectionUrl}${encodeURIComponent(
 
 const itemUrl = (data: Loaded) => (id: number) => `${projectUrl(data)}_workitems/edit/${id}`
 
-// Draws the cases again alone, so the box being typed in keeps its focus and the page its place.
+// Draws the cases again alone, so the box being typed in keeps its focus and the page its place. Focus
+// on a case's button for its results stays on it, and focus elsewhere in the list goes to the list.
 function drawCases(): void {
   if (!loaded || !current) return
-  const t = caseTable(current, cases, itemUrl(loaded), projectUrl(loaded))
-  const box = root().querySelector("#po-cases-box")
+  const t = caseTable(current, cases, itemUrl(loaded), projectUrl(loaded), { open: [...casesOpen], files, locale: navigator.language, timeZone: TIME_ZONE })
+  const box = root().querySelector<HTMLElement>("#po-cases-box")
   const shown = root().querySelector("#po-cases-shown")
-  if (box) box.innerHTML = t.html
+  if (box) {
+    const active = document.activeElement
+    const within = active instanceof HTMLElement && active !== box && box.contains(active) ? active : null
+    box.innerHTML = t.html
+    if (within) (caseButton(within.dataset.case) ?? box).focus()
+  }
   if (shown) shown.textContent = t.words
+}
+
+const CASE_KEY = /^\d+-(\d+)$/
+
+// A case's button that opens its results, by the case's key.
+const caseButton = (key: string | undefined) =>
+  key && CASE_KEY.test(key) ? root().querySelector<HTMLElement>(`[data-action="case-runs"][data-case="${key}"]`) : null
+
+// Opens or closes a case's row of results, reads the files of its results the first time it opens, and
+// keeps the focus on its button.
+function toggleCaseRuns(key: string): void {
+  if (!CASE_KEY.test(key)) return
+  if (casesOpen.has(key)) casesOpen.delete(key)
+  else {
+    casesOpen.add(key)
+    void readFiles(key)
+  }
+  drawCases()
+  caseButton(key)?.focus()
+}
+
+// Reads how many files are attached to each result of an open case that the page has not read yet,
+// with one read for each result, and draws the cases again once they are read. A read the plan's next
+// read overtakes leaves the page as it is.
+async function readFiles(key: string): Promise<void> {
+  const caseId = Number(CASE_KEY.exec(key)?.[1])
+  if (!loaded || !current || !caseId) return
+  const into = files
+  const busy = filesReading
+  const aside = current.rounds.aside
+  const todo = (current.caseResults.get(caseId) ?? []).filter(r => !aside.has(r.runId) && !into.has(resultKey(r)) && !busy.has(resultKey(r)))
+  if (!todo.length) return
+  for (const r of todo) busy.add(resultKey(r))
+  const tests = getClient(TestRestClient)
+  const project = loaded.project
+  await mapLimit(todo, READS_AT_ONCE, async r => {
+    try {
+      into.set(resultKey(r), (await withTimeout(tests.getTestResultAttachments(project, r.runId, r.id), FILES_TIMEOUT_MS)).length)
+    } catch (error) {
+      console.warn("Test Plan Overview: the files attached to a result could not be read.", error)
+      into.set(resultKey(r), null)
+    } finally {
+      busy.delete(resultKey(r))
+    }
+  })
+  if (into === files) drawCases()
 }
 
 // Draws the page anew. To keep its place, it stays scrolled where it was.
@@ -1135,6 +1200,8 @@ function onClick(event: MouseEvent): void {
     sinceAll = true
     draw(undefined, true)
     goToSection("since", true)
+  } else if (action === "case-runs" && button.dataset.case) {
+    toggleCaseRuns(button.dataset.case)
   } else if (action === "rounds-all") {
     roundsAll = true
     draw(undefined, true)
@@ -1232,6 +1299,7 @@ function choosePlan(planId: number): void {
   withdrawDraft = undefined
   criteriaDraft = undefined
   cases = ANY_CASE
+  casesOpen.clear()
   sinceAll = false
   roundsAll = false
   void keepPlanInUrl(planId)

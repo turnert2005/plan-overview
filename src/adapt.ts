@@ -192,6 +192,8 @@ export interface ResultLike {
   build?: { id?: string; name?: string } | null
   comment?: string
   associatedBugs?: { id?: string }[] | null
+  runBy?: unknown
+  lastUpdatedBy?: unknown
 }
 
 const unique = (ids: readonly number[]) => [...new Set(ids)]
@@ -202,9 +204,16 @@ function named(outcome: string | number | undefined): { outcomeName?: string } {
   return name ? { outcomeName: name } : {}
 }
 
+// A person as a field only when Azure DevOps named one.
+function personField<K extends string>(key: K, value: unknown): { [key in K]?: Person } {
+  const person = personOf(value)
+  return (person ? { [key]: person } : {}) as { [key in K]?: Person }
+}
+
 // Each result of a run with a case and a time. A result not yet completed counts from its start. Each
 // result carries the name of its run, the run's own or, when the run came without one, the name the
-// result gives its run, and a result of a run named as a roll-up says so.
+// result gives its run, and a result of a run named as a roll-up says so. It names the tester who ran
+// it and the account that last changed it, when Azure DevOps names them.
 export function resultsOf(results: readonly ResultLike[], runId: number, runName = ""): Result[] {
   return results.flatMap(r => {
     const name = runName || r.testRun?.name || ""
@@ -226,6 +235,8 @@ export function resultsOf(results: readonly ResultLike[], runId: number, runName
       bugIds: unique((r.associatedBugs ?? []).map(b => idOf(b.id)).filter((id): id is number => id !== null)),
       ...(namedAsRollUp(name) ? { namedRollUp: true as const } : {}),
       ...(name ? { runName: name } : {}),
+      ...personField("runBy", r.runBy),
+      ...personField("lastUpdatedBy", r.lastUpdatedBy),
     }]
   })
 }

@@ -216,6 +216,29 @@ export function planRounds(results: readonly Result[], points: readonly Point[],
   }
 }
 
+// A case's runs in a round, or in no round: how many passed of those that passed, failed or were
+// blocked.
+export interface RoundRuns {
+  round: number | null
+  passed: number
+  of: number
+}
+
+// A case's runs in each round, in round order, then those in no round, from its results. Roll-up runs
+// are left out, and so is a round in which the case has no run that passed, failed or was blocked.
+export function runsByRound(results: readonly Result[], rounds: Pick<Rounds, "of" | "aside">): RoundRuns[] {
+  const counts = new Map<number | null, RoundRuns>()
+  for (const r of results) {
+    if (rounds.aside.has(r.runId) || !isRoundOutcome(r.outcome)) continue
+    const round = rounds.of.get(r.runId) ?? null
+    const entry = counts.get(round) ?? { round, passed: 0, of: 0 }
+    entry.of++
+    if (r.outcome === "passed") entry.passed++
+    counts.set(round, entry)
+  }
+  return [...counts.values()].sort((a, b) => (a.round ?? Infinity) - (b.round ?? Infinity))
+}
+
 // Whether two rounds have results, so a count that compares a round with an earlier one means
 // something.
 export function roundsCompared(rounds: Pick<Rounds, "rows">): boolean {

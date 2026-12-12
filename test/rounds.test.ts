@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest"
 
 import type { Point, Result } from "../src/model"
-import { planRounds, roundOfName, type RoundDates } from "../src/rounds"
+import { planRounds, roundOfName, runsByRound, type RoundDates } from "../src/rounds"
 
 const point = (id: number, caseId: number, configuration = "Chrome"): Point => ({
   id, suiteId: 1, caseId, caseTitle: `Case ${caseId}`, configuration, tester: { name: "Tester A" }, outcome: "notRun",
@@ -194,5 +194,24 @@ describe("a plan with no rounds", () => {
     const points = [point(1, 101), point(3, 102)]
     const full = (runId: number, day: string) => [res(runId, `Pass ${runId}`, 1, 101, "passed", `${day}T10:00:00.000Z`), res(runId, `Pass ${runId}`, 3, 102, "failed", `${day}T10:00:00.000Z`)]
     expect([...planRounds([...full(61, "2026-12-01"), ...full(62, "2026-12-02")], points, null).aside]).toEqual([62])
+  })
+})
+
+describe("a case's runs in each round", () => {
+  const rounds = { of: new Map([[1, 1], [2, 2]]), aside: new Set([9]) }
+
+  it("counts the runs that passed in each round, in round order, then those in no round", () => {
+    const results = [
+      res(2, "UAT round 2", 1, 101, "passed", "2026-12-08T10:00:00.000Z"),
+      res(1, "UAT round 1", 1, 101, "failed", "2026-12-01T10:00:00.000Z"),
+      res(1, "UAT round 1", 2, 101, "passed", "2026-12-01T11:00:00.000Z"),
+      res(5, "Chrome pass", 1, 101, "blocked", "2026-12-03T10:00:00.000Z"),
+    ]
+    expect(runsByRound(results, rounds)).toEqual([{ round: 1, passed: 1, of: 2 }, { round: 2, passed: 1, of: 1 }, { round: null, passed: 0, of: 1 }])
+  })
+
+  it("leaves out roll-up runs, and a round in which the case has no run that passed, failed or was blocked", () => {
+    const results = [res(9, "Sign-off copy", 1, 101, "passed", "2026-12-09T10:00:00.000Z"), res(2, "UAT round 2", 1, 101, "notRun", "2026-12-08T10:00:00.000Z")]
+    expect(runsByRound(results, rounds)).toEqual([])
   })
 })
