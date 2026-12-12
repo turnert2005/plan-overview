@@ -381,7 +381,9 @@ function signoffBlocks(c: Context): Block[] {
   return blocks
 }
 
-const SECTION_BLOCKS: Record<SectionId, (c: Context) => Block[]> = {
+// The sections the report holds. Rounds waits until the toolkit asks for it, so the layout and its
+// number stay as they are.
+const SECTION_BLOCKS: Record<Exclude<SectionId, "rounds">, (c: Context) => Block[]> = {
   outcomes: outcomesBlocks,
   trend: trendBlocks,
   bugs: bugsBlocks,
@@ -399,7 +401,7 @@ export function reportOf(o: Overview, v: PageView, version: string, exporter: st
   const c: Context = { o, v, locale: v.locale ?? "en-US" }
   const blocks: Block[] = [heading(1, "Go/no-go"), ...verdictBlocks(c), heading(1, "What is needed"), ...neededBlocks(c)]
   for (const id of tabsOf(o)) {
-    if (id === "summary") continue
+    if (id === "summary" || id === "rounds") continue
     blocks.push(heading(1, SECTIONS.find(s => s.id === id)!.title), ...SECTION_BLOCKS[id](c))
   }
   const title = `Test plan report for plan ${o.facts.plan.id}`

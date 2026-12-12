@@ -50,6 +50,8 @@ export interface Result {
   bugIds: number[]
   // Set when the name of the result's run starts with Roll-up, as a team names a roll-up run.
   namedRollUp?: true
+  // The name of the result's run, when Azure DevOps gave one.
+  runName?: string
 }
 
 // Whether a run's name marks it as a roll-up: it starts with Roll-up, in any case.
@@ -221,8 +223,9 @@ export function pushTo<K, V>(groups: Map<K, V[]>, key: K, item: V): void {
 // runs that repeat each other the older stays. A run of only some of the points is never set aside,
 // so a retest keeps its place in each case's runs. A run a team names as a roll-up is set aside when
 // another run has a result for each of its points, whatever the outcomes, so it never hides a point's
-// only result.
-export function rollUpRuns(results: readonly Result[]): Set<number> {
+// only result. Given the round of each run, a run in a round is weighed only against the runs of its
+// own round, so a full rerun with the outcomes of the round before stays its own round.
+export function rollUpRuns(results: readonly Result[], roundOf: ReadonlyMap<number, number> = new Map()): Set<number> {
   const keyOf = (r: Result) => (r.pointId !== null ? `point ${r.pointId}` : `case ${r.caseId} ${r.configuration}`)
   const byKey = new Map<string, Result[]>()
   const byRun = new Map<number, Result[]>()
@@ -238,11 +241,13 @@ export function rollUpRuns(results: readonly Result[]): Set<number> {
       if (own.every(r => byKey.get(keyOf(r))!.some(kept))) aside.add(runId)
       continue
     }
-    const ran = [...byKey].filter(([, rs]) => rs.some(kept)).map(([key]) => key)
+    const round = roundOf.get(runId)
+    const peer = (o: Result) => kept(o) && (round === undefined || roundOf.get(o.runId) === round)
+    const ran = [...byKey].filter(([, rs]) => rs.some(peer)).map(([key]) => key)
     if (ran.length === 0) continue
     const covered = new Set(own.map(keyOf))
     if (!ran.every(key => covered.has(key))) continue
-    const repeats = own.every(r => byKey.get(keyOf(r))!.some(o => kept(o) && o.outcome === r.outcome && (r.build === null || o.build?.id === r.build.id)))
+    const repeats = own.every(r => byKey.get(keyOf(r))!.some(o => peer(o) && o.outcome === r.outcome && (r.build === null || o.build?.id === r.build.id)))
     if (repeats) aside.add(runId)
   }
   return aside

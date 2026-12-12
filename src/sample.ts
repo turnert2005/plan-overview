@@ -70,11 +70,18 @@ const BUILDS: Record<number, { id: number; number: string }> = {
   3: { id: 503, number: "4.2.3" },
 }
 
+// Each run's name, which puts runs 1 and 2 in round 1 and run 3 in round 2.
+const RUN_NAMES: Record<number, string> = {
+  1: "UAT round 1",
+  2: "UAT round 1, second pass",
+  3: "UAT round 2",
+}
+
 let nextResult = 1
 const run = (runId: number, completed: string, entries: [pointId: number, outcome: Outcome, comment?: string, bugIds?: number[]][]): Result[] =>
   entries.map(([pointId, outcome, comment = "", bugIds = []]) => {
     const p = POINTS.find(x => x.id === pointId)!
-    return { id: nextResult++, runId, pointId, caseId: p.caseId, outcome, completed, configuration: p.configuration, build: BUILDS[runId], comment, bugIds }
+    return { id: nextResult++, runId, runName: RUN_NAMES[runId], pointId, caseId: p.caseId, outcome, completed, configuration: p.configuration, build: BUILDS[runId], comment, bugIds }
   })
 
 const RESULTS: Result[] = [

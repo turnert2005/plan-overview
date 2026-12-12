@@ -195,10 +195,11 @@ function named(outcome: string | number | undefined): { outcomeName?: string } {
 }
 
 // Each result of a run with a case and a time. A result not yet completed counts from its start. Each
-// result of a run named as a roll-up says so, by the run's name or, when the run came without one, the
-// name the result gives its run.
+// result carries the name of its run, the run's own or, when the run came without one, the name the
+// result gives its run, and a result of a run named as a roll-up says so.
 export function resultsOf(results: readonly ResultLike[], runId: number, runName = ""): Result[] {
   return results.flatMap(r => {
+    const name = runName || r.testRun?.name || ""
     const caseId = idOf(r.testCase?.id)
     const completed = isoOf(r.completedDate) ?? isoOf(r.startedDate)
     if (caseId === null || completed === null) return []
@@ -215,7 +216,8 @@ export function resultsOf(results: readonly ResultLike[], runId: number, runName
       build: buildId === null ? null : { id: buildId, number: r.build?.name?.trim() || String(buildId) },
       comment: r.comment ?? "",
       bugIds: unique((r.associatedBugs ?? []).map(b => idOf(b.id)).filter((id): id is number => id !== null)),
-      ...(namedAsRollUp(runName || r.testRun?.name || "") ? { namedRollUp: true as const } : {}),
+      ...(namedAsRollUp(name) ? { namedRollUp: true as const } : {}),
+      ...(name ? { runName: name } : {}),
     }]
   })
 }

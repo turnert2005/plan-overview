@@ -230,6 +230,13 @@ describe("results", () => {
     expect("namedRollUp" in resultsOf([result], 8)[0]).toBe(false)
   })
 
+  it("carries the name of each result's run, the run's own before the one the result gives", () => {
+    const result = { id: 100005, testRun: { id: "9", name: "UAT round 1" }, testCase: { id: "101" }, outcome: "Passed", completedDate: "2026-12-03T09:00:00Z" }
+    expect(resultsOf([result], 9, "UAT round 2")[0].runName).toBe("UAT round 2")
+    expect(resultsOf([result], 9)[0].runName).toBe("UAT round 1")
+    expect("runName" in resultsOf([{ ...result, testRun: { id: "9" } }], 9)[0]).toBe(false)
+  })
+
   // The list of a plan's runs may come without their names, while each result names its run.
   it("takes the run's name from the result when the run comes without one", () => {
     const result = { id: 100005, testRun: { id: "8", name: "Roll-up for sign-off" }, testCase: { id: "101" }, outcome: "Passed", completedDate: "2026-12-03T09:00:00Z" }

@@ -10,12 +10,14 @@ import { suiteTotals, type Bug, type Counts, type Outcome, type Person, type Pla
 import type { BlockedRow, BugRow, OtherRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
+import { roundsCompared, type Movement, type RoundOutcome, type RoundRow } from "./rounds"
 import { madeBy, type Signoff, type Standing } from "./signoff"
 import { daysBetween } from "./trend"
-import { configurationName, countsWords, escapeHtml as esc, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords, zonedSpanWords } from "./words"
+import { configurationName, countsWords, escapeHtml as esc, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, wallClock, zonedDayWords, zonedSpanWords } from "./words"
 
 export const SECTIONS = [
   { id: "outcomes", title: "Outcomes" },
+  { id: "rounds", title: "Rounds" },
   { id: "trend", title: "Trend" },
   { id: "bugs", title: "Bugs" },
   { id: "retest", title: "Retest queue" },
@@ -95,6 +97,8 @@ export interface PageView {
   alert?: string
   // Whether the viewer asked to see every change in Since yesterday.
   sinceAll?: boolean
+  // Whether the viewer asked to see every case in Rounds.
+  roundsAll?: boolean
   // Who set the project's retest default and when, given only when the plan's ready-for-retest state
   // is that default.
   retestDefault?: { by: string; at: string }
@@ -106,6 +110,8 @@ export const NEEDS_SHOWN = 10
 export const SINCE_SHOWN = 100
 // The most Bugs that hold the go-live the printed sheet lists. It counts the rest.
 export const PRINT_SHOWN = 20
+// The most cases the table of each case by round shows until the viewer asks for every case.
+export const ROUNDS_SHOWN = 100
 
 // How the cases are sorted: worst outcome first, in the suites' order, or by title.
 export type CaseSort = "worst" | "suite" | "title"
@@ -448,7 +454,7 @@ function gonogoSection(d: Draw): string {
       : `<span class="po-hidden">Verdict: </span>${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>`
   const band = `<div class="po-band ${closed ? "po-closed" : withheld ? "po-withheld" : go ? "po-go" : "po-nogo"}">` +
     `<div class="po-decision"><h3 class="po-verdict">${verdict}${chip}</h3>` +
-    `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p></div>` +
+    `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p>${currentRoundHtml(d)}</div>` +
     `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${notRunRateHtml(o)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}${linkedHtml(d)}</div></div>`
   const untested = o.gonogo.untested
     ? `<li class="po-unmet">${icon(false)}<div class="po-criterion"><div class="po-actual"><span class="po-hidden">Not met: </span>${esc(o.gonogo.untested)}</div>` +
@@ -497,6 +503,7 @@ function holdingItem(row: BugRow, d: Draw): string {
     esc(b.state),
     b.targetDate ? `target ${zonedDayWords(b.targetDate, d.locale, d.v.timeZone)}` : "",
     row.held ? `${plural(row.held, "case")} failed or blocked` : "",
+    row.earlierPassing ? `${plural(row.earlierPassing, "case")} failed in an earlier round and ${row.earlierPassing === 1 ? "passes" : "pass"} now` : "",
     b.under === null ? "" : `under ${esc(parentWords(d, b.under))}`,
   ].filter(Boolean)
   return item(link(d.url(b.id), b.title), [facts.join(", ")], [b.assignedTo])
@@ -554,6 +561,7 @@ function sectionHtml(d: Draw, id: SectionId): string {
 
 const SECTION_BODIES: Record<SectionId, (d: Draw) => string> = {
   outcomes: outcomesBody,
+  rounds: roundsBody,
   trend: trendBody,
   bugs: bugsBody,
   retest: retestBody,
@@ -664,28 +672,32 @@ function bugCases(d: Draw, cases: BugRow["cases"]): string {
 }
 
 // One Bug's row. The Go-live column is left out of the Bugs under test, since none of them holds.
-function bugRow(d: Draw, r: BugRow, goLive: boolean): string {
+function bugRow(d: Draw, r: BugRow, goLive: boolean, earlier = false): string {
   const b = r.bug
   const under = b.under === null ? "" : `<div class="po-under">Under ${link(d.url(b.under), parentWords(d, b.under))}</div>`
   return `<tr><td class="po-bugtitle">${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span>${under}</td>` +
     `<td class="po-nowrap">${severityWords(b.severity)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
     `<td class="po-nowrap">${b.targetDate ? zonedDayWords(b.targetDate, d.locale, d.v.timeZone) : `<span class="po-muted">No target date</span>`}</td>` +
     (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
-    `${numCell(r.held)}<td class="po-bugcases">${bugCases(d, r.cases)}</td></tr>`
+    `${numCell(r.held)}${earlier ? numCell(r.earlierPassing) : ""}<td class="po-bugcases">${bugCases(d, r.cases)}</td></tr>`
 }
 
 // The Bugs under test were not found by a result of this plan, so their cases are the cases linked to
 // them, and the count says so.
+// The Bugs a test found count the cases they failed in an earlier round that pass now, once two
+// rounds have results.
 function bugTable(d: Draw, rows: readonly BugRow[], found: boolean): string {
+  const earlier = found && roundsCompared(d.o.rounds)
   const head = heads("Bug", "Severity", "State", "Assigned to", "Target date", ...(found ? ["Go-live"] : [])) +
-    `<th scope="col" class="po-num">${found ? "Cases failed or blocked" : "Linked cases failed or blocked"}</th>` + heads(found ? "Cases" : "Linked cases")
-  return table(head, rows.map(r => bugRow(d, r, found)), "po-bugs-table")
+    `<th scope="col" class="po-num">${found ? "Cases failed or blocked" : "Linked cases failed or blocked"}</th>` +
+    (earlier ? `<th scope="col" class="po-num">Failed in an earlier round, pass now</th>` : "") + heads(found ? "Cases" : "Linked cases")
+  return table(head, rows.map(r => bugRow(d, r, found, earlier)), "po-bugs-table")
 }
 
 function bugsBody(d: Draw): string {
   const { o } = d
   const found = o.bugs.length
-    ? `<p class="po-intro">The Bugs a test of this plan found, most cases failed or blocked first. ${HELD_WORDS}${o.bugs.some(r => r.bug.under !== null) ? " A Bug whose parent is a work item linked to the plan counts as found too." : ""}</p>` +
+    ? `<p class="po-intro">The Bugs a test of this plan found, most cases failed or blocked first. ${HELD_WORDS}${roundsCompared(o.rounds) ? ` ${EARLIER_WORDS}` : ""}${o.bugs.some(r => r.bug.under !== null) ? " A Bug whose parent is a work item linked to the plan counts as found too." : ""}</p>` +
       bugTable(d, o.bugs, true)
     : empty("No test of this plan has found a Bug.")
   const underTest = o.underTest.length
@@ -709,6 +721,79 @@ function othersHtml(d: Draw): string {
   return `<h3>Outside the Bug category</h3><p class="po-intro">Work items a result of this plan names whose type is not one of the project's Bug types, ` +
     `such as a custom defect type. They do not hold the go-live.</p>` +
     table(heads("Work item", "Type", "State", "Assigned to", "Cases"), o.others.map(r => otherRow(d, r)), "po-bugs-table")
+}
+
+// ---- Rounds ----
+
+const MOVEMENT_WORDS: Record<Movement, string> = {
+  newlyFailing: "Newly failing",
+  stillFailing: "Still failing",
+  newlyBlocked: "Newly blocked",
+  stillBlocked: "Still blocked",
+  firstRun: "First run",
+  notRerun: "Not rerun",
+  fixed: "Fixed",
+  stillPassing: "Still passing",
+}
+
+const EARLIER_WORDS = "A case counts as failed in an earlier round and passing now when each of its points that failed in a round before the current one, with a result that links the Bug, passes now."
+
+export const NO_ROUNDS = 'No run name starts "UAT round" and a number, and the plan\'s owner has not recorded round dates.'
+
+// A round's days in the viewer's time zone, from its first and last moment, as plain text.
+function roundDays(row: RoundRow, d: Draw): string {
+  if (!row.first) return ""
+  const day = (iso: string) => wallClock(iso, d.v.timeZone).slice(0, 10)
+  return zonedSpanWords(day(row.first), day(row.last), d.locale, d.v.timeZone)
+}
+
+// The current round and its days, under the plan's dates in the band, or nothing when no round has a
+// result.
+function currentRoundHtml(d: Draw): string {
+  const row = d.o.rounds.rows.find(r => r.round === d.o.rounds.current)
+  return row ? `<p class="po-meta po-round">${esc(`Round ${row.round}, ${roundDays(row, d)}.`)}</p>` : ""
+}
+
+const NUM_HEADS = (...names: string[]) => names.map(h => `<th scope="col" class="po-num">${h}</th>`).join("")
+
+function roundsBody(d: Draw): string {
+  const r = d.o.rounds
+  if (r.by === "none") return empty(esc(NO_ROUNDS))
+  const how = r.by === "names"
+    ? `A run whose name starts "UAT round" and a number is in that round.${r.datesAside ? " The round dates the plan's owner recorded are set aside, since run names give the rounds." : ""}`
+    : `A run is in the round whose days hold its earliest result, by the round dates the plan's owner recorded as whole days in ${r.timeZone ?? ""}.`
+  const intro = `<p class="po-intro">${esc(`Each round's dates, runs and cases run, passed, failed and blocked. ${how} A case counts by the worst of its points' latest passed, failed or blocked result in the round.`)}</p>`
+  const rows = r.rows.map(row =>
+    `<tr><th scope="row" class="po-nowrap">Round ${row.round}${row.round === r.current ? ' <span class="po-muted">current</span>' : ""}</th>` +
+    `<td class="po-nowrap">${row.first ? esc(roundDays(row, d)) : '<span class="po-muted">No result</span>'}</td>` +
+    [row.runs, row.cases, row.passed, row.failed, row.blocked].map(numCell).join("") + "</tr>")
+  const its = (n: number, one: string, many: string) => (n === 1 ? one : many)
+  const notes = [
+    r.outside ? `${plural(r.outside, "run")} ${its(r.outside, "falls", "fall")} in no round, since ${r.by === "names" ? `${its(r.outside, "its name carries", "their names carry")} no round` : `${its(r.outside, "its earliest result falls", "their earliest results fall")} outside every round's dates`}.` : "",
+    r.rollUps ? `${plural(r.rollUps, "run")} ${its(r.rollUps, "records", "record")} again what other runs recorded, such as a roll-up for a sign-off, so ${its(r.rollUps, "it counts", "they count")} in no round.` : "",
+    r.neverRun ? `${plural(r.neverRun, "case")} ${its(r.neverRun, "has", "have")} no passed, failed or blocked result in any round.` : "",
+  ].filter(Boolean)
+  const notesHtml = notes.length ? `<p class="po-intro">${esc(notes.join(" "))}</p>` : ""
+  return intro + table(heads("Round", "Dates") + NUM_HEADS("Runs", "Cases run", "Passed", "Failed", "Blocked"), rows) + notesHtml + roundCasesHtml(d)
+}
+
+// Each case's last outcome in each round with a result and its movement into the current round, the
+// cases that need attention first, the first hundred until the viewer asks for every case.
+function roundCasesHtml(d: Draw): string {
+  const r = d.o.rounds
+  if (r.current === null || !r.cases.length) return ""
+  const numbers = r.rows.filter(row => row.cases > 0).map(row => row.round)
+  const all = d.v.roundsAll || r.cases.length <= ROUNDS_SHOWN
+  const shown = all ? r.cases : r.cases.slice(0, ROUNDS_SHOWN)
+  const cell = (outcome: RoundOutcome | undefined) => `<td>${outcome ? outcomeTag(outcome) : '<span class="po-muted">Not run</span>'}</td>`
+  const rows = shown.map(c =>
+    `<tr><th scope="row">${link(d.url(c.caseId), c.title)} <span class="po-id">${c.caseId}</span></th>` +
+    `${numbers.map(n => cell(c.outcomes.get(n))).join("")}<td class="po-nowrap">${MOVEMENT_WORDS[c.movement]}</td></tr>`)
+  const more = all ? ""
+    : `<p class="po-more">The first ${ROUNDS_SHOWN} of ${r.cases.length} cases are shown. <button type="button" class="po-linkish" data-action="rounds-all">Show every case</button></p>`
+  return `<h3>Each case by round</h3><p class="po-intro">Each case's last outcome in each round, and how it moved into round ${r.current}, the current round, ` +
+    `from the latest earlier round it ran in. The cases that need attention come first.</p>` +
+    table(heads("Case", ...numbers.map(n => `Round ${n}`), "Movement"), rows) + more
 }
 
 // What an empty retest queue shows: why it stays empty when the page knows, or that no case waits.

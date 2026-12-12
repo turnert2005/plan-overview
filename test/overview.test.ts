@@ -14,7 +14,7 @@ function rolledUp(): PlanFacts {
   const facts = samplePlan()
   const latest = new Map<number, Result>()
   for (const r of facts.results) if (r.pointId !== null && (latest.get(r.pointId)?.completed ?? "") < r.completed) latest.set(r.pointId, r)
-  const rollUp = [...latest.values()].map((r, i) => ({ ...r, id: 900 + i, runId: 9, completed: "2026-12-03T18:00:00.000Z", comment: "", bugIds: [] }))
+  const rollUp = [...latest.values()].map((r, i) => ({ ...r, id: 900 + i, runId: 9, runName: "Sign-off copy", completed: "2026-12-03T18:00:00.000Z", comment: "", bugIds: [] }))
   return { ...facts, results: [...facts.results, ...rollUp] }
 }
 
@@ -80,7 +80,7 @@ describe("the overview of the sample plan", () => {
     const facts = samplePlan()
     const latest = new Map<number, Result>()
     for (const r of facts.results) if (r.pointId !== null && (latest.get(r.pointId)?.completed ?? "") < r.completed) latest.set(r.pointId, r)
-    const rollUp = [2, 14].map((pointId, i) => ({ ...latest.get(pointId)!, id: 950 + i, runId: 10, completed: "2026-12-03T18:00:00.000Z", comment: "Roll-up for sign-off.", bugIds: [], namedRollUp: true as const }))
+    const rollUp = [2, 14].map((pointId, i) => ({ ...latest.get(pointId)!, id: 950 + i, runId: 10, runName: "Roll-up for sign-off", completed: "2026-12-03T18:00:00.000Z", comment: "Roll-up for sign-off.", bugIds: [], namedRollUp: true as const }))
     const rolled = overview({ ...facts, results: [...facts.results, ...rollUp] }, DEFAULT_SETTINGS, SAMPLE_SINCE)
     expect(rolled.blocked).toEqual(o.blocked)
     expect(rolled.blocked.find(b => b.caseId === 111)?.waitsOn[0]).toMatchObject({ kind: "note", text: "Waiting for a test voucher from the payments team" })
@@ -98,6 +98,35 @@ describe("the overview of the sample plan", () => {
     expect(tested.bugs.find(r => r.bug.id === 203)?.held).toBe(1)
     // A Bug under test keeps counting the failed or blocked cases linked to it, by any link.
     expect(tested.underTest.find(r => r.bug.id === 207)?.held).toBe(1)
+  })
+
+  it("puts the runs in rounds by their names, and counts a Bug's earlier failures that pass now once two rounds have results", () => {
+    expect(o.rounds.by).toBe("names")
+    expect(o.rounds.rows.map(r => [r.round, r.runs, r.cases, r.passed, r.failed, r.blocked])).toEqual([[1, 2, 7, 4, 3, 0], [2, 1, 6, 3, 1, 2]])
+    expect(o.rounds.current).toBe(2)
+    expect(o.rounds.cases.map(c => [c.caseId, c.movement])).toEqual([
+      [102, "newlyFailing"], [104, "firstRun"], [111, "firstRun"], [103, "notRerun"], [109, "notRerun"], [108, "notRerun"],
+      [110, "fixed"], [101, "stillPassing"], [107, "stillPassing"],
+    ])
+    expect(o.rounds.neverRun).toBe(2)
+    // Bug 204 failed case 110 in round 1, and the case passes now.
+    expect(o.bugs.find(r => r.bug.id === 204)?.earlierPassing).toBe(1)
+    expect(o.bugs.find(r => r.bug.id === 201)?.earlierPassing).toBe(0)
+    // With one round, no Bug counts its earlier failures.
+    const one = samplePlan()
+    const single = overview({ ...one, results: one.results.map(r => ({ ...r, runName: "UAT round 1" })) }, DEFAULT_SETTINGS, SAMPLE_SINCE)
+    expect(single.rounds.rows.map(r => r.round)).toEqual([1])
+    expect(single.bugs.every(r => r.earlierPassing === 0)).toBe(true)
+  })
+
+  it("weighs a full rerun against the runs of its own round, so it stays its round", () => {
+    const facts = samplePlan()
+    const latest = new Map<number, Result>()
+    for (const r of facts.results) if (r.pointId !== null && (latest.get(r.pointId)?.completed ?? "") < r.completed) latest.set(r.pointId, r)
+    const rerun = [...latest.values()].map((r, i) => ({ ...r, id: 970 + i, runId: 11, runName: "UAT round 3", completed: "2026-12-03T18:00:00.000Z", comment: "", bugIds: [] }))
+    const rounds = overview({ ...facts, results: [...facts.results, ...rerun] }, DEFAULT_SETTINGS, SAMPLE_SINCE).rounds
+    expect(rounds.aside.size).toBe(0)
+    expect(rounds.current).toBe(3)
   })
 
   it("has no forecast and no Bug changes when Analytics or yesterday's states could not be read", () => {

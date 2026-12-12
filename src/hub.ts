@@ -118,6 +118,8 @@ let criteriaDraft: CriteriaDraft | undefined
 let cases: CaseFilter = ANY_CASE
 // Whether the viewer asked to see every change in Since yesterday, kept until another plan opens.
 let sinceAll = false
+// Whether the viewer asked to see every case in Rounds.
+let roundsAll = false
 // What the viewer typed in the box that finds a plan, kept across drawings and plans.
 let planFind = ""
 const opened = new Set<string>()
@@ -628,6 +630,7 @@ function view(data: Loaded): PageView {
     withdraw: withdrawDraft,
     cases,
     sinceAll,
+    roundsAll,
     open: [...opened],
     readAt: data.readAt,
     alert: readProblem ?? exportProblem,
@@ -1051,6 +1054,10 @@ function onClick(event: MouseEvent): void {
     sinceAll = true
     draw(undefined, true)
     goToSection("since", true)
+  } else if (action === "rounds-all") {
+    roundsAll = true
+    draw(undefined, true)
+    goToSection("rounds", true)
   } else if (action === "refresh") {
     if (plans.isReading()) return
     void plans.load(loaded.facts.plan.id, '[data-action="refresh"]')
@@ -1132,6 +1139,7 @@ function choosePlan(planId: number): void {
   criteriaDraft = undefined
   cases = ANY_CASE
   sinceAll = false
+  roundsAll = false
   void keepPlanInUrl(planId)
   void plans.load(planId, "[data-plan]")
 }

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest"
 import { DEFAULT_SETTINGS, defaultsFor, type PlanSettings } from "../src/gonogo"
 import type { Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
-import { ANY_CASE, caseTable, pageHtml, PLAN_FIND_FROM, planMatchWords, planOptionsHtml, plansMatching, SECTIONS, tabHash, tabOfHash, TABS, verdictLine, verdictNews, type CaseFilter, type PageView, type TabId } from "../src/render"
+import { ANY_CASE, caseTable, NO_ROUNDS, pageHtml, PLAN_FIND_FROM, planMatchWords, planOptionsHtml, plansMatching, ROUNDS_SHOWN, SECTIONS, tabHash, tabOfHash, TABS, verdictLine, verdictNews, type CaseFilter, type PageView, type TabId } from "../src/render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "../src/sample"
 import { escapeHtml } from "../src/words"
 
@@ -59,7 +59,7 @@ describe("the one-page view", () => {
     expect(page.indexOf('id="po-s-needs"')).toBeLessThan(page.indexOf('id="po-s-about"'))
     expect(page.indexOf('id="po-s-about"')).toBeLessThan(page.indexOf('id="po-s-outcomes"'))
     expect(page).toContain('<h2 id="po-h-gonogo">Go/no-go</h2>')
-    expect(SECTIONS.map(s => s.title)).toEqual(["Outcomes", "Trend", "Bugs", "Retest queue", "Blocked", "Linked work items", "Since yesterday", "Builds and configurations", "Sign-off"])
+    expect(SECTIONS.map(s => s.title)).toEqual(["Outcomes", "Rounds", "Trend", "Bugs", "Retest queue", "Blocked", "Linked work items", "Since yesterday", "Builds and configurations", "Sign-off"])
   })
 
   it("has no tabs", () => {
@@ -684,7 +684,7 @@ describe("the sections", () => {
       const facts = samplePlan()
       const latest = new Map<number, Result>()
       for (const r of facts.results) if (r.pointId !== null && (latest.get(r.pointId)?.completed ?? "") < r.completed) latest.set(r.pointId, r)
-      const rollUp = [...latest.values()].map((r, i) => ({ ...r, id: 900 + i, runId: 9, completed: i < sinceYesterday ? "2026-12-03T18:00:00.000Z" : "2026-12-01T09:00:00.000Z" }))
+      const rollUp = [...latest.values()].map((r, i) => ({ ...r, id: 900 + i, runId: 9, runName: "Sign-off copy", completed: i < sinceYesterday ? "2026-12-03T18:00:00.000Z" : "2026-12-01T09:00:00.000Z" }))
       return sectionOf(draw({ ...facts, results: [...facts.results, ...rollUp] }), "since")
     }
     expect(rolledUp(12)).toContain("6 results were recorded. 12 more are in a run that records again what other runs recorded, such as a roll-up for a sign-off, so they are left out.")
@@ -1242,5 +1242,93 @@ describe("a Bug under test that a failing case tests", () => {
   it("warns of nothing when no failing case tests a Bug at a criterion's level", () => {
     expect(draw()).not.toContain("is tested by a case that fails")
     expect(draw({ ...samplePlan(), testLinks: new Map([[206, [101, 104]], [207, [102]]]) })).not.toContain("tested by a case that fails")
+  })
+})
+
+describe("the rounds", () => {
+  const rounds = sectionOf(page, "rounds")
+  // The sample plan with every run in round 1, so no round compares with an earlier one.
+  const oneRound = (): PlanFacts => ({ ...samplePlan(), results: samplePlan().results.map(r => ({ ...r, runName: "UAT round 1" })) })
+  const noRounds = (): PlanFacts => ({ ...samplePlan(), results: samplePlan().results.map(r => ({ ...r, runName: "Chrome pass" })) })
+
+  it("names the current round and its days under the plan's dates in the band", () => {
+    expect(sectionOf(page, "gonogo")).toContain('<p class="po-meta po-round">Round 2, Thu 12/3 UTC.</p>')
+    expect(draw(noRounds())).not.toContain("po-round")
+  })
+
+  it("gives each round its days in the viewer's time zone, its runs and its cases run, passed, failed and blocked", () => {
+    expect(rounds).toContain('A run whose name starts &quot;UAT round&quot; and a number is in that round.')
+    expect(rounds).toContain('<tr><th scope="row" class="po-nowrap">Round 1</th><td class="po-nowrap">Wed 11/25 to Tue 12/1 UTC</td><td class="po-num">2</td><td class="po-num">7</td><td class="po-num">4</td><td class="po-num">3</td><td class="po-num po-zero">0</td></tr>')
+    expect(rounds).toContain('<th scope="row" class="po-nowrap">Round 2 <span class="po-muted">current</span></th><td class="po-nowrap">Thu 12/3 UTC</td>')
+    expect(sectionOf(draw(undefined, { timeZone: "Pacific/Kiritimati" }), "rounds")).toContain("Thu 11/26 to Wed 12/2 GMT+14")
+    expect(rounds).toContain("2 cases have no passed, failed or blocked result in any round.")
+  })
+
+  it("lists each case with its outcome in each round and its movement, the cases that need attention first", () => {
+    const cases = rounds.slice(rounds.indexOf("<h3>Each case by round</h3>"))
+    expect(cases).toContain("how it moved into round 2, the current round")
+    expect([...cases.matchAll(/<span class="po-id">(\d+)<\/span><\/th>/g)].map(m => Number(m[1]))).toEqual([102, 104, 111, 103, 109, 108, 110, 101, 107])
+    expect([...cases.matchAll(/<td class="po-nowrap">([A-Za-z ]+)<\/td><\/tr>/g)].map(m => m[1])).toEqual([
+      "Newly failing", "First run", "First run", "Not rerun", "Not rerun", "Not rerun", "Fixed", "Still passing", "Still passing",
+    ])
+    expect(cases).toContain('<td><span class="po-muted">Not run</span></td><td><span class="po-tag"><span class="po-swatch po-blocked"></span>Blocked</span></td><td class="po-nowrap">First run</td>')
+  })
+
+  it("counts the runs in no round and the roll-ups", () => {
+    const facts = samplePlan()
+    const extra = [
+      { ...facts.results[0], id: 990, runId: 20, runName: "Sign-off check", completed: "2026-12-03T16:00:00.000Z" },
+      { ...facts.results[0], id: 991, runId: 21, runName: "Roll-up for sign-off", namedRollUp: true as const, completed: "2026-12-03T17:00:00.000Z" },
+    ]
+    const section = sectionOf(draw({ ...facts, results: [...facts.results, ...extra] }), "rounds")
+    expect(section).toContain("1 run falls in no round, since its name carries no round. 1 run records again what other runs recorded, such as a roll-up for a sign-off, so it counts in no round.")
+  })
+
+  it("puts the runs in rounds by the owner's round dates when no run name carries a round", () => {
+    const dates = { timeZone: "America/Chicago", windows: [{ round: 1, first: "2026-11-23", last: "2026-11-27" }, { round: 2, first: "2026-11-30", last: "2026-12-04" }] }
+    const section = sectionOf(draw({ ...noRounds(), roundDates: dates }), "rounds")
+    expect(section).toContain("by the round dates the plan&#39;s owner recorded as whole days in America/Chicago.")
+    expect(section).toContain('Round 1</th><td class="po-nowrap">Mon 11/23 to Sat 11/28 UTC</td><td class="po-num">1</td>')
+    expect(section).toContain('Round 2 <span class="po-muted">current</span></th><td class="po-nowrap">Mon 11/30 to Sat 12/5 UTC</td><td class="po-num">2</td>')
+    const named = sectionOf(draw({ ...samplePlan(), roundDates: dates }), "rounds")
+    expect(named).toContain("The round dates the plan&#39;s owner recorded are set aside, since run names give the rounds.")
+  })
+
+  it("says when no run name and no round dates give the rounds", () => {
+    const section = sectionOf(draw(noRounds()), "rounds")
+    expect(section).toContain(escapeHtml(NO_ROUNDS))
+    expect(section).not.toContain("<table")
+  })
+
+  it("shows the first hundred cases until the viewer asks for every case", () => {
+    const facts = samplePlan()
+    const many = Array.from({ length: ROUNDS_SHOWN + 5 }, (_, i) => ({ ...facts.points[0], id: 1000 + i, caseId: 5000 + i, caseTitle: `Case ${5000 + i}` }))
+    const ran = many.map((p, i) => ({ ...facts.results[0], id: 9000 + i, runId: 30, runName: "UAT round 2", pointId: p.id, caseId: p.caseId }))
+    const big = { ...facts, points: [...facts.points, ...many], results: [...facts.results, ...ran] }
+    const capped = sectionOf(draw(big), "rounds")
+    expect(capped).toContain(`The first ${ROUNDS_SHOWN} of ${ROUNDS_SHOWN + 14} cases are shown.`)
+    expect(capped).toContain('data-action="rounds-all"')
+    expect(count(capped, /<th scope="row"><a /g)).toBe(ROUNDS_SHOWN)
+    const all = sectionOf(draw(big, { roundsAll: true }), "rounds")
+    expect(all).not.toContain('data-action="rounds-all"')
+    expect(count(all, /<th scope="row"><a /g)).toBe(ROUNDS_SHOWN + 14)
+  })
+
+  it("counts each Bug's cases that failed in an earlier round and pass now, once two rounds have results", () => {
+    const bugs = sectionOf(page, "bugs")
+    expect(bugs).toContain('<th scope="col" class="po-num">Failed in an earlier round, pass now</th>')
+    expect(bugs).toContain("A case counts as failed in an earlier round and passing now when each of its points that failed in a round before the current one, with a result that links the Bug, passes now.")
+    expect(bugs).toMatch(/Expired card shows no message<\/a> <span class="po-id">204<\/span>.*?<td class="po-num po-zero">0<\/td><td class="po-num">1<\/td>/)
+    // Under test, no Bug counts earlier failures.
+    expect(count(bugs, /Failed in an earlier round, pass now<\/th>/g)).toBe(1)
+    const single = sectionOf(draw(oneRound()), "bugs")
+    expect(single).not.toContain("Failed in an earlier round")
+    expect(single).not.toContain("passing now")
+  })
+
+  it("says in the band how many cases a Bug that holds the go-live failed in an earlier round that pass now", () => {
+    const facts = samplePlan()
+    const open = { ...facts, bugs: facts.bugs.map(b => b.id === 204 ? { ...b, state: "Active", stateCategory: "InProgress" as const } : b) }
+    expect(sectionOf(draw(open), "needs")).toContain("1 case failed in an earlier round and passes now")
   })
 })

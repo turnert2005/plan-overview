@@ -2,7 +2,7 @@
 // page's own adapters and go/no-go: the Bugs the plan found and those it tests, under the 1.0.0 rule
 // and under the current rule, the work items outside the Bug category, those it could not read, the
 // Bugs under test that a failing case tests, the outcomes, the go/no-go, the runs that only record
-// again what other runs recorded and the Builds table. It changes nothing: it sends GET requests and,
+// again what other runs recorded, the rounds and the Builds table. It changes nothing: it sends GET requests and,
 // for the work items linked to the test results, the read-only query that takes its links by POST. It
 // prints ids, types, counts and times, never titles or names.
 //
@@ -19,10 +19,11 @@ import {
 } from "../src/adapt"
 import { runsSince } from "../src/changes"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
-import { caseRuns, countOutcomes, pushTo, rollUpRuns, type Bug, type Result } from "../src/model"
+import { caseRuns, countOutcomes, pushTo, type Bug, type Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
 import { withLinkedItems, type LinkedItems } from "../src/reads"
 import { entriesOf, needsVersions, readRecord, RECORD_UNREAD, verdictWithheld } from "../src/record"
+import { roundOfName } from "../src/rounds"
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; exitCode?: number }
 
@@ -243,28 +244,39 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
   // A run that records outcomes again, such as a roll-up for a sign-off, repeats results. 1.0.0
   // counted them again in the Builds table, each case's runs and since yesterday. Now a run with a
   // result for every point the other runs ran, each with an outcome another run has for that point on
-  // the same build or with no build, is set aside. Each run's line shows that test against the runs
-  // that are counted.
-  const aside = rollUpRuns(results)
+  // the same build or with no build, is set aside. A run whose name gives a round is weighed only
+  // against the runs of that round, as the page weighs it. Each run's line shows that test against
+  // the runs that are counted.
+  const aside = now.rounds.aside
+  const nameRound = (name: string | undefined) => roundOfName(name ?? "") ?? undefined
   const keyOf = (r: Result) => (r.pointId !== null ? `point ${r.pointId}` : `case ${r.caseId} ${r.configuration}`)
   console.log("  Runs: results, the points it ran of those the other counted runs ran, the results with an outcome")
   console.log("  another counted run has for the point on the same build or with no build, and whether it is set aside:")
   for (const [i, run] of runs.entries()) {
     const own = perRun[i]
-    const others = results.filter(r => r.runId !== run.id && !aside.has(r.runId))
+    const round = nameRound(run.name)
+    const others = results.filter(r => r.runId !== run.id && !aside.has(r.runId) && (round === undefined || nameRound(r.runName) === round))
     const otherKeys = new Set(others.map(keyOf))
     const ownKeys = new Set(own.map(keyOf))
     const covered = [...otherKeys].filter(key => ownKeys.has(key)).length
     const repeating = own.filter(r => others.some(o => keyOf(o) === keyOf(r) && o.outcome === r.outcome && (r.build === null || o.build?.id === r.build.id))).length
     const builds = [...new Set(own.map(r => r.build?.number ?? "no build"))]
     const times = own.map(r => r.completed).sort()
-    console.log(`    Run ${run.id}: ${own.length} results, ${covered} of ${otherKeys.size} points, ${repeating} repeat;`
+    console.log(`    Run ${run.id}${round === undefined ? "" : `, round ${round}`}: ${own.length} results, ${covered} of ${otherKeys.size} points, ${repeating} repeat;`
       + ` ${aside.has(run.id) ? "set aside as a roll-up" : "counted"}; builds ${builds.join(", ") || "none"};`
       + ` completed ${times[0] ?? "never"} to ${times[times.length - 1] ?? "never"}.`)
   }
   const counted = results.filter(r => !aside.has(r.runId))
   const ofRuns = (rs: readonly Result[]) => [...caseRuns(rs).values()].reduce((n, c) => n + c.of, 0)
   console.log(`  Results counted: 1.0.0 ${results.length}, now ${counted.length}, in ${runs.length - aside.size} of ${runs.length} runs.`)
+  const rounds = now.rounds
+  console.log(`  Rounds, by ${rounds.by}, current ${rounds.current ?? "none"}, ${rounds.outside} counted runs in no round, ${rounds.neverRun} cases never run:`)
+  for (const row of rounds.rows) {
+    console.log(`    Round ${row.round}: ${row.runs} runs, ${row.cases} cases, ${row.passed} passed, ${row.failed} failed, ${row.blocked} blocked, ${row.first} to ${row.last}.`)
+  }
+  const moved = new Map<string, number>()
+  for (const c of rounds.cases) moved.set(c.movement, (moved.get(c.movement) ?? 0) + 1)
+  console.log(`  Cases by movement: ${[...moved].map(([movement, n]) => `${movement} ${n}`).join(", ") || "none"}.`)
   console.log(`  Case runs counted: 1.0.0 ${ofRuns(results)}, now ${ofRuns(counted)}.`)
   console.log(`  Results since yesterday: 1.0.0 ${runsSince(results, since)}, now ${now.runsSince}, and ${now.rolledUpSince} left out.`)
   const everyResult = new Map<string, Result[]>()

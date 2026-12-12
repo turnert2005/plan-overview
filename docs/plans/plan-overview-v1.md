@@ -497,10 +497,10 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 69 | Give Scott a prompt for the session that keeps his document toolkit, to rebuild the report from the workbook in his organization's brand and run his gate. | Done 2026-12-10 in chat. |
 | 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, Scott's check of the report in Word and of the workbook in Excel, then the public version, each publish on Scott's word. | Open. |
 | 71 | Plan rounds, each case's results, a Bug's cases and the blocked list, as decisions 45 to 64 rule. | Done 2026-12-12. |
-| 72 | Group runs into rounds by name or by the owner's round dates, and draw the Rounds section and the current round in the Summary, test-first. | Open. |
+| 72 | Group runs into rounds by name or by the owner's round dates, and draw the Rounds section and the current round in the Summary, test-first. | Done 2026-12-12, and task 73 records the round dates it reads. |
 | 73 | Record round dates as an entry in the Discussion of the plan's work item, with a form only the plan's owner sees, test-first. | Open. |
 | 74 | Split each case's runs by round, and open a case's row to list each of its results, test-first. | Open. |
-| 75 | Count a Bug's cases by each point's latest result, with its earlier failures now passing, test-first. | In progress: the count by latest result is done, and the earlier failures wait on the rounds of task 72. |
+| 75 | Count a Bug's cases by each point's latest result, with its earlier failures now passing, test-first. | Done 2026-12-12. |
 | 76 | Read what a blocked point waits on from its latest result, test-first. | Done 2026-12-12. |
 | 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on Scott's word, a live check on a sandbox plan with two rounds, then the public version on Scott's word. | Open. |
 
@@ -976,3 +976,9 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-12 | A blocked point waited on every open Bug its case linked, so a Bug of the first round showed as the cause of a block in the second. |
 | 2026-12-12 | The blocked list now reads each point's latest result alone, and a Closed Bug it names says the case needs a rerun by its tester. |
 | 2026-12-12 | A Bug now holds a case by the latest result of its failed or blocked point, and the Bugs section says so, while the Bugs under test keep the old count. |
+| 2026-12-12 | Runs now fall into rounds by a name that starts "UAT round" and a number, or by the owner's round dates when no name carries a round. |
+| 2026-12-12 | The Rounds section lists each round and each case's movement, and the Summary names the current round and its days. |
+| 2026-12-12 | Some zones skip midnight when their clocks change, so a round's day now starts at the first moment that day has in the owner's zone. |
+| 2026-12-12 | A copy run that takes a round's name would join that round, so the roll-up tests give each copy run a name of its own, as real copies have. |
+| 2026-12-12 | Once two rounds have run, the Bugs section counts the cases each Bug failed in an earlier round that pass now. |
+| 2026-12-12 | The Word report leaves the Rounds section out, as decision 64 rules, so its layout is unchanged. |

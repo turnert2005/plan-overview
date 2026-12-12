@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { configurationName, countsWords, dayWords, escapeHtml, notRunRateWords, passWords, percentWords, plural, shortDate, spanWords, timeWords, wallClock, zonedDayWords, zonedSpanWords, zoneWords } from "../src/words"
+import { configurationName, countsWords, dayWords, escapeHtml, notRunRateWords, passWords, percentWords, plural, shortDate, spanWords, startOfDayIn, timeWords, wallClock, zonedDayWords, zonedSpanWords, zoneWords } from "../src/words"
 
 describe("escaping", () => {
   it("escapes the five characters that can break out of text or an attribute", () => {
@@ -55,6 +55,24 @@ describe("days and times", () => {
     expect(wallClock("2026-12-03T20:00:00.000Z", "Asia/Kolkata")).toBe("2026-12-04T01:30")
     expect(wallClock("2026-12-03T06:00:00.000Z", "America/Chicago")).toBe("2026-12-03T00:00")
     expect(wallClock("yesterday", "UTC")).toBe("")
+  })
+})
+
+describe("the start of a day in a time zone", () => {
+  const at = (ymd: string, zone: string) => new Date(startOfDayIn(ymd, zone)).toISOString()
+
+  it("finds midnight there, on either side of a change of the clocks", () => {
+    expect(at("2026-12-01", "America/Chicago")).toBe("2026-12-01T06:00:00.000Z")
+    expect(at("2026-03-08", "America/Chicago")).toBe("2026-03-08T06:00:00.000Z")
+    expect(at("2026-03-09", "America/Chicago")).toBe("2026-03-09T05:00:00.000Z")
+    expect(at("2026-11-01", "America/Chicago")).toBe("2026-11-01T05:00:00.000Z")
+    expect(at("2026-11-02", "America/Chicago")).toBe("2026-11-02T06:00:00.000Z")
+    expect(at("2026-12-01", "UTC")).toBe("2026-12-01T00:00:00.000Z")
+    expect(at("2026-12-20", "Pacific/Kiritimati")).toBe("2026-12-19T10:00:00.000Z")
+  })
+
+  it("finds the first moment of a day whose clocks skip midnight", () => {
+    expect(at("2026-09-06", "America/Santiago")).toBe("2026-09-06T04:00:00.000Z")
   })
 })
 

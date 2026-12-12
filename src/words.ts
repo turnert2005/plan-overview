@@ -54,6 +54,17 @@ export function dayIn(time: number, timeZone: string): string {
   return new Date(wallTime(time, timeZone)).toISOString().slice(0, 10)
 }
 
+// The time a day begins in the time zone, in milliseconds: midnight there, found as zoneWords finds
+// noon, in two steps so a change of the clocks the day before still lands on midnight. Where the
+// clocks skip midnight itself, the second step lands on the day before, and the first step holds
+// the first moment of the day.
+export function startOfDayIn(ymd: string, timeZone: string): number {
+  const utcMidnight = new Date(`${ymd}T00:00:00Z`).getTime()
+  const first = utcMidnight - (wallTime(utcMidnight, timeZone) - utcMidnight)
+  const second = utcMidnight - (wallTime(first, timeZone) - first)
+  return dayIn(second, timeZone) === ymd ? second : first
+}
+
 // The time a clock in the time zone shows, to the minute, as yyyy-mm-ddThh:mm, or nothing for a time
 // it cannot read: the time a workbook's cell holds, since Excel keeps no time zone.
 export function wallClock(iso: string, timeZone?: string): string {

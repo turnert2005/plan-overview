@@ -152,7 +152,7 @@ const markedReport = () => {
   return report(over(x.facts, null, x.settings), x.view, x.exporter)
 }
 
-const ALL_H1 = ["Go/no-go", "What is needed", ...SECTIONS.map(s => s.title)]
+const ALL_H1 = ["Go/no-go", "What is needed", ...SECTIONS.filter(s => s.id !== "rounds").map(s => s.title)]
 
 describe("the cover and header", () => {
   it("names the plan, its project and organization, who exported it, when the page read it and the version", () => {
