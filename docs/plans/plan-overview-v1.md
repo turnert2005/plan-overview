@@ -995,3 +995,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-12 | The read of a run's results now keeps each result's tester and last updater, which Scott checks live, since no test can show Azure DevOps returns them. |
 | 2026-12-12 | Focus stays on a case's button as its row opens and closes, and open rows stay open when the page reads the plan again. |
 | 2026-12-12 | With task 74, 840 tests pass. |
+| 2026-12-12 | The listing, the README and the privacy statement now describe rounds, the round dates entry, the open rows and the new Bug and blocked rules. |
+| 2026-12-12 | A listing test checks how to name a run for a round and what a round dates entry holds, and 841 tests pass. |
+| 2026-12-12 | A listing screenshot of Rounds waits on a dev copy in the sandbox, as task 77 rules. |

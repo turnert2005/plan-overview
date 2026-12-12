@@ -11,6 +11,7 @@ It runs on Azure DevOps Services only, not on Azure DevOps Server.
 
 The page opens on one view of the whole plan.
 Its top holds a verdict band: the go/no-go, the plan's dates, the pass line and the outcome bar.
+When the plan's runs fall into rounds, the band also names the current round and its days.
 When the team sets the plan Inactive, the band says Closed and the end date in place of the go/no-go, and keeps the criteria as they stood.
 When a result's comment says "pending my review" in one of the sentence forms the README lists, the band also says how many outcomes are provisional until someone reviews them, by outcome, while the pass line still counts them as Azure DevOps does.
 A sentence that denies or clears review marks nothing.
@@ -21,7 +22,8 @@ Then a **What is needed** band lists the Bugs that hold the go-live, the blocked
 Each list shows its first 10 and its count, with a button to the section that has the rest.
 
 - **Outcomes**, such as "9 of 10 applicable points pass (90%)", for the plan and for each suite.
-- **Cases**, each with its worst outcome, to find by title, id or suite, filter by outcome and sort, failed first.
+- **Cases**, each with its worst outcome and how many of its runs passed in each round, to find by title, id or suite, filter by outcome and sort, failed first, and to open for a list of its results, each with its round, run, date, outcome, who decided it, its Bugs and how many files it has.
+- **Rounds**, each round's dates and its cases run, passed, failed and blocked, and each case's last outcome in each round with how it moved, such as fixed, still failing, newly failing, newly blocked, first run or not rerun.
 - **Trend**, the plan's outcomes day by day from Analytics, with a forecast of the points that pass by the plan's end date.
 - **Bugs** that the plan's tests found or that sit under a work item linked to the plan, ranked by cases blocked, and apart from them the Bugs its cases only test, each with severity, state, target date and cases, and when a plan has more than one configuration, the configurations where a test found the Bug.
 - **Retest queue**, the cases whose Bugs are ready for a retest, on the configurations where a test found those Bugs.
@@ -38,6 +40,11 @@ Each list shows its first 10 and its count, with a button to the section that ha
 
 Each suite, build and changed result links to its page in Azure DevOps.
 To mark a run as a roll-up, give it a name that starts with Roll-up, and the page leaves it out when other runs have each of its points.
+To put a run in a round, start its name with "UAT round" and the round's number, such as "UAT round 2".
+When no run's name carries a round, the plan's owner can set each round's first and last day under **Rounds**.
+A Bug counts a failed or blocked case only when the case's latest result links that Bug, or links no Bug at all and the case tests the Bug.
+Once two rounds have run, the Bugs section also counts the cases each Bug failed in an earlier round that pass now.
+A blocked case waits on the Bugs its latest result links, or, when it links none, on the first sentence of that result's comment.
 Every date and time is in your own time zone and names it, while the trend's days are those Analytics counts in the organization's time zone.
 The line beside **Refresh** says when the plan was read.
 Refresh keeps the page on screen, where it was, while it reads the plan again.
@@ -116,12 +123,13 @@ The page follows your Azure DevOps theme.
 ## What it reads and stores
 
 - It reads the plan live, with your own access, each time the page opens.
+- It counts the files attached to a case's results only when you open that case, and reads none of the files.
 - When a work item the plan names is deleted or hidden from your account, the verdict band names it, since another account may see a different verdict.
 - It reads a plan with many runs a few reads at a time, and stops only when Azure DevOps has not answered for 60 seconds.
 - When Azure DevOps asks it to slow down during a read, it says how long it waits, then reads again.
-- It records each sign-off and each change to the exit criteria in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.
-- It reads each plan's exit criteria and sign-offs back from those entries, and stores neither anywhere else.
-- Signing off and changing the exit criteria need permission to edit the plan's work item.
+- It records each sign-off, each change to the exit criteria and each change to the round dates in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.
+- It reads each plan's exit criteria, sign-offs and round dates back from those entries, and stores none of them anywhere else.
+- Signing off, changing the exit criteria and setting round dates need permission to edit the plan's work item.
 - Before it records a sign-off, it shows you what the entry will say.
 - Your later sign-off replaces your earlier one, and you can withdraw your own with a reason, which the Discussion also keeps.
 - It stores your choice of view for you alone.

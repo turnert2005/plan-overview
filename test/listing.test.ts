@@ -50,6 +50,16 @@ describe("the listing", () => {
     expect(listing).toContain("To mark a run as a roll-up, give it a name that starts with Roll-up, and the page leaves it out when other runs have each of its points.")
   })
 
+  // Rounds come from run names, or from dates the plan's owner records in the Discussion, so the listing
+  // says how to name a run and the statement says what a round dates entry holds.
+  it("says how a team puts runs in rounds, and what a round dates entry holds", () => {
+    expect(listing).toContain('To put a run in a round, start its name with "UAT round" and the round\'s number, such as "UAT round 2".')
+    expect(listing).toContain("When no run's name carries a round, the plan's owner can set each round's first and last day under **Rounds**.")
+    const privacy = read("PRIVACY.md")
+    expect(privacy).toContain("A round dates entry holds each round's first and last day and the time zone of the plan's owner.")
+    expect(privacy).toContain("It reads how many files are attached to each result of a case when you open that case, and reads none of the files.")
+  })
+
   // The built-in Test plans entry draws the Fluent icon TestPlan, so the hub's entry draws another.
   it("gives the hub an icon of its own, apart from the built-in Test plans entry", () => {
     const hub = manifest.contributions.find((c: { type: string }) => c.type === "ms.vss-web.hub")

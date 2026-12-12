@@ -16,13 +16,14 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 |---|---|---|
 | Facts and counts | `src/model.ts` | Sorts outcomes, counts each suite's points and counts each case's runs. |
 | Go/no-go | `src/gonogo.ts` | Finds the Bugs that hold the go-live, checks each exit criterion and reads a team's saved settings. |
-| What is needed | `src/needs.ts` | Ranks the Bugs by cases blocked and lists the retest queue and the blocked cases. |
+| What is needed | `src/needs.ts` | Ranks the Bugs by cases blocked, lists the retest queue and the blocked cases, and reads a Bug's cases and what a blocked case waits on from each point's latest result. |
 | Review | `src/review.ts` | Finds and counts the outcomes whose latest result's comment says they wait for review, by outcome. |
 | Trend | `src/trend.ts` | Reads the Analytics trend and forecasts the points that pass by the end date. |
+| Rounds | `src/rounds.ts` | Puts runs in rounds by name or by the owner's round dates, compares each case round to round and counts each case's runs by round. |
 | Changes | `src/changes.ts` | Finds what changed since yesterday and counts each point's latest outcome by build and by configuration. |
 | Sign-off | `src/signoff.ts` | Makes sign-offs, each with the outcomes waiting for review when it was made. |
 | Entries | `src/audit.ts` | Writes the entries the page adds to the Discussion of the plan's work item. |
-| Record | `src/record.ts` | Reads the criteria and sign-offs back from those entries, and names any stored document they do not back. |
+| Record | `src/record.ts` | Reads the criteria, sign-offs and round dates back from those entries, and names any stored document they do not back. |
 | Retest default | `src/retestDefault.ts` | Finds the latest entry that set the project's retest default, and applies it to a plan with no exit criteria of its own. |
 | Overview | `src/overview.ts` | Gathers every section from the plan's facts. |
 | Drawing | `src/render.ts` | Draws the one-page view, the tab view and the print sheet. |
@@ -30,7 +31,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Chart width | `src/fit.ts` | Draws the trend again at its box's width whenever that width changes. |
 | Description | `src/html.ts` | Makes a plan's description safe to show as HTML. |
 | Words | `src/words.ts` | Words for days and times in the viewer's time zone with its name, counts and outcomes, and escaping. |
-| Criteria editor | `src/editor.ts` | Draws the exit criteria form and the project's retest default form, and checks each before a save. |
+| Criteria editor | `src/editor.ts` | Draws the exit criteria form, the round dates form and the project's retest default form, and checks each before a save. |
 | Adapter | `src/adapt.ts` | Turns Azure DevOps answers into the plan's facts. |
 | Reads | `src/reads.ts` | Reads every list page by page, a few reads at once, as slowly as Azure DevOps asks, while it keeps answering. |
 | Errors | `src/errors.ts` | Tells a document not saved yet from a lost save race and reads a message fit to show. |
@@ -68,6 +69,14 @@ Any sentence says "This outcome is the verdict of the nightly check, pending my 
 Or its first or second sentence opens with "Pending my review".
 The phrase in any other sentence marks nothing, so a comment that denies or clears review never counts.
 The band, the sign-off form and the printed sheet say how many outcomes have the phrase in a form that does not count, so a person reads those comments.
+
+A run whose name starts "UAT round" and a number is in that round.
+When no run's name carries a round, the plan's owner can record each round's first and last day as an entry in the Discussion of the plan's work item, and a run is in the round whose days hold its earliest result.
+The page reads only the latest such entry the owner's account made.
+
+The Rounds section compares each case's last outcome in each round, and a case's row under Outcomes opens to list each of its results.
+A Bug counts a failed or blocked case only when the case's latest result links that Bug, or links no Bug at all and the case tests the Bug.
+A blocked case waits on the Bugs its latest result links, or, when it links none, on the first sentence of that result's comment.
 
 **Word report** and **Excel workbook**, beside Refresh, download the plan as the page last read it.
 The page writes both files itself with no library, and the report uses neutral grays so a team can rebuild it in its own brand.
