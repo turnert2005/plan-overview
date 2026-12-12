@@ -5,6 +5,7 @@
 
 import { ruleWords, type PlanSettings } from "./gonogo"
 import { reviewWords } from "./review"
+import type { RoundDates } from "./rounds"
 import type { Signoff, Withdrawal } from "./signoff"
 import { countsWords, escapeHtml as esc, passWords } from "./words"
 
@@ -46,6 +47,16 @@ export function criteriaEntry(settings: PlanSettings): string {
 export function retestDefaultEntry(readyForRetest: string): string {
   return "<p><b>Test Plan Overview project retest default changed.</b></p>" +
     `<p>Until a plan of this project has exit criteria on its record, a Bug in ${typed(readyForRetest)} puts its failed or blocked cases in the retest queue.</p>`
+}
+
+// The entry that records the plan's round dates, made by the plan's owner. Each round runs from its
+// first to its last whole day in the owner's time zone, which the entry names, so a reader in another
+// zone puts each run in the same round. An entry with no rounds clears them.
+export function roundDatesEntry(dates: RoundDates): string {
+  const opening = "<p><b>Test Plan Overview round dates changed.</b></p>"
+  if (!dates.windows.length) return `${opening}<p>The plan's rounds have no dates.</p>`
+  const rounds = dates.windows.map(w => `<li>Round ${w.round}: ${esc(w.first)} to ${esc(w.last)}.</li>`).join("")
+  return `${opening}<p>Each round runs from its first to its last whole day in ${typed(dates.timeZone)}.</p><ul>${rounds}</ul>`
 }
 
 // The change that adds an entry to the work item's Discussion. Given the revision the page read, it

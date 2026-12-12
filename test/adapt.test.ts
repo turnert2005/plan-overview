@@ -94,6 +94,12 @@ describe("the plan and the picker", () => {
     expect(planInfoOf({ id: 43, name: "New release" }, "UTC").active).toBe(true)
   })
 
+  it("keeps the id of the owner's account, which tells the page whose round dates count", () => {
+    expect(planInfoOf({ id: 41, name: "Checkout release", owner: { displayName: "Tester A", id: "owner-1" } }, "UTC").ownerId).toBe("owner-1")
+    expect(planInfoOf({ id: 41, name: "Checkout release", owner: { displayName: "Tester A", id: " " } }, "UTC")).not.toHaveProperty("ownerId")
+    expect(planInfoOf({ id: 41, name: "Checkout release" }, "UTC")).not.toHaveProperty("ownerId")
+  })
+
   it("shows tags typed in a plan's description as text, reading it from the plan's work item", () => {
     // The plan's work item keeps typed angle brackets escaped, while the Test Plans read gives them
     // back as tags, so a typed script would swallow the text up to the next typed close.

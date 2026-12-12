@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { criteriaEntry, historyPatch, retestDefaultEntry, signoffEntry, withdrawalEntry } from "../src/audit"
+import { criteriaEntry, historyPatch, retestDefaultEntry, roundDatesEntry, signoffEntry, withdrawalEntry } from "../src/audit"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 import type { Counts } from "../src/model"
 import type { Signoff } from "../src/signoff"
@@ -112,5 +112,24 @@ describe("the change to the work item", () => {
       { op: 5, path: "/rev", value: 12 },
       { op: 0, path: "/fields/System.History", value: "<p>x</p>" },
     ])
+  })
+})
+
+describe("the entry for a change to the round dates", () => {
+  it("names the owner's time zone and each round's first and last day", () => {
+    expect(roundDatesEntry({
+      timeZone: "America/Chicago",
+      windows: [{ round: 1, first: "2026-11-23", last: "2026-11-27" }, { round: 2, first: "2026-11-30", last: "2026-12-04" }],
+    })).toBe(
+      "<p><b>Test Plan Overview round dates changed.</b></p>" +
+      "<p>Each round runs from its first to its last whole day in America/Chicago.</p>" +
+      "<ul><li>Round 1: 2026-11-23 to 2026-11-27.</li><li>Round 2: 2026-11-30 to 2026-12-04.</li></ul>",
+    )
+  })
+
+  it("says the rounds have no dates when the owner clears them", () => {
+    expect(roundDatesEntry({ timeZone: "America/Chicago", windows: [] })).toBe(
+      "<p><b>Test Plan Overview round dates changed.</b></p><p>The plan's rounds have no dates.</p>",
+    )
   })
 })

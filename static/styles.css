@@ -1045,6 +1045,13 @@ button[aria-disabled="true"] {
   margin-bottom: 8px;
 }
 
+/* Each round's number, level with its day fields. */
+.po-round-name {
+  min-width: 72px;
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+
 .po-n input {
   width: 90px;
 }

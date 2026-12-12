@@ -375,7 +375,7 @@ A criteria save reads the record again first, and stops when someone else change
 
 A save of the project's retest default reads the plan's record and finds the latest default entry first, and stops when someone else changed the default meanwhile, unless the same state already stands. It sends the revision it read, as a criteria save does, so Azure DevOps refuses the entry when the plan's work item changed after that read. A save made meanwhile on another plan is not refused that way, so the later of the two entries decides, and each stays on its plan's record.
 
-A round dates entry counts only when its comment's account id is the account id of the plan's current owner, and the latest such entry decides. An entry by anyone else is named under the Rounds section and set aside, and an entry the page cannot read is named and decides nothing. A save reads the record again first, stops when the owner's round dates changed meanwhile, and sends the revision it read, as a criteria save does.
+A round dates entry counts only when its comment's account id is the account id of the plan's current owner, and the latest such entry decides. An entry by anyone else, or with no account, is named among the page's notes and set aside. When the owner's latest entry cannot be read, the page names it and no earlier entry stands in, so no run falls in a round by date until the owner saves again. A save reads the record again first, stops when the owner's round dates changed meanwhile, and sends the revision it read, as a criteria save does.
 
 The search for the latest default entry has four known limits:
 
@@ -498,7 +498,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, Scott's check of the report in Word and of the workbook in Excel, then the public version, each publish on Scott's word. | Open. |
 | 71 | Plan rounds, each case's results, a Bug's cases and the blocked list, as decisions 45 to 64 rule. | Done 2026-12-12. |
 | 72 | Group runs into rounds by name or by the owner's round dates, and draw the Rounds section and the current round in the Summary, test-first. | Done 2026-12-12, and task 73 records the round dates it reads. |
-| 73 | Record round dates as an entry in the Discussion of the plan's work item, with a form only the plan's owner sees, test-first. | Open. |
+| 73 | Record round dates as an entry in the Discussion of the plan's work item, with a form only the plan's owner sees, test-first. | Done 2026-12-12. |
 | 74 | Split each case's runs by round, and open a case's row to list each of its results, test-first. | Open. |
 | 75 | Count a Bug's cases by each point's latest result, with its earlier failures now passing, test-first. | Done 2026-12-12. |
 | 76 | Read what a blocked point waits on from its latest result, test-first. | Done 2026-12-12. |
@@ -982,3 +982,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-12 | A copy run that takes a round's name would join that round, so the roll-up tests give each copy run a name of its own, as real copies have. |
 | 2026-12-12 | Once two rounds have run, the Bugs section counts the cases each Bug failed in an earlier round that pass now. |
 | 2026-12-12 | The Word report leaves the Rounds section out, as decision 64 rules, so its layout is unchanged. |
+| 2026-12-12 | The plan's owner now sets round dates from a button under Rounds, and the page reads only the latest entry the owner's account made. |
+| 2026-12-12 | The form records each round as whole days in the owner's own time zone, and it says when run names set the dates aside. |
+| 2026-12-12 | The page matches the plan owner's account id against the account of each comment, which Scott checks live, since no test can show the two ids agree. |
+| 2026-12-12 | The plan check now passes the plan's owner to the record and prints the round dates it reads. |

@@ -78,7 +78,14 @@ export function descriptionOf(plan: PlanLike, planItem: WorkItemLike | null): st
 // A plan is active unless its state says otherwise.
 const isActive = (p: { state?: string }) => !p.state || /^active$/i.test(p.state)
 
+// The id of the account an identity names, trimmed, or "" when it names none.
+function accountIdOf(value: unknown): string {
+  const id = value && typeof value === "object" ? (value as { id?: unknown }).id : undefined
+  return typeof id === "string" ? id.trim() : ""
+}
+
 export function planInfoOf(plan: PlanLike, timeZone: string): PlanInfo {
+  const ownerId = accountIdOf(plan.owner)
   return {
     id: plan.id,
     name: plan.name ?? "",
@@ -87,6 +94,7 @@ export function planInfoOf(plan: PlanLike, timeZone: string): PlanInfo {
     endDate: dayOf(plan.endDate, timeZone),
     iteration: plan.iteration ?? "",
     owner: personOf(plan.owner),
+    ...(ownerId ? { ownerId } : {}),
     active: isActive(plan),
   }
 }

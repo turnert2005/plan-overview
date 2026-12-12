@@ -7,6 +7,7 @@
 import { DEFAULT_SETTINGS, readCriterion, readPlanSettings, ruleWords, type Criterion, type PlanSettings } from "./gonogo"
 import { passPercent, type Counts } from "./model"
 import { reviewWords, type Waiting } from "./review"
+import { realDay, type RoundDates, type RoundWindow } from "./rounds"
 import { readSignoffs, type EntryChange, type Signoff, type Standing } from "./signoff"
 import { countsWords, passWords } from "./words"
 
@@ -58,6 +59,13 @@ export interface PlanRecord {
   history: PlanSettings[]
   // Every sign-off the page can read, oldest first, including those replaced or withdrawn.
   signoffs: RecordSignoff[]
+  // The round dates of the plan owner's latest entry for them, or null when there is none, it clears
+  // them or it cannot be read.
+  roundDates: RoundDates | null
+  // The comment that holds the plan owner's latest entry for round dates, or null when there is none.
+  roundDatesId: number | null
+  // Whether that entry cannot be read, so no run falls in a round by date.
+  roundDatesUnread: boolean
   // Each thing on the record the page cannot read, as one sentence.
   problems: string[]
 }
@@ -65,6 +73,10 @@ export interface PlanRecord {
 const CRITERIA_OPENING = /^(?:Test )?Plan Overview exit criteria changed\.$/
 const SIGNOFF_OPENING = /^(?:Test )?Plan Overview sign-off: (Go|No go)\.$/
 const WITHDRAWAL_OPENING = "Test Plan Overview sign-off withdrawn."
+const ROUND_DATES_OPENING = "Test Plan Overview round dates changed."
+const ROUND_DATES_NONE = "The plan's rounds have no dates."
+const ROUND_DATES_ZONE = /^Each round runs from its first to its last whole day in (.+)\.$/
+const ROUND_DATES_LINE = /^Round (\d+): (\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})\.$/
 const INTRO = "The plan is a Go when every criterion is met:"
 const RETEST = /^A Bug in (.+) puts its failed or blocked cases in the retest queue\.$/s
 
@@ -190,6 +202,38 @@ export function readWithdrawalEntry(blocks: readonly string[]): WithdrawalEntry 
   return { typedName: who[1], reason }
 }
 
+// ---- An entry for round dates ----
+
+// Whether the browser knows this time zone.
+function knownZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone })
+    return true
+  } catch {
+    return false
+  }
+}
+
+// The round dates an entry records, or null when it is not such an entry or the page cannot read it.
+// The rounds run 1, 2, 3 in order, each from a real first day to a real last day no earlier, and each
+// starts after the round before it ends. An entry that clears the dates reads as no rounds.
+export function readRoundDatesEntry(blocks: readonly string[]): RoundDates | null {
+  if (blocks[0] !== ROUND_DATES_OPENING) return null
+  if (blocks.length === 2 && blocks[1] === ROUND_DATES_NONE) return { timeZone: "", windows: [] }
+  const zone = ROUND_DATES_ZONE.exec(blocks[1] ?? "")
+  const lines = blocks.slice(2)
+  if (!zone || !knownZone(zone[1]) || !lines.length) return null
+  const windows: RoundWindow[] = []
+  for (const line of lines) {
+    const m = ROUND_DATES_LINE.exec(line)
+    if (!m || Number(m[1]) !== windows.length + 1 || !realDay(m[2]) || !realDay(m[3]) || m[2] > m[3]) return null
+    const before = windows[windows.length - 1]
+    if (before && m[2] <= before.last) return null
+    windows.push({ round: Number(m[1]), first: m[2], last: m[3] })
+  }
+  return { timeZone: zone[1], windows }
+}
+
 // ---- The record ----
 
 // The sign-off of this account that stands: made before, and neither replaced nor withdrawn since.
@@ -208,12 +252,15 @@ export const changeWords = (c: EntryChange) =>
 // its comment: a sign-off or withdrawal with no account id counts for nothing, and a change to the
 // criteria with none cannot be read. A sign-off replaces the earlier one of the same account that
 // stands, and a withdrawal withdraws it, by that account id, never by the name typed in the entry. An
-// entry edited or deleted since counts as first written, and the page says so.
-export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettings = DEFAULT_SETTINGS): PlanRecord {
+// entry edited or deleted since counts as first written, and the page says so. Round dates count only
+// when the plan's owner, by the account id the page gives, recorded them; the latest such entry decides
+// them, and when it cannot be read no earlier one stands in.
+export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettings = DEFAULT_SETTINGS, ownerId?: string): PlanRecord {
   const history: PlanSettings[] = []
   const signoffs: RecordSignoff[] = []
   const problems: string[] = []
   let latest: { id: number; settings: PlanSettings | null } | null = null
+  let rounds: { id: number; dates: RoundDates | null } | null = null
   for (const e of [...entries].sort((a, b) => a.id - b.id)) {
     const blocks = entryBlocks(e.html)
     const who = e.by || "someone"
@@ -255,10 +302,33 @@ export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettin
       const standing = standingOf(signoffs, e.byId)
       if (!standing.length) problems.push(`The withdrawal that ${who} made on the plan's work item changes nothing, since they have no sign-off that stands.`)
       else for (const s of standing) s.withdrawn = { id: e.id, at: e.at, reason: w.reason }
+    } else if (blocks[0] === ROUND_DATES_OPENING) {
+      if (!e.byId) {
+        problems.push(`Azure DevOps names no account for the round dates that ${who} recorded on the plan's work item, so they are left out.`)
+        continue
+      }
+      if (!ownerId) {
+        problems.push(`The page does not know the plan's owner, so the round dates that ${who} recorded on the plan's work item are left out.`)
+        continue
+      }
+      if (e.byId !== ownerId) {
+        problems.push(`The round dates that ${who} recorded on the plan's work item are left out, since only the plan's owner records them.`)
+        continue
+      }
+      const dates = readRoundDatesEntry(blocks)
+      if (dates && e.changed) problems.push(`The round dates entry that ${who} made ${changeWords(e.changed)}`)
+      rounds = { id: e.id, dates }
     }
   }
-  return { settings: latest?.settings ?? defaults, criteriaId: latest?.id ?? null, criteriaUnread: !!latest && !latest.settings, history, signoffs, problems }
+  const roundDatesUnread = !!rounds && !rounds.dates
+  if (roundDatesUnread) problems.push(ROUND_DATES_UNREAD)
+  return {
+    settings: latest?.settings ?? defaults, criteriaId: latest?.id ?? null, criteriaUnread: !!latest && !latest.settings, history, signoffs,
+    roundDates: rounds?.dates?.windows.length ? rounds.dates : null, roundDatesId: rounds?.id ?? null, roundDatesUnread, problems,
+  }
 }
+
+export const ROUND_DATES_UNREAD = "The latest round dates the plan's owner recorded cannot be read, so no run falls in a round by date until the owner saves them again."
 
 export const CRITERIA_UNREAD = "The latest change to the exit criteria on the plan's work item cannot be read, so the page shows no verdict until someone saves the criteria again."
 export const RECORD_UNREAD = "The record of the plan's work item could not be read, so no verdict and no sign-off show until it can be read."

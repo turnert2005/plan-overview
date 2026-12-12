@@ -1,10 +1,11 @@
-// The form for a plan's exit criteria and its ready-for-retest state, and the form for the project's
-// retest default: drawn from the saved settings, read back from the form as typed, and checked before
-// it is saved. Pure: it returns strings and
-// plain data, and every text is escaped.
+// The form for a plan's exit criteria and its ready-for-retest state, the form for the project's
+// retest default and the form for the plan's round dates: drawn from what is saved, read back from the
+// form as typed, and checked before it is saved. Pure: it returns strings and plain data, and every
+// text is escaped.
 
 import { readCriterion, type Criterion, type PlanSettings } from "./gonogo"
 import { sameState } from "./needs"
+import { realDay, type RoundDates, type RoundWindow } from "./rounds"
 import { escapeHtml as esc } from "./words"
 
 // The form as typed: each criterion's kind and number as text, and the ready-for-retest state.
@@ -234,4 +235,103 @@ export function retestDefaultHtml(typed: string, view: DefaultView): string {
     readyHtml(typed, view, view.invalid ?? []) +
     `<div class="po-actions"><button type="submit" class="po-primary">Save</button>` +
     `<button type="button" data-action="default-cancel" aria-keyshortcuts="Escape">Cancel</button></div></form>`
+}
+
+// ---- The plan's round dates ----
+
+// The round dates as the form holds them: each round's first and last day, as typed.
+export interface RoundDatesDraft {
+  rows: { first: string; last: string }[]
+}
+
+// What the form for round dates needs besides the draft.
+export interface RoundDatesView {
+  planName: string
+  // The viewer's time zone, in which a save records the days.
+  timeZone: string
+  problems: string[]
+  invalid?: readonly string[]
+  // The zone of the round dates on the record, when it differs from the viewer's.
+  recordedZone?: string
+  // Whether run names give the plan's rounds now, so the dates wait until no run name carries a round.
+  namesAside?: boolean
+}
+
+// The most rounds a form may hold, so a page never draws or saves an endless list.
+export const MAX_ROUNDS = 20
+
+export function roundDatesDraftOf(dates: RoundDates | null): RoundDatesDraft {
+  return { rows: (dates?.windows ?? []).map(w => ({ first: w.first, last: w.last })) }
+}
+
+// The draft as the form holds it, as typed. The form says how many rounds it has.
+export function readRoundDatesDraft(values: FormValues): RoundDatesDraft {
+  const count = Number(text(values.get("count")))
+  const n = Number.isInteger(count) && count > 0 ? Math.min(count, MAX_ROUNDS) : 0
+  return { rows: Array.from({ length: n }, (_, i) => ({ first: text(values.get(`first-${i}`)), last: text(values.get(`last-${i}`)) })) }
+}
+
+// The round dates a draft gives, numbered in order and in the viewer's zone, or each problem that stops
+// the save and the fields it is about. Each round needs a first and a last day the calendar has, ends on
+// or after its first day, and starts after the round before it ends. No rounds clears the dates.
+export function roundDatesOf(draft: RoundDatesDraft, timeZone: string): { dates: RoundDates | null; problems: string[]; invalid: string[] } {
+  const problems: string[] = []
+  const invalid: string[] = []
+  const windows: RoundWindow[] = []
+  draft.rows.slice(0, MAX_ROUNDS).forEach((row, i) => {
+    const first = row.first.trim()
+    const last = row.last.trim()
+    const firstOk = realDay(first)
+    const lastOk = realDay(last)
+    if (!firstOk) {
+      problems.push(`Round ${i + 1} needs a first day.`)
+      invalid.push(`first-${i}`)
+    }
+    if (!lastOk) {
+      problems.push(`Round ${i + 1} needs a last day.`)
+      invalid.push(`last-${i}`)
+    }
+    if (firstOk && lastOk && first > last) {
+      problems.push(`Round ${i + 1} ends before it starts.`)
+      invalid.push(`last-${i}`)
+    }
+    const before = i > 0 ? draft.rows[i - 1].last.trim() : ""
+    if (firstOk && realDay(before) && first <= before) {
+      problems.push(`Round ${i + 1} starts before round ${i} ends.`)
+      invalid.push(`first-${i}`)
+    }
+    windows.push({ round: i + 1, first, last })
+  })
+  return problems.length ? { dates: null, problems, invalid } : { dates: { timeZone, windows }, problems: [], invalid: [] }
+}
+
+function roundRowHtml(row: RoundDatesDraft["rows"][number], i: number, invalid: readonly string[]): string {
+  const day = (name: "first" | "last", label: string, value: string) =>
+    `<label class="po-field"><span>${label}<span class="po-hidden"> of round ${i + 1}</span></span>` +
+    `<input name="${name}-${i}" type="date" value="${esc(value)}"${marked(invalid, `${name}-${i}`)}></label>`
+  return `<li class="po-row"><span class="po-round-name" aria-hidden="true">Round ${i + 1}</span>` +
+    day("first", "First day", row.first) + day("last", "Last day", row.last) +
+    `<button type="button" data-action="remove-round" data-index="${i}">Remove<span class="po-hidden"> round ${i + 1}</span></button></li>`
+}
+
+export function roundDatesHtml(draft: RoundDatesDraft, view: RoundDatesView): string {
+  const invalid = view.invalid ?? []
+  const rows = draft.rows.slice(0, MAX_ROUNDS)
+  const add = rows.length < MAX_ROUNDS ? `<button type="button" data-action="add-round">Add a round</button>` : ""
+  const notes = [
+    view.namesAside ? "Run names give this plan's rounds now, so these dates apply only once no run name carries a round." : "",
+    view.recordedZone ? `The round dates on the record are whole days in ${view.recordedZone}, and a save records them in ${view.timeZone}.` : "",
+  ].filter(Boolean).map(n => `<p>${esc(n)}</p>`).join("")
+  return `<form class="po-form po-editor" data-form="round-dates" novalidate>` +
+    `<h2 id="po-editor-title">Round dates for ${esc(view.planName)}</h2>` +
+    `<p class="po-intro">${esc(`Each round runs from its first to its last whole day in ${view.timeZone}, your time zone. ` +
+      "A run falls in the round whose days hold its first result. " +
+      "Only the plan's owner saves round dates, and each save is recorded in the Discussion of the plan's work item, which keeps who made it and when. " +
+      'The dates put runs in rounds only while no run name starts "UAT round" and a number.')}</p>` +
+    notes +
+    problemsHtml(view.problems) +
+    `<input name="count" type="hidden" value="${rows.length}">` +
+    `<ol class="po-rows">${rows.map((row, i) => roundRowHtml(row, i, invalid)).join("")}</ol>${add}` +
+    `<div class="po-actions"><button type="submit" class="po-primary">Save</button>` +
+    `<button type="button" data-action="round-dates-cancel" aria-keyshortcuts="Escape">Cancel</button></div></form>`
 }

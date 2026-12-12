@@ -99,6 +99,8 @@ export interface PageView {
   sinceAll?: boolean
   // Whether the viewer asked to see every case in Rounds.
   roundsAll?: boolean
+  // Whether the viewer's account is the plan owner's, so Rounds offers the form for round dates.
+  ownsPlan?: boolean
   // Who set the project's retest default and when, given only when the plan's ready-for-retest state
   // is that default.
   retestDefault?: { by: string; at: string }
@@ -758,7 +760,8 @@ const NUM_HEADS = (...names: string[]) => names.map(h => `<th scope="col" class=
 
 function roundsBody(d: Draw): string {
   const r = d.o.rounds
-  if (r.by === "none") return empty(esc(NO_ROUNDS))
+  const setDates = d.v.ownsPlan ? `<p><button type="button" data-action="round-dates">Set round dates</button></p>` : ""
+  if (r.by === "none") return empty(esc(NO_ROUNDS)) + setDates
   const how = r.by === "names"
     ? `A run whose name starts "UAT round" and a number is in that round.${r.datesAside ? " The round dates the plan's owner recorded are set aside, since run names give the rounds." : ""}`
     : `A run is in the round whose days hold its earliest result, by the round dates the plan's owner recorded as whole days in ${r.timeZone ?? ""}.`
@@ -774,7 +777,7 @@ function roundsBody(d: Draw): string {
     r.neverRun ? `${plural(r.neverRun, "case")} ${its(r.neverRun, "has", "have")} no passed, failed or blocked result in any round.` : "",
   ].filter(Boolean)
   const notesHtml = notes.length ? `<p class="po-intro">${esc(notes.join(" "))}</p>` : ""
-  return intro + table(heads("Round", "Dates") + NUM_HEADS("Runs", "Cases run", "Passed", "Failed", "Blocked"), rows) + notesHtml + roundCasesHtml(d)
+  return intro + table(heads("Round", "Dates") + NUM_HEADS("Runs", "Cases run", "Passed", "Failed", "Blocked"), rows) + notesHtml + setDates + roundCasesHtml(d)
 }
 
 // Each case's last outcome in each round with a result and its movement into the current round, the

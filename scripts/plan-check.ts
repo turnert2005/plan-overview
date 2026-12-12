@@ -23,7 +23,7 @@ import { caseRuns, countOutcomes, pushTo, type Bug, type Result } from "../src/m
 import { overview, type PlanFacts } from "../src/overview"
 import { withLinkedItems, type LinkedItems } from "../src/reads"
 import { entriesOf, needsVersions, readRecord, RECORD_UNREAD, verdictWithheld } from "../src/record"
-import { roundOfName } from "../src/rounds"
+import { roundOfName, type RoundDates } from "../src/rounds"
 
 declare const process: { argv: string[]; env: Record<string, string | undefined>; exitCode?: number }
 
@@ -133,9 +133,27 @@ async function bugTypes(base: string, auth: string) {
   return { types: new Set(types), categories }
 }
 
-// The plan's exit criteria, read from the record of its work item as the page reads them, and why the
-// page gives no verdict when it cannot read them.
-async function recordedSettings(base: string, planId: number, auth: string): Promise<{ settings: PlanSettings; note: string; withheld: string | null }> {
+// What the record of the plan's work item holds, as the page reads it.
+interface Recorded {
+  settings: PlanSettings
+  note: string
+  withheld: string | null
+  roundDates: RoundDates | null
+  roundsNote: string
+}
+
+// The round dates on the record in words: where they come from and each round's days.
+function roundsNoteOf(record: { roundDates: RoundDates | null; roundDatesId: number | null; roundDatesUnread: boolean }): string {
+  if (record.roundDatesId === null) return "none the plan's owner recorded"
+  const from = `comment ${record.roundDatesId} on the plan's work item`
+  if (record.roundDatesUnread) return `${from} cannot be read, so no run falls in a round by date`
+  if (!record.roundDates) return `cleared by ${from}`
+  return `read from ${from}, whole days in ${record.roundDates.timeZone}: ${record.roundDates.windows.map(w => `round ${w.round} ${w.first} to ${w.last}`).join(", ")}`
+}
+
+// The plan's exit criteria and round dates, read from the record of its work item as the page reads
+// them, and why the page gives no verdict when it cannot read them. Only the owner's round dates count.
+async function recordedSettings(base: string, planId: number, auth: string, ownerId: string | undefined): Promise<Recorded> {
   let entries
   try {
     const comments = await allComments(base, planId, auth)
@@ -143,14 +161,16 @@ async function recordedSettings(base: string, planId: number, auth: string): Pro
     const lists = await mapLimit(changed, READS_AT_ONCE, async c => (await must(`${base}/_apis/wit/workItems/${planId}/comments/${c.id}/versions?${VERSIONS_API}`, auth)).body)
     entries = entriesOf(comments, new Map(changed.map((c, i) => [c.id, lists[i]])))
   } catch (error) {
-    return { settings: DEFAULT_SETTINGS, note: `could not be read (${error instanceof Error ? error.message : String(error)}), so no verdict shows`, withheld: RECORD_UNREAD }
+    const why = error instanceof Error ? error.message : String(error)
+    return { settings: DEFAULT_SETTINGS, note: `could not be read (${why}), so no verdict shows`, withheld: RECORD_UNREAD, roundDates: null, roundsNote: "could not be read" }
   }
-  const record = readRecord(entries)
+  const record = readRecord(entries, DEFAULT_SETTINGS, ownerId)
   const withheld = verdictWithheld(entries, record)
-  if (record.criteriaId === null) return { settings: DEFAULT_SETTINGS, note: "none on the record of the plan's work item, so the defaults apply", withheld }
+  const rounds = { roundDates: record.roundDates, roundsNote: roundsNoteOf(record) }
+  if (record.criteriaId === null) return { settings: DEFAULT_SETTINGS, note: "none on the record of the plan's work item, so the defaults apply", withheld, ...rounds }
   const from = `comment ${record.criteriaId} on the plan's work item`
-  if (withheld) return { settings: record.settings, note: `${from} cannot be read, so no verdict shows`, withheld }
-  return { settings: record.settings, note: record.problems.length ? `read from ${from}, with problems: ${record.problems.join(" ")}` : `read from ${from}`, withheld }
+  if (withheld) return { settings: record.settings, note: `${from} cannot be read, so no verdict shows`, withheld, ...rounds }
+  return { settings: record.settings, note: record.problems.length ? `read from ${from}, with problems: ${record.problems.join(" ")}` : `read from ${from}`, withheld, ...rounds }
 }
 
 const outcomeLine = (c: { passed: number; failed: number; blocked: number; notRun: number; notApplicable: number; total: number }) =>
@@ -176,7 +196,7 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
       : Promise.resolve([]),
     allSkipped<{ id: number; name?: string }>(`${base}/_apis/test/runs?planId=${planId}&includeRunDetails=false&${API}`, RUN_PAGE, auth),
     bugTypes(base, auth),
-    recordedSettings(base, planId, auth),
+    recordedSettings(base, planId, auth, planInfoOf(plan, TIME_ZONE).ownerId),
   ])
   const perRun = await mapLimit(runs, READS_AT_ONCE, async run =>
     resultsOf(await allSkipped<ResultLike>(`${base}/_apis/test/Runs/${run.id}/results?detailsToInclude=WorkItems&${API}`, RESULT_PAGE, auth), run.id, run.name ?? ""))
@@ -207,11 +227,13 @@ async function checkPlan(org: string, project: string, planId: number, auth: str
   const since = new Date(Date.now() - DAY_MS).toISOString()
   const facts = (found: Bug[], tested: Bug[]): PlanFacts => ({
     plan: planInfoOf(plan, TIME_ZONE), suites, points, results, bugs: found, underTest: tested, testLinks, bugStatesBefore: null, trend: null, tasks: [], signoffs: [],
+    roundDates: saved.roundDates,
   })
   const now = overview(facts(bugs, underTest), saved.settings, since, saved.withheld)
 
   console.log(`Plan ${planId}: ${points.length} points, ${runs.length} runs, ${results.length} results.`)
   console.log(`  Exit criteria: ${saved.note}.`)
+  console.log(`  Round dates: ${saved.roundsNote}.`)
   console.log(`  Outcomes: ${outcomeLine(now.counts)}; ${now.passPercent}% pass.`)
 
   console.log("  Bug candidates, the work items the plan's cases link, its results are associated with and the work items linked to the plan are parents of:")

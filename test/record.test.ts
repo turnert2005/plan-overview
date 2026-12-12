@@ -6,12 +6,14 @@
 
 import { describe, expect, it } from "vitest"
 
-import { criteriaEntry, signoffEntry, withdrawalEntry } from "../src/audit"
+import { criteriaEntry, roundDatesEntry, signoffEntry, withdrawalEntry } from "../src/audit"
 import { DEFAULT_SETTINGS, defaultsFor, type PlanSettings } from "../src/gonogo"
 import type { Counts } from "../src/model"
 import {
-  CRITERIA_UNREAD, entriesOf, entryBlocks, needsVersions, readCriteriaEntry, readRecord, readSignoffEntry, readWithdrawalEntry, RECORD_UNREAD, storedNotices, verdictWithheld, type RecordEntry,
+  CRITERIA_UNREAD, entriesOf, entryBlocks, needsVersions, readCriteriaEntry, readRecord, readRoundDatesEntry, readSignoffEntry, readWithdrawalEntry, RECORD_UNREAD, ROUND_DATES_UNREAD, storedNotices,
+  verdictWithheld, type RecordEntry,
 } from "../src/record"
+import type { RoundDates } from "../src/rounds"
 import type { Signoff } from "../src/signoff"
 
 const COUNTS: Counts = { passed: 9, failed: 1, blocked: 0, notRun: 0, notApplicable: 0, total: 10 }
@@ -144,7 +146,9 @@ describe("an entry for a sign-off", () => {
 
 describe("the record of a plan", () => {
   it("has the default criteria and no sign-off when nothing is on it", () => {
-    expect(readRecord([])).toEqual({ settings: DEFAULT_SETTINGS, criteriaId: null, criteriaUnread: false, history: [], signoffs: [], problems: [] })
+    expect(readRecord([])).toEqual({
+      settings: DEFAULT_SETTINGS, criteriaId: null, criteriaUnread: false, history: [], signoffs: [], roundDates: null, roundDatesId: null, roundDatesUnread: false, problems: [],
+    })
   })
 
   it("has the project's own defaults when the page gives them and no change to the criteria is on it", () => {
@@ -458,5 +462,98 @@ describe("what extension storage holds", () => {
     expect(storedNotices(record, null, "not a record").signoffs).toEqual([
       "The sign-offs in extension storage are not on the record of the plan's work item, so they are ignored.",
     ])
+  })
+})
+
+describe("an entry for round dates", () => {
+  const DATES: RoundDates = {
+    timeZone: "America/Chicago",
+    windows: [{ round: 1, first: "2026-11-23", last: "2026-11-27" }, { round: 2, first: "2026-11-30", last: "2026-12-04" }],
+  }
+  const read = (dates: RoundDates) => readRoundDatesEntry(blocks(roundDatesEntry(dates)))
+  const edited = (from: string, to: string) => readRoundDatesEntry(blocks(roundDatesEntry(DATES).replace(from, to)))
+
+  it("reads back the zone and each round the page wrote", () => {
+    expect(read(DATES)).toEqual(DATES)
+    expect(read({ timeZone: "UTC", windows: [{ round: 1, first: "2026-12-01", last: "2026-12-01" }] })).toEqual({ timeZone: "UTC", windows: [{ round: 1, first: "2026-12-01", last: "2026-12-01" }] })
+  })
+
+  it("reads an entry that clears the dates as no rounds", () => {
+    expect(read({ timeZone: "America/Chicago", windows: [] })).toEqual({ timeZone: "", windows: [] })
+  })
+
+  it("reads nothing from a zone the browser does not know or a day the calendar does not have", () => {
+    expect(edited("America/Chicago", "Mars/Olympus")).toBeNull()
+    expect(edited("2026-11-27", "2026-11-31")).toBeNull()
+    expect(edited("2026-11-23", "2026-1-23")).toBeNull()
+    expect(edited("2026-11-23", "2026-13-23")).toBeNull()
+  })
+
+  it("reads nothing from rounds out of order, a round that ends before it starts, or rounds whose days meet", () => {
+    expect(edited("Round 2:", "Round 3:")).toBeNull()
+    expect(edited("Round 1:", "Round 0:")).toBeNull()
+    expect(edited("2026-11-23 to", "2026-11-28 to")).toBeNull()
+    expect(edited("2026-11-30 to", "2026-11-27 to")).toBeNull()
+  })
+
+  it("reads nothing from an entry with a line the page did not write or none of its rounds", () => {
+    expect(edited("</ul>", "<li>Round 3 is next week.</li></ul>")).toBeNull()
+    expect(readRoundDatesEntry(["Test Plan Overview round dates changed.", "Each round runs from its first to its last whole day in UTC."])).toBeNull()
+    expect(readRoundDatesEntry(["Test Plan Overview round dates changed."])).toBeNull()
+    expect(readRoundDatesEntry(["Test Plan Overview exit criteria changed.", "The plan's rounds have no dates."])).toBeNull()
+  })
+})
+
+describe("the round dates on the record", () => {
+  const OWNER = "id-Owner A"
+  const FIRST: RoundDates = { timeZone: "America/Chicago", windows: [{ round: 1, first: "2026-11-23", last: "2026-11-27" }] }
+  const SECOND: RoundDates = { timeZone: "America/Chicago", windows: [...FIRST.windows, { round: 2, first: "2026-11-30", last: "2026-12-04" }] }
+
+  it("takes the latest round dates the plan's owner recorded", () => {
+    const record = readRecord([entry(3, roundDatesEntry(FIRST), "Owner A"), entry(5, criteriaEntry(CUSTOM)), entry(7, roundDatesEntry(SECOND), "Owner A")], DEFAULT_SETTINGS, OWNER)
+    expect(record.roundDates).toEqual(SECOND)
+    expect(record.roundDatesId).toBe(7)
+    expect(record.roundDatesUnread).toBe(false)
+    expect(record.settings).toEqual(CUSTOM)
+    expect(record.problems).toEqual([])
+  })
+
+  it("leaves out round dates someone other than the owner recorded, and says so", () => {
+    const record = readRecord([entry(3, roundDatesEntry(FIRST), "Owner A"), entry(5, roundDatesEntry(SECOND), "Tester B")], DEFAULT_SETTINGS, OWNER)
+    expect(record.roundDates).toEqual(FIRST)
+    expect(record.roundDatesId).toBe(3)
+    expect(record.problems).toEqual(["The round dates that Tester B recorded on the plan's work item are left out, since only the plan's owner records them."])
+  })
+
+  it("leaves out round dates with no account, and every round date when the page does not know the owner", () => {
+    expect(readRecord([anonymous(4, roundDatesEntry(FIRST))], DEFAULT_SETTINGS, OWNER)).toMatchObject({
+      roundDates: null, roundDatesId: null,
+      problems: ["Azure DevOps names no account for the round dates that Reviewer A recorded on the plan's work item, so they are left out."],
+    })
+    expect(readRecord([entry(4, roundDatesEntry(FIRST), "Owner A")])).toMatchObject({
+      roundDates: null, roundDatesId: null,
+      problems: ["The page does not know the plan's owner, so the round dates that Owner A recorded on the plan's work item are left out."],
+    })
+  })
+
+  it("has no round dates when the owner cleared them", () => {
+    const record = readRecord([entry(3, roundDatesEntry(FIRST), "Owner A"), entry(6, roundDatesEntry({ timeZone: "UTC", windows: [] }), "Owner A")], DEFAULT_SETTINGS, OWNER)
+    expect(record).toMatchObject({ roundDates: null, roundDatesId: 6, roundDatesUnread: false, problems: [] })
+  })
+
+  it("puts no run in a round by date when the owner's latest round dates cannot be read, and no earlier dates stand in", () => {
+    const unreadable = roundDatesEntry(SECOND).replace("Round 2:", "Round 5:")
+    const record = readRecord([entry(3, roundDatesEntry(FIRST), "Owner A"), entry(6, unreadable, "Owner A")], DEFAULT_SETTINGS, OWNER)
+    expect(record).toMatchObject({ roundDates: null, roundDatesId: 6, roundDatesUnread: true, problems: [ROUND_DATES_UNREAD] })
+    const later = readRecord([entry(3, unreadable, "Owner A"), entry(6, roundDatesEntry(FIRST), "Owner A")], DEFAULT_SETTINGS, OWNER)
+    expect(later).toMatchObject({ roundDates: FIRST, roundDatesId: 6, roundDatesUnread: false, problems: [] })
+  })
+
+  it("reads edited round dates as first written, and says so", () => {
+    const changed = { ...entry(4, roundDatesEntry(FIRST), "Owner A"), changed: { deleted: false, by: "Tester B", at: "2026-12-05T10:00:00.000Z" } }
+    expect(readRecord([changed], DEFAULT_SETTINGS, OWNER)).toMatchObject({
+      roundDates: FIRST,
+      problems: ["The round dates entry that Owner A made was edited later by Tester B, so the page reads it as first written."],
+    })
   })
 })

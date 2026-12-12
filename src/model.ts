@@ -91,6 +91,8 @@ export interface PlanInfo {
   endDate: string | null
   iteration: string
   owner: Person | null
+  // The id of the owner's account, when Azure DevOps gives it. Only that account records round dates.
+  ownerId?: string
   // Whether the plan is Active rather than Inactive, the state a team sets when it closes the plan.
   active: boolean
 }

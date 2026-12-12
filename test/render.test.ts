@@ -1294,6 +1294,13 @@ describe("the rounds", () => {
     expect(named).toContain("The round dates the plan&#39;s owner recorded are set aside, since run names give the rounds.")
   })
 
+  it("offers the plan's owner alone a way to set round dates, with rounds or without", () => {
+    expect(rounds).not.toContain('data-action="round-dates"')
+    expect(sectionOf(draw(undefined, { ownsPlan: true }), "rounds")).toContain('<button type="button" data-action="round-dates">Set round dates</button>')
+    expect(sectionOf(draw(noRounds(), { ownsPlan: true }), "rounds")).toContain('data-action="round-dates"')
+    expect(sectionOf(draw(noRounds()), "rounds")).not.toContain('data-action="round-dates"')
+  })
+
   it("says when no run name and no round dates give the rounds", () => {
     const section = sectionOf(draw(noRounds()), "rounds")
     expect(section).toContain(escapeHtml(NO_ROUNDS))

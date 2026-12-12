@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  defaultWords, draftAfterDefault, draftOf, editorHtml, FIRST_FIELD, readDefaultDraft, readDraft, readyStateFrom, retestDefaultHtml, settingsOf, type CriteriaDraft,
+  defaultWords, draftAfterDefault, draftOf, editorHtml, FIRST_FIELD, MAX_ROUNDS, readDefaultDraft, readDraft, readRoundDatesDraft, readyStateFrom, retestDefaultHtml,
+  roundDatesDraftOf, roundDatesHtml, roundDatesOf, settingsOf, type CriteriaDraft, type RoundDatesDraft,
 } from "../src/editor"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 
@@ -297,5 +298,88 @@ describe("the project's retest default", () => {
     const html = retestDefaultHtml(evil, { states: [evil], problems: [evil], now: evil })
     expect(html).not.toContain("<img")
     expect(editorHtml(draftOf(SETTINGS), { ...VIEW, projectDefault: evil })).not.toContain("<img")
+  })
+})
+
+describe("the round dates form", () => {
+  const DATES = {
+    timeZone: "America/Chicago",
+    windows: [{ round: 1, first: "2026-11-23", last: "2026-11-27" }, { round: 2, first: "2026-11-30", last: "2026-12-04" }],
+  }
+  const ROUNDS_VIEW = { planName: "Checkout release", timeZone: "America/Chicago", problems: [] as string[] }
+  const draft = (...rows: [string, string][]): RoundDatesDraft => ({ rows: rows.map(([first, last]) => ({ first, last })) })
+
+  it("starts from the round dates on the record, or from none", () => {
+    expect(roundDatesDraftOf(DATES)).toEqual(draft(["2026-11-23", "2026-11-27"], ["2026-11-30", "2026-12-04"]))
+    expect(roundDatesDraftOf(null)).toEqual({ rows: [] })
+  })
+
+  it("reads back what the form holds, up to the most rounds a form may hold", () => {
+    const html = roundDatesHtml(roundDatesDraftOf(DATES), ROUNDS_VIEW)
+    expect(readRoundDatesDraft(formValues(html))).toEqual(roundDatesDraftOf(DATES))
+    expect(readRoundDatesDraft(new Map([["count", String(MAX_ROUNDS + 5)]])).rows).toHaveLength(MAX_ROUNDS)
+    expect(readRoundDatesDraft(new Map([["count", "x"]]))).toEqual({ rows: [] })
+  })
+
+  it("numbers the rounds in order and records them in the viewer's zone", () => {
+    expect(roundDatesOf(draft(["2026-11-23", "2026-11-27"], [" 2026-11-30 ", "2026-12-04"]), "America/Chicago")).toEqual({ dates: DATES, problems: [], invalid: [] })
+    expect(roundDatesOf(draft(["2026-12-01", "2026-12-01"]), "UTC").dates).toEqual({ timeZone: "UTC", windows: [{ round: 1, first: "2026-12-01", last: "2026-12-01" }] })
+  })
+
+  it("clears the round dates when the form holds no round", () => {
+    expect(roundDatesOf({ rows: [] }, "America/Chicago")).toEqual({ dates: { timeZone: "America/Chicago", windows: [] }, problems: [], invalid: [] })
+  })
+
+  it("needs a first and a last day the calendar has for each round", () => {
+    expect(roundDatesOf(draft(["", "2026-11-27"], ["2026-11-30", "2026-02-30"]), "UTC")).toEqual({
+      dates: null, problems: ["Round 1 needs a first day.", "Round 2 needs a last day."], invalid: ["first-0", "last-1"],
+    })
+  })
+
+  it("needs each round to end on or after its first day and to start after the round before ends", () => {
+    expect(roundDatesOf(draft(["2026-11-27", "2026-11-23"]), "UTC")).toEqual({ dates: null, problems: ["Round 1 ends before it starts."], invalid: ["last-0"] })
+    expect(roundDatesOf(draft(["2026-11-23", "2026-11-27"], ["2026-11-27", "2026-12-04"]), "UTC")).toEqual({
+      dates: null, problems: ["Round 2 starts before round 1 ends."], invalid: ["first-1"],
+    })
+  })
+
+  const html = roundDatesHtml(roundDatesDraftOf(DATES), ROUNDS_VIEW)
+
+  it("has a row for each round with its first and last day, and a way to remove it", () => {
+    expect(html).toContain('data-form="round-dates"')
+    expect(html).toContain('<input name="count" type="hidden" value="2">')
+    expect(html).toContain('<input name="first-1" type="date" value="2026-11-30"')
+    expect(html).toContain('<input name="last-1" type="date" value="2026-12-04"')
+    expect(html).toContain("<span>First day<span class=\"po-hidden\"> of round 2</span></span>")
+    expect([...html.matchAll(/data-action="remove-round" data-index="(\d+)"/g)].map(m => m[1])).toEqual(["0", "1"])
+    expect(html).toContain('data-action="add-round"')
+    expect(html).toContain('data-action="round-dates-cancel" aria-keyshortcuts="Escape"')
+  })
+
+  it("names the viewer's zone, who may save and that run names come first", () => {
+    expect(html).toContain("<h2 id=\"po-editor-title\">Round dates for Checkout release</h2>")
+    expect(html).toContain("whole day in America/Chicago, your time zone")
+    expect(html).toContain("Only the plan&#39;s owner")
+    expect(html).toContain("only while no run name starts &quot;UAT round&quot; and a number")
+  })
+
+  it("says when run names set the dates aside, and when the record holds them in another zone", () => {
+    expect(html).not.toContain("po-default")
+    const aside = roundDatesHtml(roundDatesDraftOf(DATES), { ...ROUNDS_VIEW, namesAside: true, recordedZone: "Europe/London" })
+    expect(aside).toContain("Run names give this plan&#39;s rounds now, so these dates apply only once no run name carries a round.")
+    expect(aside).toContain("The round dates on the record are whole days in Europe/London, and a save records them in America/Chicago.")
+  })
+
+  it("marks the fields its problems are about, and stops adding rounds at the most a form may hold", () => {
+    const wrong = roundDatesHtml(draft(["2026-11-27", "2026-11-23"]), { ...ROUNDS_VIEW, problems: ["Round 1 ends before it starts."], invalid: ["last-0"] })
+    expect(wrong).toContain('role="alert"')
+    expect(wrong).toMatch(/<input name="last-0" type="date" value="2026-11-23" aria-invalid="true"/)
+    const full = roundDatesHtml({ rows: Array.from({ length: MAX_ROUNDS }, () => ({ first: "", last: "" })) }, ROUNDS_VIEW)
+    expect(full).not.toContain('data-action="add-round"')
+  })
+
+  it("escapes the plan's name and the days typed", () => {
+    const evil = roundDatesHtml(draft(['"><img src=x>', ""]), { ...ROUNDS_VIEW, planName: "<img src=x>" })
+    expect(evil).not.toContain("<img")
   })
 })

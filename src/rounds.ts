@@ -13,6 +13,15 @@ export interface RoundWindow {
   last: string
 }
 
+// Whether a day written as YYYY-MM-DD is one the calendar has.
+export function realDay(ymd: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd)
+  if (!m) return false
+  const [year, month, day] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const d = new Date(Date.UTC(year, month - 1, day))
+  return d.getUTCFullYear() === year && d.getUTCMonth() === month - 1 && d.getUTCDate() === day
+}
+
 // The round dates the plan's owner recorded, in the owner's time zone, which the entry names.
 export interface RoundDates {
   timeZone: string

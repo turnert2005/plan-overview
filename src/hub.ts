@@ -20,9 +20,10 @@ import {
   otherProjectTypesOf, planInfoOf, pointsOf, readLayout, readyStateOf, resultsOf, statesBeforeOf, suitesOf, tasksOf, testLinksOf, trendUrl, underTestOf, unreadOf,
   type OtherCategories, type StateCategories,
 } from "./adapt"
-import { criteriaEntry, historyPatch, retestDefaultEntry, signoffEntry, withdrawalEntry } from "./audit"
+import { criteriaEntry, historyPatch, retestDefaultEntry, roundDatesEntry, signoffEntry, withdrawalEntry } from "./audit"
 import {
-  defaultWords, draftAfterDefault, draftOf, editorHtml, FIRST_FIELD, readDefaultDraft, readDraft, readyStateFrom, retestDefaultHtml, settingsOf, type CriteriaDraft,
+  defaultWords, draftAfterDefault, draftOf, editorHtml, FIRST_FIELD, readDefaultDraft, readDraft, readRoundDatesDraft, readyStateFrom, retestDefaultHtml, roundDatesDraftOf,
+  roundDatesHtml, roundDatesOf, settingsOf, type CriteriaDraft, type RoundDatesDraft,
 } from "./editor"
 import { isMissing, messageOf, writeFailureWords } from "./errors"
 import { exportFile, type ExportFile, type ExportKind } from "./exportFiles"
@@ -82,6 +83,10 @@ interface Loaded {
   // The comment that holds the latest change to the criteria on the record, so a save over a newer one
   // stops.
   criteriaId: number | null
+  // The comment that holds the plan owner's latest round dates on the record, so a save over a newer
+  // one stops, and whether the page cannot read it.
+  roundDatesId: number | null
+  roundDatesUnread: boolean
   // Why the page gives no verdict, when it cannot read the record or its latest change to the criteria.
   withheld: string | null
   // The documents the extension's data storage holds for the plan, which decide nothing.
@@ -292,12 +297,15 @@ const hasNoCriteria = (data: Loaded) => data.entries !== null && data.criteriaId
 // documents storage holds named when no entry backs them. A plan whose record names no criteria takes
 // the project's retest default, and what the page says of that default.
 function applyRecord(data: Loaded, entries: RecordEntry[] | null): void {
-  const record: PlanRecord = readRecord(entries ?? [], data.defaults)
+  const record: PlanRecord = readRecord(entries ?? [], data.defaults, data.facts.plan.ownerId)
   const stored = entries ? storedNotices(record, data.stored.settings, data.stored.signoffs) : { settings: [], signoffs: [] }
   const noCriteria = entries !== null && record.criteriaId === null
   data.entries = entries
   data.settings = withRetestDefault(record.settings, noCriteria, data.retestDefault.standing)
   data.criteriaId = record.criteriaId
+  data.roundDatesId = record.roundDatesId
+  data.roundDatesUnread = record.roundDatesUnread
+  data.facts.roundDates = record.roundDates
   data.withheld = verdictWithheld(entries, record)
   data.facts.signoffs = record.signoffs
   data.notes.record = [...record.problems, ...(noCriteria ? data.retestDefault.problems : []), ...stored.settings, ...stored.signoffs]
@@ -571,6 +579,8 @@ async function readPlan(requested: number | null, onRun: (done: number, total: n
     defaults,
     entries: null,
     criteriaId: null,
+    roundDatesId: null,
+    roundDatesUnread: false,
     withheld: null,
     stored: { settings: storedSettings, signoffs: storedSignoffs },
     retestDefault,
@@ -631,12 +641,16 @@ function view(data: Loaded): PageView {
     cases,
     sinceAll,
     roundsAll,
+    ownsPlan: ownsPlan(data),
     open: [...opened],
     readAt: data.readAt,
     alert: readProblem ?? exportProblem,
     retestDefault: set ? { by: set.by, at: set.at } : undefined,
   }
 }
+
+// Whether the viewer's account is the plan owner's, by the account id, so they may record round dates.
+const ownsPlan = (data: Loaded) => !!data.facts.plan.ownerId && data.facts.plan.ownerId === SDK.getUser().id
 
 const projectUrl = (data: Loaded) => `${data.collectionUrl}${encodeURIComponent(data.project)}/`
 
@@ -700,6 +714,21 @@ function drawDefault(typed: string, problems: string[] = [], invalid: string[] =
   const known = loaded.facts.bugStates
   root().innerHTML = retestDefaultHtml(typed, { states: known ?? loaded.states, known: !!known, problems, invalid, now: defaultSentence(loaded) })
   root().querySelector<HTMLElement>('[name="ready"]')?.focus()
+}
+
+// Draws the form for the plan's round dates, and takes the viewer to the first field a problem is about,
+// or else to the field given, or to the button that adds a round when the form holds none.
+function drawRoundDates(draft: RoundDatesDraft, problems: string[] = [], focus = FIRST_FIELD, invalid: string[] = []): void {
+  if (!loaded) return
+  root().classList.remove("po-busy")
+  const recorded = loaded.facts.roundDates?.timeZone
+  root().innerHTML = roundDatesHtml(draft, {
+    planName: loaded.facts.plan.name, timeZone: TIME_ZONE, problems, invalid,
+    ...(recorded && recorded !== TIME_ZONE ? { recordedZone: recorded } : {}),
+    namesAside: current?.rounds.by === "names",
+  })
+  const to = invalid.length ? `[name="${invalid[0]}"]` : focus
+  ;(root().querySelector<HTMLElement>(to) ?? root().querySelector<HTMLElement>('[data-action="add-round"]'))?.focus()
 }
 
 // Takes the viewer back from the form for the project's retest default to the exit criteria form as
@@ -776,6 +805,58 @@ async function saveCriteria(form: HTMLFormElement): Promise<void> {
 }
 
 const THEIRS = "Someone else saved this plan's exit criteria while you edited them. Save again to replace theirs with yours, or cancel to see theirs."
+
+const ROUND_DATES_THEIRS = "The plan's round dates changed on the record while you edited them. Save again to replace them with yours, or cancel to see them."
+
+// Records the plan's round dates in the Discussion of its work item, as the criteria are recorded. Each
+// try reads the record afresh: a save over round dates recorded meanwhile stops before the work item
+// records it, and the work item refuses the entry when it changed after the read.
+async function saveRoundDates(form: HTMLFormElement): Promise<void> {
+  if (!loaded || saving) return
+  const draft = readRoundDatesDraft(new FormData(form))
+  const { dates, problems, invalid } = roundDatesOf(draft, TIME_ZONE)
+  if (!dates) return drawRoundDates(draft, problems, undefined, invalid)
+  saving = true
+  busy(form, "Saving")
+  const data = loaded
+  const entry = roundDatesEntry(dates)
+  let step: "reading" | "recording" = "reading"
+  try {
+    for (let tries = 1; ; tries++) {
+      step = "reading"
+      const read = await readRecordNow(data)
+      const latest = readRecord(read.entries, data.defaults, data.facts.plan.ownerId)
+      if (latest.roundDatesId !== data.roundDatesId) {
+        // Round dates the same as these need no second entry. An entry the page cannot read is never
+        // the same, so the save records these over it.
+        if (!latest.roundDatesUnread && roundDatesEntry(latest.roundDates ?? { timeZone: "", windows: [] }) === entry) {
+          applyRecord(data, read.entries)
+          break
+        }
+        applyRecord(data, read.entries)
+        return drawRoundDates(draft, [ROUND_DATES_THEIRS])
+      }
+      step = "recording"
+      try {
+        applyRecord(data, await recordOnPlan(data, entry, read))
+        break
+      } catch (error) {
+        const now = await readRecordNow(data).catch(() => null)
+        if (tries < 3 && now && now.rev !== read.rev) continue
+        throw error
+      }
+    }
+    draw('[data-action="round-dates"]')
+  } catch (error) {
+    const why = messageOf(error)
+    drawRoundDates(draft, [{
+      reading: `The round dates were not saved, because the record of the plan's work item could not be read: ${why}`,
+      recording: `The round dates were not saved, because the plan's work item could not record the change: ${why}`,
+    }[step]])
+  } finally {
+    saving = false
+  }
+}
 
 // Takes the record with the criteria someone else saved, so a second save replaces them knowingly.
 function takeNewer(data: Loaded, draft: CriteriaDraft, entries: RecordEntry[], problems: string[]): void {
@@ -1094,6 +1175,19 @@ function onClick(event: MouseEvent): void {
     const draft = readDraft(new FormData(form))
     draft.rows.push({ kind: "failed", value: "0" })
     drawEditor(draft, [], `[name="kind-${draft.rows.length - 1}"]`)
+  } else if (action === "round-dates" && !saving && ownsPlan(loaded)) {
+    drawRoundDates(roundDatesDraftOf(loaded.facts.roundDates ?? null))
+  } else if (action === "round-dates-cancel" && !saving) {
+    draw('[data-action="round-dates"]')
+  } else if (form && action === "add-round") {
+    const draft = readRoundDatesDraft(new FormData(form))
+    draft.rows.push({ first: "", last: "" })
+    drawRoundDates(draft, [], `[name="first-${draft.rows.length - 1}"]`)
+  } else if (form && action === "remove-round") {
+    const draft = readRoundDatesDraft(new FormData(form))
+    const index = Number(button.dataset.index)
+    draft.rows = draft.rows.filter((_, i) => i !== index)
+    drawRoundDates(draft, [], draft.rows.length ? `[name="first-${Math.min(index, draft.rows.length - 1)}"]` : '[data-action="add-round"]')
   } else if (form && action === "remove-criterion") {
     const draft = readDraft(new FormData(form))
     const index = Number(button.dataset.index)
@@ -1178,10 +1272,12 @@ function onSubmit(event: Event): void {
   else if (form.dataset.form === "signoff-confirm") void recordSignoff(form)
   else if (form.dataset.form === "withdraw") void withdraw(form)
   else if (form.dataset.form === "retest-default") void saveRetestDefault(form)
+  else if (form.dataset.form === "round-dates") void saveRoundDates(form)
 }
 
-// Escape closes the exit criteria form, as Cancel does, wherever the focus is, and takes the viewer back
-// to its button; from the form for the project's retest default it goes back to the exit criteria form. Enter in the find box opens the one plan it found, or else takes the viewer to the
+// Escape closes the exit criteria form and the round dates form, as Cancel does, wherever the focus is,
+// and takes the viewer back to its button; from the form for the project's retest default it goes back
+// to the exit criteria form. Enter in the find box opens the one plan it found, or else takes the viewer to the
 // picker, and Enter in the picker opens the plan its keys moved it to. Arrow keys, Home and End move
 // between the tabs, as a tab list does.
 function onKeyDown(event: KeyboardEvent): void {
@@ -1205,6 +1301,10 @@ function onKeyDown(event: KeyboardEvent): void {
   if (event.key === "Escape" && !event.defaultPrevented && !saving && root().querySelector('form[data-form="criteria"]')) {
     event.preventDefault()
     return draw('[data-action="edit"]')
+  }
+  if (event.key === "Escape" && !event.defaultPrevented && !saving && root().querySelector('form[data-form="round-dates"]')) {
+    event.preventDefault()
+    return draw('[data-action="round-dates"]')
   }
   if ((event.target as HTMLElement).getAttribute("role") !== "tab") return
   const tabs = current ? tabsOf(current) : TABS
