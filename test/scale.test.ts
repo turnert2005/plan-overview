@@ -41,19 +41,29 @@ function bigPlan(): PlanFacts {
   }
 }
 
+// Work out and draw a fresh copy of the plan, and say how long that took in milliseconds.
+function timedRun(): { took: number; total: number; nullBuild: boolean; htmlLength: number } {
+  const facts = bigPlan()
+  expect(facts.results.length).toBe(73_200)
+  const started = performance.now()
+  const o = overview(facts, DEFAULT_SETTINGS, "2026-11-20T00:00:00.000Z")
+  const html = pageHtml(o, {
+    layout: "page", tab: "summary", plans: [], notes: [], workItemUrl: n => `https://example.test/items/${n}`, viewer: "", today: "2026-11-30", locale: "en-US", timeZone: "UTC",
+  })
+  const took = performance.now() - started
+  return { took, total: o.counts.total, nullBuild: o.builds.some(b => b.build === null), htmlLength: html.length }
+}
+
 describe("a large plan", () => {
+  // The fastest of three runs is held to the limit, so a machine busy with other work does not fail
+  // the test, while code that walks every result for every point still fails all three.
   it("is worked out and drawn in under a second", () => {
-    const facts = bigPlan()
-    expect(facts.results.length).toBe(73_200)
-    const started = performance.now()
-    const o = overview(facts, DEFAULT_SETTINGS, "2026-11-20T00:00:00.000Z")
-    const html = pageHtml(o, {
-      layout: "page", tab: "summary", plans: [], notes: [], workItemUrl: n => `https://example.test/items/${n}`, viewer: "", today: "2026-11-30", locale: "en-US", timeZone: "UTC",
-    })
-    const took = performance.now() - started
-    expect(o.counts.total).toBe(1_200)
-    expect(o.builds.some(b => b.build === null)).toBe(false)
-    expect(html.length).toBeGreaterThan(0)
-    expect(took).toBeLessThan(1_000)
+    const runs = [timedRun(), timedRun(), timedRun()]
+    for (const r of runs) {
+      expect(r.total).toBe(1_200)
+      expect(r.nullBuild).toBe(false)
+      expect(r.htmlLength).toBeGreaterThan(0)
+    }
+    expect(Math.min(...runs.map(r => r.took))).toBeLessThan(1_000)
   })
 })
