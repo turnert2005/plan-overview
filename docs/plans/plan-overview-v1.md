@@ -897,6 +897,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-12 | In the sandbox, Bug 53's target of 2026-12-03T00:00:00Z read 12/3/2026 12:00 AM in an unsaved Azure DevOps query, while the dev copy showed it as Wed 12/2 CST. |
 | 2026-12-12 | The sandbox owner's profile reads UTC, and the Agile Bug form has no Target Date box, so the query was the only place Azure DevOps showed that date. |
 | 2026-12-12 | Azure DevOps prints a date in the profile's time zone and the page in the browser's, so a date at midnight UTC can fall on a different day in each. |
-| 2026-12-12 | Scott chose option A, decision 65, over reading every date in the profile's zone or leaving the fix to the toolkit writing its dates at noon UTC. |
+| 2026-12-12 | Scott chose option A, decision 65, over reading every date in the profile's zone. |
+| 2026-12-12 | The toolkit's session reports that Scott also approved its writing Bug dates at noon UTC, so decision 65 covers midnight values written before that or by other clients. |
 | 2026-12-12 | Tasks 71 to 77 and decisions 45 to 64 belong to the rounds work on its own branch, so this work takes task 78 and decision 65. |
 | 2026-12-12 | Task 78 is built: a date at exactly midnight UTC is the day it names in every zone, and a time a millisecond either side is still read in the viewer's zone. |
