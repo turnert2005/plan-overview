@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-12
+lastUpdated: 2026-12-13
 owner: Scott Turner
 ---
 
@@ -427,7 +427,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Done 2026-12-10 in commits 2b9be38 and 512a77e. |
 | 69 | Give Scott a prompt for the session that keeps his document toolkit, to rebuild the report from the workbook in his organization's brand and run his gate. | Done 2026-12-10 in chat. |
 | 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, Scott's check of the report in Word and of the workbook in Excel, then the public version, each publish on Scott's word. | Open. |
-| 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-12 in code, with a live check on the next dev copy still to run. |
+| 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-12 in code, with its live check waiting for the dev copy that follows the rounds merge. |
 
 ## After 1.0.0
 
@@ -901,3 +901,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-12 | The toolkit's session reports that Scott also approved its writing Bug dates at noon UTC, so decision 65 covers midnight values written before that or by other clients. |
 | 2026-12-12 | Tasks 71 to 77 and decisions 45 to 64 belong to the rounds work on its own branch, so this work takes task 78 and decision 65. |
 | 2026-12-12 | Task 78 is built: a date at exactly midnight UTC is the day it names in every zone, and a time a millisecond either side is still read in the viewer's zone. |
+| 2026-12-13 | Dev copy 2.3.0 in the sandbox came from the rounds branch, so a dev copy from main would replace it with a build that lacks the rounds work. |
+| 2026-12-13 | Scott ruled that task 78's live check waits until the rounds branch and main are merged, then runs on one dev copy that carries both. |
