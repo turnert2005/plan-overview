@@ -327,7 +327,7 @@ export function roundDatesHtml(draft: RoundDatesDraft, view: RoundDatesView): st
     `<p class="po-intro">${esc(`Each round runs from its first to its last whole day in ${view.timeZone}, your time zone. ` +
       "A run falls in the round whose days hold its first result. " +
       "Only the plan's owner saves round dates, and each save is recorded in the Discussion of the plan's work item, which keeps who made it and when. " +
-      'The dates put runs in rounds only while no run name starts "UAT round" and a number.')}</p>` +
+      'The dates put runs in rounds only while no run name starts with a round, such as "Round 2:" or "UAT round 2".')}</p>` +
     notes +
     problemsHtml(view.problems) +
     `<input name="count" type="hidden" value="${rows.length}">` +

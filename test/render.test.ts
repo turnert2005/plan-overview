@@ -1257,7 +1257,7 @@ describe("the rounds", () => {
   })
 
   it("gives each round its days in the viewer's time zone, its runs and its cases run, passed, failed and blocked", () => {
-    expect(rounds).toContain('A run whose name starts &quot;UAT round&quot; and a number is in that round.')
+    expect(rounds).toContain('A run whose name starts with its round, such as &quot;Round 2:&quot; or &quot;UAT round 2&quot;, is in that round.')
     expect(rounds).toContain('<tr><th scope="row" class="po-nowrap">Round 1</th><td class="po-nowrap">Wed 11/25 to Tue 12/1 UTC</td><td class="po-num">2</td><td class="po-num">7</td><td class="po-num">4</td><td class="po-num">3</td><td class="po-num po-zero">0</td></tr>')
     expect(rounds).toContain('<th scope="row" class="po-nowrap">Round 2 <span class="po-muted">current</span></th><td class="po-nowrap">Thu 12/3 UTC</td>')
     expect(sectionOf(draw(undefined, { timeZone: "Pacific/Kiritimati" }), "rounds")).toContain("Thu 11/26 to Wed 12/2 GMT+14")

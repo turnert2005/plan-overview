@@ -40,7 +40,8 @@ Each list shows its first 10 and its count, with a button to the section that ha
 
 Each suite, build and changed result links to its page in Azure DevOps.
 To mark a run as a roll-up, give it a name that starts with Roll-up, and the page leaves it out when other runs have each of its points.
-To put a run in a round, start its name with "UAT round" and the round's number, such as "UAT round 2".
+To put a run in a round, start its name with "Round", the round's number and a colon, such as "Round 2: Chrome pass".
+A name that starts "UAT round" and a number, such as "UAT round 2", counts as well.
 When no run's name carries a round, the plan's owner can set each round's first and last day under **Rounds**.
 A Bug counts a failed or blocked case only when the case's latest result links that Bug, or links no Bug at all and the case tests the Bug.
 Once two rounds have run, the Bugs section also counts the cases each Bug failed in an earlier round that pass now.

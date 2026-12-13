@@ -1,5 +1,5 @@
-// The rounds of a plan: which round each run belongs to, by a run name that starts "UAT round" and a
-// number, or else by the round dates the plan's owner recorded, each round's counts, and each case's
+// The rounds of a plan: which round each run belongs to, by a run name that starts with its round, such
+// as "Round 2:" or "UAT round 2", or else by the round dates the plan's owner recorded, each round's counts, and each case's
 // outcome in each round and how it moved into the current one. Pure: no SDK and no DOM.
 
 import { resultsByPoint, rollUpRuns, type Point, type Result } from "./model"
@@ -78,13 +78,16 @@ export interface Rounds {
   neverRun: number
 }
 
-const NAMED = /^\s*UAT round\s*(\d+)\b/i
+// "Round", a number and a colon, as live plans name their runs, or "UAT round" and a number, as Scott's
+// brief first named them.
+const NAMED = /^\s*(?:round\s*(\d+)\s*:|UAT round\s*(\d+)\b)/i
 
-// The round a run's name carries: the number after "UAT round" at its start, in any case.
+// The round a run's name carries at its start, in any case: the number between "Round" and a colon,
+// or the number after "UAT round".
 export function roundOfName(name: string): number | null {
   const match = NAMED.exec(name)
   if (!match) return null
-  const round = Number(match[1])
+  const round = Number(match[1] ?? match[2])
   return round >= 1 ? round : null
 }
 

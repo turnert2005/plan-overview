@@ -83,6 +83,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 62 | The case link a Bug's cases fall back to | Default: a link by Tests or Tested By, and never Related. |
 | 63 | A Closed Bug a blocked point waits on | Default: listed, and owned by the point's tester, since only a rerun clears it. |
 | 64 | The export in 2.3.0 | Default: the report and the workbook keep their layout and layout number, so the Rounds section and the new count wait until the toolkit asks for them. |
+| 65 | Round names | Correction of 2026-12-12 from the session that keeps the live plan's records: live runs now start "Round N: ", so that form names a round, and "UAT round N" still does. |
 
 Decisions 38 to 41 hold these parts, as Scott chose them on 2026-12-07.
 
@@ -130,7 +131,7 @@ Decisions 45 to 49 hold these parts, as Scott's brief of 2026-12-12 gave them.
 
 Decision 45, rounds:
 
-- A run whose name starts "UAT round" and a number belongs to that round.
+- A run whose name starts "Round", a number and a colon, or "UAT round" and a number, belongs to that round, as decision 65 corrects.
 - When no run name carries a round, the plan's owner records round dates as an entry in the Discussion of the plan's work item, as the criteria are.
 - The Rounds section has one row per round, with its dates and its cases run, passed, failed and blocked.
 - Under it, one row per case gives its last outcome in each round and its movement.
@@ -296,7 +297,7 @@ Scott's document toolkit rebuilds the report from the workbook in his organizati
 - A run whose name starts with Roll-up, in any case, is a roll-up when another run has a result for each of its points, whatever the outcomes.
 - A run named Roll-up that holds a point's only result is not a roll-up, so the name never hides a result.
 - A run in a round is a roll-up by its outcomes only when it repeats runs of its own round, so a full rerun in a later round with the same outcomes is never set aside.
-- A run belongs to round N when its name starts "UAT round" and the number N, in any case, with N at least 1.
+- A run belongs to round N when its name starts "Round", the number N and a colon, or "UAT round" and the number N, in any case, with N at least 1.
 - When no run name carries a round, a run belongs to the round whose days hold its earliest result, by the latest round dates entry of the plan's owner.
 - When a run name carries a round, round dates on the record are set aside, and the Rounds section says so.
 - A roll-up counts in no round, and the Rounds section counts each other run that falls in none.
@@ -998,3 +999,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-12 | The listing, the README and the privacy statement now describe rounds, the round dates entry, the open rows and the new Bug and blocked rules. |
 | 2026-12-12 | A listing test checks how to name a run for a round and what a round dates entry holds, and 841 tests pass. |
 | 2026-12-12 | A listing screenshot of Rounds waits on a dev copy in the sandbox, as task 77 rules. |
+| 2026-12-12 | The session that keeps the live plan's records reported that its runs now start "Round N: ", with a few runs that carry no round. |
+| 2026-12-12 | A run name now names its round by "Round", a number and a colon, or by "UAT round" and a number, in any case, as decision 65 rules. |
+| 2026-12-12 | Once any run name carries a round, a run whose name carries none shows as No round, since the round dates are then set aside. |
+| 2026-12-12 | The tests use invented run names in the new form, and 843 tests pass. |

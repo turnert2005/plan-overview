@@ -820,7 +820,7 @@ const MOVEMENT_WORDS: Record<Movement, string> = {
 
 const EARLIER_WORDS = "A case counts as failed in an earlier round and passing now when each of its points that failed in a round before the current one, with a result that links the Bug, passes now."
 
-export const NO_ROUNDS = 'No run name starts "UAT round" and a number, and the plan\'s owner has not recorded round dates.'
+export const NO_ROUNDS = 'No run name starts with a round, such as "Round 2:" or "UAT round 2", and the plan\'s owner has not recorded round dates.'
 
 // A round's days in the viewer's time zone, from its first and last moment, as plain text.
 function roundDays(row: RoundRow, d: Draw): string {
@@ -843,7 +843,7 @@ function roundsBody(d: Draw): string {
   const setDates = d.v.ownsPlan ? `<p><button type="button" data-action="round-dates">Set round dates</button></p>` : ""
   if (r.by === "none") return empty(esc(NO_ROUNDS)) + setDates
   const how = r.by === "names"
-    ? `A run whose name starts "UAT round" and a number is in that round.${r.datesAside ? " The round dates the plan's owner recorded are set aside, since run names give the rounds." : ""}`
+    ? `A run whose name starts with its round, such as "Round 2:" or "UAT round 2", is in that round.${r.datesAside ? " The round dates the plan's owner recorded are set aside, since run names give the rounds." : ""}`
     : `A run is in the round whose days hold its earliest result, by the round dates the plan's owner recorded as whole days in ${r.timeZone ?? ""}.`
   const intro = `<p class="po-intro">${esc(`Each round's dates, runs and cases run, passed, failed and blocked. ${how} A case counts by the worst of its points' latest passed, failed or blocked result in the round.`)}</p>`
   const rows = r.rows.map(row =>

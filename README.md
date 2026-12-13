@@ -70,7 +70,7 @@ Or its first or second sentence opens with "Pending my review".
 The phrase in any other sentence marks nothing, so a comment that denies or clears review never counts.
 The band, the sign-off form and the printed sheet say how many outcomes have the phrase in a form that does not count, so a person reads those comments.
 
-A run whose name starts "UAT round" and a number is in that round.
+A run whose name starts with its round, such as "Round 2:" or "UAT round 2", is in that round.
 When no run's name carries a round, the plan's owner can record each round's first and last day as an entry in the Discussion of the plan's work item, and a run is in the round whose days hold its earliest result.
 The page reads only the latest such entry the owner's account made.
 

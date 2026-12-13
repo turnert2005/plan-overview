@@ -17,6 +17,13 @@ const res = (runId: number, runName: string, pointId: number, caseId: number, ou
 })
 
 describe("the round a run's name carries", () => {
+  it("reads the number between Round and a colon at the start of the name, in any case", () => {
+    expect(roundOfName("Round 2: Chrome pass")).toBe(2)
+    expect(roundOfName("round 12: retest of three cases")).toBe(12)
+    expect(roundOfName("  ROUND 1 : Edge")).toBe(1)
+    expect(roundOfName("Round 3:")).toBe(3)
+  })
+
   it("reads the number after UAT round at the start of the name, in any case", () => {
     expect(roundOfName("UAT round 2")).toBe(2)
     expect(roundOfName("  uat ROUND 10 retest")).toBe(10)
@@ -25,7 +32,10 @@ describe("the round a run's name carries", () => {
   })
 
   it("reads no round from any other name", () => {
-    for (const name of ["UAT round 0", "UAT rounds 2", "Pre-UAT round 2", "UAT round 2b", "Round 2", "UAT round", ""]) expect(roundOfName(name)).toBeNull()
+    for (const name of [
+      "UAT round 0", "UAT rounds 2", "Pre-UAT round 2", "UAT round 2b", "Round 2", "UAT round", "",
+      "Round 0: Chrome", "Rounds 2: Chrome", "Round 2b: Chrome", "Round two: Chrome", "Round 2 Chrome", "Pre-round 2: Chrome", "Chrome, Round 2: retest",
+    ]) expect(roundOfName(name)).toBeNull()
   })
 })
 
@@ -71,6 +81,17 @@ describe("rounds by run name", () => {
     expect([...rounds.aside]).toEqual([6])
     expect(rounds.rollUps).toBe(1)
     expect(rounds.outside).toBe(1)
+  })
+
+  it("reads the same rounds from names that start Round, a number and a colon, and sets the round dates aside", () => {
+    const renamed = results.map(r => ({ ...r, runName: (r.runName ?? "").replace(/^uat round (\d+)[ ,]*/i, "Round $1: ") }))
+    expect(renamed.map(r => r.runName)).toContain("Round 1: Chrome")
+    const dates: RoundDates = { timeZone: "UTC", windows: [{ round: 1, first: "2026-12-01", last: "2026-12-10" }] }
+    const byName = planRounds(renamed, points, dates)
+    expect(byName.by).toBe("names")
+    expect(byName.datesAside).toBe(true)
+    expect([...byName.of].sort((a, b) => a[0] - b[0])).toEqual([[1, 1], [2, 1], [3, 2], [4, 2]])
+    expect(byName.outside).toBe(1)
   })
 
   it("gives each round its first and last result and its cases run, passed, failed and blocked", () => {

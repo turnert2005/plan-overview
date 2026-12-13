@@ -53,7 +53,8 @@ describe("the listing", () => {
   // Rounds come from run names, or from dates the plan's owner records in the Discussion, so the listing
   // says how to name a run and the statement says what a round dates entry holds.
   it("says how a team puts runs in rounds, and what a round dates entry holds", () => {
-    expect(listing).toContain('To put a run in a round, start its name with "UAT round" and the round\'s number, such as "UAT round 2".')
+    expect(listing).toContain('To put a run in a round, start its name with "Round", the round\'s number and a colon, such as "Round 2: Chrome pass".')
+    expect(listing).toContain('A name that starts "UAT round" and a number, such as "UAT round 2", counts as well.')
     expect(listing).toContain("When no run's name carries a round, the plan's owner can set each round's first and last day under **Rounds**.")
     const privacy = read("PRIVACY.md")
     expect(privacy).toContain("A round dates entry holds each round's first and last day and the time zone of the plan's owner.")

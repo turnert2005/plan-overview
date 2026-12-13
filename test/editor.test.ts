@@ -360,7 +360,7 @@ describe("the round dates form", () => {
     expect(html).toContain("<h2 id=\"po-editor-title\">Round dates for Checkout release</h2>")
     expect(html).toContain("whole day in America/Chicago, your time zone")
     expect(html).toContain("Only the plan&#39;s owner")
-    expect(html).toContain("only while no run name starts &quot;UAT round&quot; and a number")
+    expect(html).toContain("only while no run name starts with a round, such as &quot;Round 2:&quot; or &quot;UAT round 2&quot;.")
   })
 
   it("says when run names set the dates aside, and when the record holds them in another zone", () => {
