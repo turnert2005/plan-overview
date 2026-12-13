@@ -83,7 +83,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 62 | The case link a Bug's cases fall back to | Default: a link by Tests or Tested By, and never Related. |
 | 63 | A Closed Bug a blocked point waits on | Default: listed, and owned by the point's tester, since only a rerun clears it. |
 | 64 | The export in 2.3.0 | Default: the report and the workbook keep their layout and layout number, so the Rounds section and the new count wait until the toolkit asks for them. |
-| 65 | Round names | Correction of 2026-12-12 from the session that keeps the live plan's records: live runs now start "Round N: ", so that form names a round, and "UAT round N" still does. |
+| 66 | Round names | Correction of 2026-12-12 from the session that keeps the live plan's records: live runs now start "Round N: ", so that form names a round, and "UAT round N" still does. |
 
 Decisions 38 to 41 hold these parts, as Scott chose them on 2026-12-07.
 
@@ -131,7 +131,7 @@ Decisions 45 to 49 hold these parts, as Scott's brief of 2026-12-12 gave them.
 
 Decision 45, rounds:
 
-- A run whose name starts "Round", a number and a colon, or "UAT round" and a number, belongs to that round, as decision 65 corrects.
+- A run whose name starts "Round", a number and a colon, or "UAT round" and a number, belongs to that round, as decision 66 corrects.
 - When no run name carries a round, the plan's owner records round dates as an entry in the Discussion of the plan's work item, as the criteria are.
 - The Rounds section has one row per round, with its dates and its cases run, passed, failed and blocked.
 - Under it, one row per case gives its last outcome in each round and its movement.
@@ -1000,6 +1000,9 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-12 | A listing test checks how to name a run for a round and what a round dates entry holds, and 841 tests pass. |
 | 2026-12-12 | A listing screenshot of Rounds waits on a dev copy in the sandbox, as task 77 rules. |
 | 2026-12-12 | The session that keeps the live plan's records reported that its runs now start "Round N: ", with a few runs that carry no round. |
-| 2026-12-12 | A run name now names its round by "Round", a number and a colon, or by "UAT round" and a number, in any case, as decision 65 rules. |
+| 2026-12-12 | A run name now names its round by "Round", a number and a colon, or by "UAT round" and a number, in any case, as decision 66 rules. |
 | 2026-12-12 | Once any run name carries a round, a run whose name carries none shows as No round, since the round dates are then set aside. |
 | 2026-12-12 | The tests use invented run names in the new form, and 843 tests pass. |
+| 2026-12-12 | Main took decision 65 for dates stored at midnight UTC, so the round names decision is 66, while commit ec65c21 still calls it 65. |
+| 2026-12-12 | On Scott's word dev copy 2.3.0 was published from ec65c21 and shared with the sandbox, and it read back Valid. |
+| 2026-12-12 | Validation took longer than tfx waits, so a check after the publish read the Valid status. |
