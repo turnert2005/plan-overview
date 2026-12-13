@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-10
+lastUpdated: 2026-12-12
 owner: Scott Turner
 ---
 
@@ -63,6 +63,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 42 | The project's retest default | Scott, 2026-12-08, choosing "Recorded, no new scope": a project sets one ready-for-retest state for each plan with no exit criteria of its own, recorded as an entry in the Discussion of a plan's work item, where the latest such entry on any plan of the project decides, with no lock and no new scope. |
 | 43 | Report export | Scott, 2026-12-10, choosing route A: a Word report and an Excel workbook that the page writes with no library, the report laid out by the mechanics of his authoring standard in neutral colors, and his document toolkit rebuilding it from the workbook in his organization's brand and running his gate, while the button that prints the sign-off sheet stays. |
 | 44 | Text from Azure DevOps in a report | Scott, 2026-12-10: every title, name, state and note that Azure DevOps gives counts as verbatim, so no writing rule rewords it and the gate's rules on stranded words and broken tokens pass over it. |
+| 65 | Dates stored at midnight UTC | Scott, 2026-12-12, choosing option A: a Bug or plan date stored at exactly midnight UTC is a date written with no time of day, so the page reads it as the calendar day it names in every zone, which narrows his 2026-12-08 ruling that kept every date in the viewer's zone. |
 
 Decisions 38 to 41 hold these parts, as Scott chose them on 2026-12-07.
 
@@ -266,6 +267,7 @@ Scott's document toolkit rebuilds the report from the workbook in his organizati
   A script or a style that never closes loses only its tag, so the text after it still shows, as text.
   The page reads the description from the plan's work item, which keeps typed angle brackets escaped, so a tag someone typed shows as text.
 - Every day and time on the page is in the viewer's own time zone, as the browser gives it, and names that zone.
+- A Bug or plan date stored at exactly midnight UTC is the exception, read as the calendar day it names in every zone, as decision 65 rules.
 - The trend's days are the days Analytics counts in the organization's time zone, and the trend says so.
 - A read of the whole plan stops only when Azure DevOps has not answered for 60 seconds.
 - Every request waits as long as Azure DevOps asks, and a request it refuses for now goes again up to five times.
@@ -425,6 +427,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Done 2026-12-10 in commits 2b9be38 and 512a77e. |
 | 69 | Give Scott a prompt for the session that keeps his document toolkit, to rebuild the report from the workbook in his organization's brand and run his gate. | Done 2026-12-10 in chat. |
 | 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, Scott's check of the report in Word and of the workbook in Excel, then the public version, each publish on Scott's word. | Open. |
+| 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Open. |
 
 ## After 1.0.0
 
@@ -891,3 +894,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-10 | In Edge 158 InPrivate on dev copy 2.2.0, both buttons downloaded from the hub's frame with no alert, and Edge saved the files to its own download folder. |
 | 2026-12-10 | All four files opened as zips whose parts were well formed and typed, both reports named version 2.2.0, and every workbook heading matched the toolkit prompt. |
 | 2026-12-10 | Scott chose to hold the public 2.2.0 until the toolkit names the facts its report needs from the workbook. |
+| 2026-12-12 | In the sandbox, Bug 53's target of 2026-12-03T00:00:00Z read 12/3/2026 12:00 AM in an unsaved Azure DevOps query, while the dev copy showed it as Wed 12/2 CST. |
+| 2026-12-12 | The sandbox owner's profile reads UTC, and the Agile Bug form has no Target Date box, so the query was the only place Azure DevOps showed that date. |
+| 2026-12-12 | Azure DevOps prints a date in the profile's time zone and the page in the browser's, so a date at midnight UTC can fall on a different day in each. |
+| 2026-12-12 | Scott chose option A, decision 65, over reading every date in the profile's zone or leaving the fix to the toolkit writing its dates at noon UTC. |
+| 2026-12-12 | Tasks 71 to 77 and decisions 45 to 64 belong to the rounds work on its own branch, so this work takes task 78 and decision 65. |
