@@ -23,11 +23,16 @@ function timeOf(when: When): number | null {
   return Number.isNaN(t) || t < EARLIEST ? null : t
 }
 
-// The day a date from Azure DevOps falls on in the viewer's time zone, as yyyy-mm-dd. Azure DevOps
-// gives a date as a time, so the day depends on the zone, and the page names the zone beside it.
+const DAY_MS = 86_400_000
+
+// The day a date from Azure DevOps falls on, as yyyy-mm-dd. Azure DevOps gives a date as a time, so
+// the day depends on the zone, and the page names the zone beside it. A time at exactly midnight UTC
+// is a date written with no time of day, as a bare date from a REST client or a day picked under a UTC
+// profile is kept, so it is the day it names in every zone (decision 65).
 export function dayOf(when: When, timeZone: string): string | null {
   const t = timeOf(when)
-  return t === null ? null : dayIn(t, timeZone)
+  if (t === null) return null
+  return t % DAY_MS === 0 ? new Date(t).toISOString().slice(0, 10) : dayIn(t, timeZone)
 }
 
 // A time as toISOString writes it, so two times compare as strings.

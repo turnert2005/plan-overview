@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-12
+lastUpdated: 2026-12-13
 owner: Scott Turner
 ---
 
@@ -83,6 +83,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 62 | The case link a Bug's cases fall back to | Default: a link by Tests or Tested By, and never Related. |
 | 63 | A Closed Bug a blocked point waits on | Default: listed, and owned by the point's tester, since only a rerun clears it. |
 | 64 | The export in 2.3.0 | Default: the report and the workbook keep their layout and layout number, so the Rounds section and the new count wait until the toolkit asks for them. |
+| 65 | Dates stored at midnight UTC | Scott, 2026-12-12, choosing option A: a Bug or plan date stored at exactly midnight UTC is a date written with no time of day, so the page reads it as the calendar day it names in every zone, which narrows his 2026-12-08 ruling that kept every date in the viewer's zone. |
 | 66 | Round names | Correction of 2026-12-12 from the session that keeps the live plan's records: live runs now start "Round N: ", so that form names a round, and "UAT round N" still does. |
 
 Decisions 38 to 41 hold these parts, as Scott chose them on 2026-12-07.
@@ -334,6 +335,7 @@ Scott's document toolkit rebuilds the report from the workbook in his organizati
   A script or a style that never closes loses only its tag, so the text after it still shows, as text.
   The page reads the description from the plan's work item, which keeps typed angle brackets escaped, so a tag someone typed shows as text.
 - Every day and time on the page is in the viewer's own time zone, as the browser gives it, and names that zone.
+- A Bug or plan date stored at exactly midnight UTC is the exception, read as the calendar day it names in every zone, as decision 65 rules.
 - The trend's days are the days Analytics counts in the organization's time zone, and the trend says so.
 - A read of the whole plan stops only when Azure DevOps has not answered for 60 seconds.
 - Every request waits as long as Azure DevOps asks, and a request it refuses for now goes again up to five times.
@@ -504,6 +506,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 75 | Count a Bug's cases by each point's latest result, with its earlier failures now passing, test-first. | Done 2026-12-12. |
 | 76 | Read what a blocked point waits on from its latest result, test-first. | Done 2026-12-12. |
 | 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on Scott's word, a live check on a sandbox plan with two rounds, then the public version on Scott's word. | Open. |
+| 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-12 in code, with its live check waiting for the dev copy that follows the rounds merge. |
 
 ## After 1.0.0
 
@@ -1006,3 +1009,16 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-12 | Main took decision 65 for dates stored at midnight UTC, so the round names decision is 66, while commit ec65c21 still calls it 65. |
 | 2026-12-12 | On Scott's word dev copy 2.3.0 was published from ec65c21 and shared with the sandbox, and it read back Valid. |
 | 2026-12-12 | Validation took longer than tfx waits, so a check after the publish read the Valid status. |
+| 2026-12-12 | In the sandbox, Bug 53's target of 2026-12-03T00:00:00Z read 12/3/2026 12:00 AM in an unsaved Azure DevOps query, while the dev copy showed it as Wed 12/2 CST. |
+| 2026-12-12 | The sandbox owner's profile reads UTC, and the Agile Bug form has no Target Date box, so the query was the only place Azure DevOps showed that date. |
+| 2026-12-12 | Azure DevOps prints a date in the profile's time zone and the page in the browser's, so a date at midnight UTC can fall on a different day in each. |
+| 2026-12-12 | Scott chose option A, decision 65, over reading every date in the profile's zone. |
+| 2026-12-12 | The toolkit's session reports that Scott also approved its writing Bug dates at noon UTC, so decision 65 covers midnight values written before that or by other clients. |
+| 2026-12-12 | Tasks 71 to 77 and decisions 45 to 64 belong to the rounds work on its own branch, so this work takes task 78 and decision 65. |
+| 2026-12-12 | Task 78 is built: a date at exactly midnight UTC is the day it names in every zone, and a time a millisecond either side is still read in the viewer's zone. |
+| 2026-12-13 | Dev copy 2.3.0 in the sandbox came from the rounds branch, so a dev copy from main would replace it with a build that lacks the rounds work. |
+| 2026-12-13 | Scott ruled that task 78's live check waits until the rounds branch and main are merged, then runs on one dev copy that carries both. |
+| 2026-12-13 | On Scott's word main at 952abaa was merged into the rounds branch, with no push, so one dev copy can carry both. |
+| 2026-12-13 | Only this plan conflicted, and each side's decisions, tasks and progress rows were kept. |
+| 2026-12-13 | Decision 49 kept the rounds work from changing date display, and decision 65, a later ruling, alone changes how a date at midnight UTC reads. |
+| 2026-12-13 | After the merge, 853 tests pass, and the type check and the build are clean. |

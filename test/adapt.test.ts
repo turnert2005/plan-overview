@@ -34,11 +34,21 @@ describe("dates", () => {
     ["2026-12-20T06:00:00Z", "America/Chicago", "2026-12-20"],
     ["2026-12-20T05:59:59Z", "America/Chicago", "2026-12-19"],
     ["2026-07-04T05:00:00Z", "America/Chicago", "2026-07-04"],
-    // Midnight in UTC is still the evening before west of it.
+    // Exactly midnight UTC is a date written with no time of day, as a bare date from a REST client or
+    // a day picked under a UTC profile is kept, so it is the day it names in every zone (decision 65).
     ["2026-12-20T00:00:00Z", "UTC", "2026-12-20"],
-    ["2026-12-20T00:00:00Z", "America/Chicago", "2026-12-19"],
-    ["2026-12-20T00:00:00Z", "Pacific/Pago_Pago", "2026-12-19"],
+    ["2026-12-20T00:00:00Z", "America/Chicago", "2026-12-20"],
+    ["2026-12-20T00:00:00Z", "Pacific/Pago_Pago", "2026-12-20"],
+    ["2026-12-20T00:00:00Z", "Etc/GMT+12", "2026-12-20"],
     ["2026-12-20T00:00:00Z", "Pacific/Kiritimati", "2026-12-20"],
+    ["2026-12-20T00:00:00.000Z", "America/Chicago", "2026-12-20"],
+    ["2026-12-20T00:00:00+00:00", "America/Chicago", "2026-12-20"],
+    ["2026-12-20", "America/Chicago", "2026-12-20"],
+    // A moment either side of midnight UTC is a time again, read in the viewer's zone.
+    ["2026-12-20T00:00:00.001Z", "America/Chicago", "2026-12-19"],
+    ["2026-12-20T00:00:01Z", "America/Chicago", "2026-12-19"],
+    ["2026-12-19T23:59:59.999Z", "America/Chicago", "2026-12-19"],
+    ["2026-12-20T00:00:01Z", "Pacific/Kiritimati", "2026-12-20"],
     // The first and last minutes of a day 12 hours behind UTC, 14 hours ahead and half an hour off.
     ["2026-12-20T11:59:00Z", "Etc/GMT+12", "2026-12-19"],
     ["2026-12-20T12:00:00Z", "Etc/GMT+12", "2026-12-20"],
@@ -117,6 +127,13 @@ describe("the plan and the picker", () => {
     const plan = { id: 119, name: "Large plan", startDate: "2026-12-14T18:00:00Z", endDate: "2026-12-20T18:00:00Z" }
     expect(planInfoOf(plan, "America/Chicago")).toMatchObject({ startDate: "2026-12-14", endDate: "2026-12-20" })
     expect(planInfoOf(plan, "Pacific/Auckland")).toMatchObject({ startDate: "2026-12-15", endDate: "2026-12-21" })
+  })
+
+  it("reads a plan date stored at exactly midnight UTC as the day it names in every zone", () => {
+    const plan = { id: 120, name: "Dated plan", startDate: "2026-12-14T00:00:00Z", endDate: new Date("2026-12-20T00:00:00Z") }
+    for (const zone of ["America/Chicago", "UTC", "Pacific/Auckland", "Etc/GMT+12"]) {
+      expect(planInfoOf(plan, zone)).toMatchObject({ startDate: "2026-12-14", endDate: "2026-12-20" })
+    }
   })
 
   it("offers every plan, the active ones first, each by name, and opens the active plan changed last", () => {
@@ -352,6 +369,21 @@ describe("Bugs", () => {
     const read = (timeZone: string) => bugsOf(items, new Set(["Bug"]), new Map(), new Map(), [results([83], 101)], new Map(), timeZone)[0].targetDate
     expect(read("America/Chicago")).toBe("2026-12-20")
     expect(read("Pacific/Auckland")).toBe("2026-12-21")
+  })
+
+  it("reads a target or due date stored at exactly midnight UTC as the day it names in every zone", () => {
+    // A bare date written through REST is kept at midnight UTC and named a day early west of UTC until
+    // decision 65, while a time a second later is still read in the viewer's zone.
+    const bug = (id: number, field: string, when: string) => ({ id, fields: { "System.WorkItemType": "Bug", "System.Title": "Bug", "System.State": "Active", [field]: when } })
+    const items = [
+      bug(301, "Microsoft.VSTS.Scheduling.TargetDate", "2026-12-11T00:00:00Z"),
+      bug(302, "Microsoft.VSTS.Scheduling.DueDate", "2026-12-11T00:00:00Z"),
+      bug(303, "Microsoft.VSTS.Scheduling.TargetDate", "2026-12-11T00:00:01Z"),
+    ]
+    const read = (timeZone: string) => bugsOf(items, new Set(["Bug"]), new Map(), new Map(), [results([301, 302, 303], 101)], new Map(), timeZone).map(b => b.targetDate)
+    expect(read("America/Chicago")).toEqual(["2026-12-11", "2026-12-11", "2026-12-10"])
+    expect(read("Pacific/Auckland")).toEqual(["2026-12-11", "2026-12-11", "2026-12-11"])
+    expect(read("UTC")).toEqual(["2026-12-11", "2026-12-11", "2026-12-11"])
   })
 
   it("puts the state of a Bug from another project in the category that project gives it", () => {
