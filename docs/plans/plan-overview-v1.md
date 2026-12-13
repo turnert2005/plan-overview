@@ -265,7 +265,7 @@ Scott's document toolkit rebuilds the report from the workbook in his organizati
 - Text from Azure DevOps goes in exactly as Azure DevOps gives it, with each run of carriage returns made one line break, so the toolkit can prove the report's verbatim text against it.
 - Each work item's title links to the item in Azure DevOps, and its id stays a number.
 - Each sheet has a frozen header row, each sheet but Summary has a filter, and the workbook leaves out the sheet of a section the plan does not show.
-- Each date is an Excel date in the viewer's time zone, as rule 136 says.
+- Each date is an Excel date in the viewer's time zone, as rule 136 says, except that a Bug or plan date stored at exactly midnight UTC is the day it names, as decision 65 rules.
 - A date Excel cannot hold stays as the text Azure DevOps gave, so a bad date cannot stop the export.
 - The toolkit reads the sheet names and column headings, so the layout number on the Summary sheet changes whenever they do.
 - The page writes the file itself with no library, and neither download needs a new scope.
