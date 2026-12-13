@@ -506,7 +506,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 75 | Count a Bug's cases by each point's latest result, with its earlier failures now passing, test-first. | Done 2026-12-12. |
 | 76 | Read what a blocked point waits on from its latest result, test-first. | Done 2026-12-12. |
 | 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on Scott's word, a live check on a sandbox plan with two rounds, then the public version on Scott's word. | Open. |
-| 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-12 in code, with its live check waiting for the dev copy that follows the rounds merge. |
+| 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
 
 ## After 1.0.0
 
@@ -1022,3 +1022,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-13 | Only this plan conflicted, and each side's decisions, tasks and progress rows were kept. |
 | 2026-12-13 | Decision 49 kept the rounds work from changing date display, and decision 65, a later ruling, alone changes how a date at midnight UTC reads. |
 | 2026-12-13 | After the merge, 853 tests pass, and the type check and the build are clean. |
+| 2026-12-13 | Main moved to the merge by fast-forward, as Scott chose, after the type check, 853 of 853 tests and the build passed on that commit in a separate copy. |
+| 2026-12-13 | Dev copy 2.3.1 went to the sandbox from main at 7cc8886 on Scott's word, and the Marketplace read it back as valid. |
+| 2026-12-13 | On dev copy 2.3.1, in a browser set to America/Chicago, Bug 53 on plan 45 reads target Thu 12/3 CST, where the dev copy read Wed 12/2 CST on 2026-12-12. |
