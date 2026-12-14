@@ -85,6 +85,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 64 | The export in 2.3.0 | Default: the report and the workbook keep their layout and layout number, so the Rounds section and the new count wait until the toolkit asks for them. |
 | 65 | Dates stored at midnight UTC | My ruling, 2026-12-12, choosing option A: a Bug or plan date stored at exactly midnight UTC is a date written with no time of day, so the page reads it as the calendar day it names in every zone, which narrows my 2026-12-08 ruling that kept every date in the viewer's zone. |
 | 66 | Round names | Correction of 2026-12-12 from the session that keeps the live plan's records: live runs now start "Round N: ", so that form names a round, and "UAT round N" still does. |
+| 67 | The next public release | My ruling, 2026-12-13: one public release, 2.3.0, from main carries the export, the rounds work and task 78, and it lifts my 2026-12-10 hold on the export, since the workbook's layout number lets the toolkit's later facts come in a later version. |
 
 Decisions 38 to 41 hold these parts, as I chose them on 2026-12-07.
 
@@ -498,14 +499,14 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 67 | Add the two buttons beside Refresh, with the downloads and their file names, test-first. | Done 2026-12-10 in commit 635023e. |
 | 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Done 2026-12-10 in commits 2b9be38 and 512a77e. |
 | 69 | Give me a prompt for the session that keeps my document toolkit, to rebuild the report from the workbook in my organization's brand and run my gate. | Done 2026-12-10 in chat. |
-| 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, my check of the report in Word and of the workbook in Excel, then the public version, each publish on my word. | Open. |
+| 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, my check of the report in Word and of the workbook in Excel, then the public version, each publish on my word. | Open, and it ships in the public 2.3.0 with task 77, as decision 67 rules, once I check the report in Word and the workbook in Excel. |
 | 71 | Plan rounds, each case's results, a Bug's cases and the blocked list, as decisions 45 to 64 rule. | Done 2026-12-12. |
 | 72 | Group runs into rounds by name or by the owner's round dates, and draw the Rounds section and the current round in the Summary, test-first. | Done 2026-12-12, and task 73 records the round dates it reads. |
 | 73 | Record round dates as an entry in the Discussion of the plan's work item, with a form only the plan's owner sees, test-first. | Done 2026-12-12. |
 | 74 | Split each case's runs by round, and open a case's row to list each of its results, test-first. | Done 2026-12-12. |
 | 75 | Count a Bug's cases by each point's latest result, with its earlier failures now passing, test-first. | Done 2026-12-12. |
 | 76 | Read what a blocked point waits on from its latest result, test-first. | Done 2026-12-12. |
-| 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Open. |
+| 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Open, with its live check passed on dev copy 2.3.1 on 2026-12-13, and the public version waiting on my word. |
 | 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
 
 ## After 1.0.0
@@ -528,7 +529,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 - How long a plan with many runs takes to load, since each run's results are a separate read.
 - Who may write the extension's data storage in an organization, which Microsoft does not document.
 - Whether printing from inside the hub's frame prints only the page, or the Azure DevOps frame around it as well.
-- Whether a plan owner's account id matches the account id Azure DevOps writes on that owner's comments.
 - Whether the read of a run's results gives each result's tester and last updater.
 
 ## Progress notes
@@ -1025,3 +1025,24 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-13 | Main moved to the merge by fast-forward, as I chose, after the type check, 853 of 853 tests and the build passed on that commit in a separate copy. |
 | 2026-12-13 | Dev copy 2.3.1 went to the sandbox from main at 7cc8886 on my word, and the Marketplace read it back as valid. |
 | 2026-12-13 | On dev copy 2.3.1, in a browser set to America/Chicago, Bug 53 on plan 45 reads target Thu 12/3 CST, where the dev copy read Wed 12/2 CST on 2026-12-12. |
+| 2026-12-13 | I chose one public release, 2.3.0, from main, to carry the export, the rounds work and task 78, as decision 67 rules. |
+| 2026-12-13 | Public 2.1.0 reads a date stored at midnight UTC as the day before for a viewer west of UTC, so the date fix goes out in the next public release. |
+| 2026-12-13 | I lifted my 2026-12-10 hold on the export, since the layout number on the workbook's Summary sheet lets the toolkit's later facts come in a later version. |
+| 2026-12-13 | On my word, both downloads ran again on plan 45 in a throwaway Chrome window on dev copy 2.3.1, with no alert and no failure. |
+| 2026-12-13 | Both files opened as zips whose parts were well formed, the report named version 2.3.1 and held no Rounds section, and the workbook held 11 sheets. |
+| 2026-12-13 | The workbook gives Bug 53 a target of 3 December 2026, so decision 65 reaches the workbook as well as the page. |
+| 2026-12-13 | On my word, the live check of the rounds work ran on dev copy 2.3.1 and passed on sandbox plans 119 and 45. |
+| 2026-12-13 | For the check I renamed run 28 of plan 119 from "RV scale run 1" to "Round 1: RV scale run 1". |
+| 2026-12-13 | For the check I renamed run 108 of plan 119 from "RV scale run 41 rerun" to "Round 2: RV scale run 41 rerun". |
+| 2026-12-13 | For the check I saved one round dates entry on plan 45 through the owner's form, comment 6757135, with round 1 on 2026-12-04 and round 2 on 2026-12-06. |
+| 2026-12-13 | Comment 6757135 carries the plan owner's account id, and the page read its round dates back after a reload, so the owner's id matches the id on the owner's comments. |
+| 2026-12-13 | Rounds came from run names on plan 119 and from the owner's dates on plan 45, and each plan's band named its current round, Round 2 on Sun 12/6 CST. |
+| 2026-12-13 | Run 4 of plan 45, whose results came at 9:18 PM on Friday in Chicago and on Saturday in UTC, fell in round 1 of Fri 12/4 and read Fri 12/4. |
+| 2026-12-13 | Run 8 of plan 45 was set aside as a roll-up, and case 31's opened row said it left out 2 roll-up results. |
+| 2026-12-13 | Case 132 of plan 119 read Fixed, and its Runs cell read 0 of 3 runs passed in Round 1 and 3 of 3 in Round 2. |
+| 2026-12-13 | Bugs 637 and 638 counted their cases by latest result, and each showed 1 case that failed in an earlier round and passes now. |
+| 2026-12-13 | Blocked cases named what they wait on from their latest result, such as Bug 59 for case 35 of plan 45 and a note for case 34. |
+| 2026-12-13 | An opened case row listed each result's round, run, date, outcome, who decided it, Bugs and files. |
+| 2026-12-13 | Focus stayed on a case's button through two presses of Enter, which opened its row and closed it. |
+| 2026-12-13 | The check did not reach a file count above 0, a file read that fails, or the view of a viewer who does not own the plan, since no sandbox result has files and the sandbox has one account. |
+| 2026-12-13 | Runs 28 and 108 keep their round names until I decide whether the listing screenshot of Rounds comes from plan 119. |
