@@ -86,6 +86,12 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 65 | Dates stored at midnight UTC | My ruling, 2026-12-12, choosing option A: a Bug or plan date stored at exactly midnight UTC is a date written with no time of day, so the page reads it as the calendar day it names in every zone, which narrows my 2026-12-08 ruling that kept every date in the viewer's zone. |
 | 66 | Round names | Correction of 2026-12-12 from the session that keeps the live plan's records: live runs now start "Round N: ", so that form names a round, and "UAT round N" still does. |
 | 67 | The next public release | My ruling, 2026-12-13: one public release, 2.3.0, from main carries the export, the rounds work and task 78, and it lifts my 2026-12-10 hold on the export, since the workbook's layout number lets the toolkit's later facts come in a later version. |
+| 89 | A table wider than the page | My ruling, 2026-12-13: a long title from Azure DevOps wraps before a heading does, since my standard counts a wrapped heading as a fault, which reverses the order the Export section first set. |
+| 90 | Digits in sentences | My ruling, 2026-12-13: a sentence keeps its digits even when one starts it, as in "4 Bugs hold the go-live.", since each is a count in a data report. |
+| 91 | Layout 2 | My ruling, 2026-12-13: both files write "ID" for "id", "As of" for "Read", "Changes since" for "Since" and "Parent ID" for "Under", so the workbook's layout number goes to 2 in 2.3.0, which narrows decision 64, since the Rounds section and the new count still wait for the toolkit. |
+| 92 | The workbook's look | My ruling, 2026-12-13: the workbook sets its headings as the report does, sets the Summary's values at the left and prints each sheet landscape, one page wide, with no name or heading changed. |
+| 93 | The report's type | My ruling, 2026-12-13: text from Azure DevOps in a table or the cover's block is 9 point Consolas, like the table text beside it, and a time, day or count in the report's own words holds together with no-break spaces. |
+| 94 | The lines that open tables | Default: each line that opens a table in the report is a complete sentence, and the page keeps its own lines, since the fixes I approved cover only the report's copy. |
 
 Decisions 38 to 41 hold these parts, as I chose them on 2026-12-07.
 
@@ -232,14 +238,19 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 - The report opens with the verdict, each exit criterion and what is needed, then gives the sections in the page's order.
 - Each heading keeps with the text after it, and Heading 1 to 3 give Word's navigation pane and the PDF's bookmarks.
 - Each table has horizontal rules only, a header row that repeats, right aligned numbers and columns sized to their content.
-- A table wider than the page puts its headings on two lines before any cell wraps, and a number never wraps.
+- A table wider than the page first wraps its widest text onto two lines, never inside a word, before any heading goes onto two lines, as decision 89 rules.
+- When that is still too wide, the headings that need it go onto two lines, then text wraps down to its longest word, and a number wraps only when every column must shrink.
 - A part from one Heading 1 to the next turns the page landscape when a line of its table would still wrap onto three lines upright, as my standard says.
 - The next part that fits upright turns the page back, and the running header, page number and margins carry through each turn.
 - No table should cross a page, so each table holds together, and a list too tall for one page splits into sub-tables of about even height, by suite where it can, each with its own header.
 - Text from Azure DevOps, such as a title, a name, a state or a note, is verbatim by decision 44.
-- Each piece of it sits in its own paragraph or cell in the Verbatim style, in Consolas, exactly as Azure DevOps gives it.
+- Each piece of it sits in its own paragraph or cell in Consolas, exactly as Azure DevOps gives it.
+- A paragraph sets it in the Verbatim style, and a table or the cover's block sets it in the Table Verbatim style at 9 point, as decision 93 rules.
 - Where a sentence on the page holds such text, the report ends its own sentence with a colon and gives the text below it, as in "A Bug is ready for a retest in this state:".
 - The page's own words follow this repository's writing rules, with no em or en dash, one sentence per table cell and no contraction.
+- Each line that opens a table in the report is a complete sentence, as decision 94 rules, and a sentence keeps its digits, as decision 90 rules.
+- A time, a day or a count in the report's own words holds together with no-break spaces, so "Wed 12/2, 5:05 PM CST" breaks only after its comma.
+- Text from Azure DevOps never takes a no-break space, so it stays exactly as Azure DevOps gives it.
 - The trend shows as a table of days, with no chart.
 - The report lists every row of each list where the page shows the first few, except the cases, where it lists those not yet passed and the workbook lists them all.
 - The plan's description stays out of both files, since it can hold any formatting.
@@ -264,11 +275,15 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 
 - Each cell holds text, a number or a date and never a formula, so a title that starts with an equals sign stays text.
 - Text from Azure DevOps goes in exactly as Azure DevOps gives it, with each run of carriage returns made one line break, so the toolkit can prove the report's verbatim text against it.
-- Each work item's title links to the item in Azure DevOps, and its id stays a number.
+- Each work item's title links to the item in Azure DevOps, and its ID stays a number.
+- A Bug's Parent ID is a number that links to its parent in Azure DevOps.
 - Each sheet has a frozen header row, each sheet but Summary has a filter, and the workbook leaves out the sheet of a section the plan does not show.
+- Each header row is bold on a light gray fill over a dark gray rule, as the report sets its headings, as decision 92 rules.
+- The Summary sets each value at the left and shows no gridlines, and each sheet prints landscape, one page wide, with its header row on each page.
 - Each date is an Excel date in the viewer's time zone, as rule 136 says, except that a Bug or plan date stored at exactly midnight UTC is the day it names, as decision 65 rules.
 - A date Excel cannot hold stays as the text Azure DevOps gave, so a bad date cannot stop the export.
 - The toolkit reads the sheet names and column headings, so the layout number on the Summary sheet changes whenever they do.
+- Layout 2, from 2.3.0, carries the names decision 91 gives.
 - The page writes the file itself with no library, and neither download needs a new scope.
 - A file that leaves Azure DevOps holds the names of testers and of those who signed off, and the listing says that its permissions no longer guard it.
 
@@ -508,6 +523,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 76 | Read what a blocked point waits on from its latest result, test-first. | Done 2026-12-12. |
 | 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Open, with its live check passed on dev copy 2.3.1 on 2026-12-13, and the public version waiting on my word. |
 | 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
+| 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | In progress: the code is done in commits 14d0e51, 37d3933, 9d540a3 and d037be9, and my check of both files in Word and Excel comes next. |
 
 ## After 1.0.0
 
@@ -1051,3 +1067,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-13 | The listing's Rounds screenshot came from plan 119 in that window, at 1,180 px in the dark theme, with the save of the view blocked. |
 | 2026-12-13 | Runs 28 and 108 keep their round names, since the listing's Rounds screenshot comes from plan 119. |
 | 2026-12-13 | A file read that fails and the view of a viewer who does not own the plan still rest on their unit tests. |
+| 2026-12-13 | Decisions 68 to 88 and tasks 79 to 84 are in the 2.4.0 plan on its own branch, so the rows here go on from decision 89 and task 85. |
+| 2026-12-13 | I approved every fix to the words and layout of both files for 2.3.0, as decisions 89 to 94 rule. |
+| 2026-12-13 | A sample of both files opened in Word and Excel on my desktop, Excel logged no repair, and each time in the report's 7 pages broke only after its comma. |
