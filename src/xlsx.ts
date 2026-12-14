@@ -20,6 +20,8 @@ export interface Column {
   heading: string
   // Width in characters; left out, the column fits its longest line.
   width?: number
+  // "left" sets a number, percent, day or time at the left, as text sits; left out, Excel aligns it.
+  align?: "left"
 }
 
 export interface Sheet {
@@ -28,6 +30,8 @@ export interface Sheet {
   rows: Cell[][]
   // A filter on the heading row; on unless set false.
   filter?: boolean
+  // Gridlines on screen; on unless set false.
+  gridlines?: boolean
 }
 
 export interface WorkbookProps {
@@ -38,7 +42,13 @@ export interface WorkbookProps {
 const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 
 // The cell styles in styles.xml, by their index.
-const STYLE = { header: 1, day: 2, time: 3, percent: 4, link: 5, wrap: 6 }
+const STYLE = { plain: 0, header: 1, day: 2, time: 3, percent: 4, link: 5, wrap: 6 }
+
+// The style of a number, day, time or percent set at the left, by the style it takes otherwise.
+const LEFT: Record<number, number> = { [STYLE.plain]: 7, [STYLE.day]: 8, [STYLE.time]: 9, [STYLE.percent]: 10 }
+
+// The width the filter button takes beside a heading, in characters.
+const FILTER_BUTTON = 2
 
 const CELL_LIMIT = 32767
 const MIN_WIDTH = 8
@@ -109,6 +119,8 @@ function contentTypes(count: number): string {
   )
 }
 
+// The workbook, with a filter range for each sheet with a filter, and each sheet's heading row
+// printed at the top of every page.
 function book(sheets: readonly Sheet[]): string {
   const filters = sheets
     .map((sheet, i) => ({ sheet, i }))
@@ -117,11 +129,12 @@ function book(sheets: readonly Sheet[]): string {
       const range = `$A$1:$${column(sheet.columns.length - 1)}$${sheet.rows.length + 1}`
       return `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${escape(`'${sheet.name}'!${range}`)}</definedName>`
     })
+  const titles = sheets.map((sheet, i) => `<definedName name="_xlnm.Print_Titles" localSheetId="${i}">${escape(`'${sheet.name}'!$1:$1`)}</definedName>`)
   return (
     `<workbook xmlns="${MAIN}" xmlns:r="${REL}">` +
     `<bookViews><workbookView activeTab="0"/></bookViews>` +
     `<sheets>${sheets.map((s, i) => `<sheet name="${escape(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>` +
-    (filters.length > 0 ? `<definedNames>${filters.join("")}</definedNames>` : "") +
+    `<definedNames>${filters.join("")}${titles.join("")}</definedNames>` +
     `</workbook>`
   )
 }
@@ -143,20 +156,21 @@ function worksheet(sheet: Sheet, selected: boolean): { xml: string; links: strin
         links.push(link.url)
         anchors.push(`<hyperlink ref="${ref}" r:id="rId${links.length}"/>`)
       }
-      return write(ref, cell)
+      return write(ref, cell, sheet.columns[i].align === "left")
     })
     rows.push(`<row r="${at}">${out.join("")}</row>`)
   })
   const last = `${column(width - 1)}${sheet.rows.length + 1}`
   const widths = sheet.columns.map((c, i) => {
-    let longest = lengthOf(c.heading)
+    let longest = lengthOf(c.heading) + (sheet.filter !== false ? FILTER_BUTTON : 0)
     for (const row of sheet.rows) longest = Math.max(longest, lengthOf(row[i] ?? null))
     const w = c.width ?? Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, longest + 2))
     return `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`
   })
   const xml =
     `<worksheet xmlns="${MAIN}" xmlns:r="${REL}">` +
-    `<sheetViews><sheetView${selected ? ' tabSelected="1"' : ""} workbookViewId="0">` +
+    `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>` +
+    `<sheetViews><sheetView${sheet.gridlines === false ? ' showGridLines="0"' : ""}${selected ? ' tabSelected="1"' : ""} workbookViewId="0">` +
     `<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>` +
     `<selection pane="bottomLeft" activeCell="A2" sqref="A2"/>` +
     `</sheetView></sheetViews>` +
@@ -165,6 +179,7 @@ function worksheet(sheet: Sheet, selected: boolean): { xml: string; links: strin
     (sheet.filter !== false ? `<autoFilter ref="A1:${last}"/>` : "") +
     (anchors.length > 0 ? `<hyperlinks>${anchors.join("")}</hyperlinks>` : "") +
     `<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>` +
+    `<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>` +
     `</worksheet>`
   return { xml, links }
 }
@@ -174,19 +189,23 @@ function linkOf(cell: Cell): { text: string; url: string } | null {
   return cell !== null && typeof cell === "object" && "url" in cell && /^https:\/\//i.test(cell.url) ? cell : null
 }
 
-function write(ref: string, cell: Cell): string {
+function write(ref: string, cell: Cell, left: boolean): string {
   if (cell === null) return ""
   if (typeof cell === "string") {
     const text = clean(cell)
     return inline(ref, text, text.includes("\n") ? STYLE.wrap : 0)
   }
-  if (typeof cell === "number") return Number.isFinite(cell) ? `<c r="${ref}"><v>${cell}</v></c>` : ""
-  if ("percent" in cell) return Number.isFinite(cell.percent) ? `<c r="${ref}" s="${STYLE.percent}"><v>${cell.percent / 100}</v></c>` : ""
-  if ("day" in cell) return `<c r="${ref}" s="${STYLE.day}"><v>${serial(cell.day, null)}</v></c>`
+  const value = (style: number, v: number) => {
+    const s = left ? LEFT[style] : style
+    return `<c r="${ref}"${s ? ` s="${s}"` : ""}><v>${v}</v></c>`
+  }
+  if (typeof cell === "number") return Number.isFinite(cell) ? value(STYLE.plain, cell) : ""
+  if ("percent" in cell) return Number.isFinite(cell.percent) ? value(STYLE.percent, cell.percent / 100) : ""
+  if ("day" in cell) return value(STYLE.day, serial(cell.day, null))
   if ("time" in cell) {
     const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(cell.time)
     if (!match) throw new Error(`Not a wall time in full: "${cell.time}".`)
-    return `<c r="${ref}" s="${STYLE.time}"><v>${serial(match[1], [Number(match[2]), Number(match[3])])}</v></c>`
+    return value(STYLE.time, serial(match[1], [Number(match[2]), Number(match[3])]))
   }
   const text = clean(cell.text)
   return inline(ref, text, linkOf(cell) ? STYLE.link : text.includes("\n") ? STYLE.wrap : 0)
@@ -261,24 +280,36 @@ function column(index: number): string {
 
 const FONT = '<sz val="10"/><name val="Arial"/><family val="2"/>'
 const TOP = '<alignment vertical="top"/>'
-const xf = (numFmt: number, font: number, inner = TOP) =>
-  `<xf numFmtId="${numFmt}" fontId="${font}" fillId="0" borderId="0" xfId="0"${numFmt ? ' applyNumberFormat="1"' : ""}${font ? ' applyFont="1"' : ""} applyAlignment="1">${inner}</xf>`
+const LEFT_TOP = '<alignment horizontal="left" vertical="top"/>'
+const xf = (numFmt: number, font: number, inner = TOP, fill = 0, border = 0) =>
+  `<xf numFmtId="${numFmt}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0"` +
+  `${numFmt ? ' applyNumberFormat="1"' : ""}${font ? ' applyFont="1"' : ""}${fill ? ' applyFill="1"' : ""}${border ? ' applyBorder="1"' : ""} applyAlignment="1">${inner}</xf>`
+
+// The heading row: bold on a light gray fill over a rule in dark gray, as the report sets its headings.
+const HEADER_FILL = 2
+const HEADER_RULE = 1
 
 const STYLES =
   `<styleSheet xmlns="${MAIN}">` +
   `<numFmts count="2"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/><numFmt numFmtId="165" formatCode="yyyy-mm-dd hh:mm"/></numFmts>` +
   `<fonts count="3"><font>${FONT}</font><font><b/>${FONT}</font><font><u/><color rgb="FF0563C1"/>${FONT}</font></fonts>` +
-  `<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>` +
-  `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>` +
+  `<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>` +
+  `<fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill></fills>` +
+  `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>` +
+  `<border><left/><right/><top/><bottom style="medium"><color rgb="FF404040"/></bottom><diagonal/></border></borders>` +
   `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
-  `<cellXfs count="7">` +
+  `<cellXfs count="11">` +
   xf(0, 0) +
-  xf(0, 1) +
+  xf(0, 1, TOP, HEADER_FILL, HEADER_RULE) +
   xf(164, 0) +
   xf(165, 0) +
   xf(9, 0) +
   xf(0, 2) +
   xf(0, 0, '<alignment vertical="top" wrapText="1"/>') +
+  xf(0, 0, LEFT_TOP) +
+  xf(164, 0, LEFT_TOP) +
+  xf(165, 0, LEFT_TOP) +
+  xf(9, 0, LEFT_TOP) +
   `</cellXfs>` +
   `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>` +
   `</styleSheet>`

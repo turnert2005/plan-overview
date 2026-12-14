@@ -70,6 +70,7 @@ export function sheetsOf(o: Overview, v: PageView, version: string): Sheet[] {
 }
 
 // The plan, the verdict, the counts and each exit criterion, the unmet ones first as the page gives them.
+// Every value sits at the left and the sheet shows no gridlines, so it reads as a form.
 function summary(c: Context, version: string): Sheet {
   const { o, v } = c
   const plan = o.facts.plan
@@ -102,7 +103,8 @@ function summary(c: Context, version: string): Sheet {
   }
   row("Extension version", version)
   row("Layout", LAYOUT)
-  return { name: "Summary", columns: columns("Field", "Value", "Rule", "What the plan shows"), rows, filter: false }
+  const [field, value, ...others] = columns("Field", "Value", "Rule", "What the plan shows")
+  return { name: "Summary", columns: [field, { ...value, align: "left" }, ...others], rows, filter: false, gridlines: false }
 }
 
 // Each suite with the suites under it, in the tree's order.

@@ -114,6 +114,14 @@ describe("the layout", () => {
 })
 
 describe("the Summary", () => {
+  it("sets every value at the left and shows no gridlines, so it reads as a form, and every other sheet keeps its gridlines", () => {
+    const all = sheets()
+    const summary = sheet(all, "Summary")
+    expect(summary.columns.map(c => c.align ?? null)).toEqual([null, "left", null, null])
+    expect(summary.gridlines).toBe(false)
+    expect(all.filter(s => s.gridlines === false).map(s => s.name)).toEqual(["Summary"])
+  })
+
   it("names the plan, linked into its project, with its project, organization, dates and state", () => {
     const s = summaryOf(sheets())
     expect(s.get("Plan")).toEqual(inProject("Checkout release", "_testPlans/execute?planId=41"))
