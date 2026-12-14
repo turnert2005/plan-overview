@@ -523,7 +523,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 76 | Read what a blocked point waits on from its latest result, test-first. | Done 2026-12-12. |
 | 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Open, with its live check passed on dev copy 2.3.1 on 2026-12-13, and the public version waiting on my word. |
 | 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
-| 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | In progress: the code is done in commits 14d0e51, 37d3933, 9d540a3 and d037be9, and my check of both files in Word and Excel comes next. |
+| 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
 
 ## After 1.0.0
 
@@ -1070,3 +1070,4 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-13 | Decisions 68 to 88 and tasks 79 to 84 are in the 2.4.0 plan on its own branch, so the rows here go on from decision 89 and task 85. |
 | 2026-12-13 | I approved every fix to the words and layout of both files for 2.3.0, as decisions 89 to 94 rule. |
 | 2026-12-13 | A sample of both files opened in Word and Excel on my desktop, Excel logged no repair, and each time in the report's 7 pages broke only after its comma. |
+| 2026-12-13 | Both sample files passed my check in Word and Excel, and I kept short titles wrapping in the widest upright tables, as decision 89 rules. |
