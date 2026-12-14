@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-13
+lastUpdated: 2026-12-14
 owner: Scott Turner
 ---
 
@@ -514,14 +514,14 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 67 | Add the two buttons beside Refresh, with the downloads and their file names, test-first. | Done 2026-12-10 in commit 635023e. |
 | 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Done 2026-12-10 in commits 2b9be38 and 512a77e. |
 | 69 | Give me a prompt for the session that keeps my document toolkit, to rebuild the report from the workbook in my organization's brand and run my gate. | Done 2026-12-10 in chat. |
-| 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, my check of the report in Word and of the workbook in Excel, then the public version, each publish on my word. | Open, and it ships in the public 2.3.0 with task 77, as decision 67 rules, once I check the report in Word and the workbook in Excel. |
+| 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, my check of the report in Word and of the workbook in Excel, then the public version, each publish on my word. | Done 2026-12-14 in public 2.3.0 with task 77, as decision 67 rules, after both files passed my check in Word and Excel. |
 | 71 | Plan rounds, each case's results, a Bug's cases and the blocked list, as decisions 45 to 64 rule. | Done 2026-12-12. |
 | 72 | Group runs into rounds by name or by the owner's round dates, and draw the Rounds section and the current round in the Summary, test-first. | Done 2026-12-12, and task 73 records the round dates it reads. |
 | 73 | Record round dates as an entry in the Discussion of the plan's work item, with a form only the plan's owner sees, test-first. | Done 2026-12-12. |
 | 74 | Split each case's runs by round, and open a case's row to list each of its results, test-first. | Done 2026-12-12. |
 | 75 | Count a Bug's cases by each point's latest result, with its earlier failures now passing, test-first. | Done 2026-12-12. |
 | 76 | Read what a blocked point waits on from its latest result, test-first. | Done 2026-12-12. |
-| 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Open, with its live check passed on dev copy 2.3.1 on 2026-12-13, and the public version waiting on my word. |
+| 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Done 2026-12-14: on my word public 2.3.0 was published from commit 4ab630c, read back Valid, and passed checkpoints 3 and 4. |
 | 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
 
@@ -1071,3 +1071,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-13 | I approved every fix to the words and layout of both files for 2.3.0, as decisions 89 to 94 rule. |
 | 2026-12-13 | A sample of both files opened in Word and Excel on my desktop, Excel logged no repair, and each time in the report's 7 pages broke only after its comma. |
 | 2026-12-13 | Both sample files passed my check in Word and Excel, and I kept short titles wrapping in the widest upright tables, as decision 89 rules. |
+| 2026-12-14 | Version 2.3.0 changes the code after 2.1.0, so checkpoint 3 takes the hash of hub.js from its own clean build at 4ab630c. |
+| 2026-12-14 | Checkpoint 3 passed in a fresh clone at 4ab630c, where all 873 tests passed, the packaged hub.js matched the clean build, the scopes and the page policy were those of e4fbcc7, and the other eleven files matched the tree. |
+| 2026-12-14 | I said to publish 2.3.0, and the public listing read back Valid at version 2.3.0. |
+| 2026-12-14 | Checkpoint 4 passed, because the package on the Marketplace and the hub.js it serves both match the clean build at 4ab630c. |
+| 2026-12-14 | The date fix of task 78 reached the public listing in 2.3.0. |
