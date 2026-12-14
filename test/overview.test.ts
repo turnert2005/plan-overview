@@ -25,11 +25,12 @@ describe("the overview of the sample plan", () => {
     expect(o.counts).toEqual({ passed: 6, failed: 3, blocked: 3, notRun: 1, notApplicable: 1, total: 14 })
     expect(o.passPercent).toBe(46)
     expect(o.gonogo.verdict).toBe("noGo")
-    expect(o.holding.map(b => b.bug.id)).toEqual([201, 203, 208, 205])
+    expect(o.holding.map(b => b.bug.id)).toEqual([203, 208, 205, 201])
   })
 
   it("ranks every Bug and fills what is needed", () => {
-    expect(o.bugs.map(b => b.bug.id)).toEqual([201, 203, 202, 208, 205, 204])
+    // Bug 201 waits for a retest, so it follows the open Bugs, and the open ones go by priority.
+    expect(o.bugs.map(b => b.bug.id)).toEqual([203, 202, 208, 205, 201, 204])
     // Bug 201 was found on Chrome only, so the blocked Edge point of case 103 neither waits for a
     // retest nor waits on it, and with no comment its tester owns finding out what it waits on.
     expect(o.retest.map(r => [r.caseId, r.configuration])).toEqual([[103, "Chrome"], [109, "Chrome"]])
@@ -38,6 +39,25 @@ describe("the overview of the sample plan", () => {
       [104, "bug", "Developer B"],
       [111, "note", "Tester A"],
     ])
+  })
+
+  it("puts what needs action first in every other list", () => {
+    expect(o.underTest.map(b => b.bug.id)).toEqual([207, 206])
+    expect(o.underTest[0].cases.map(c => c.caseId)).toEqual([111, 106])
+    expect(o.waiting.map(w => [w.caseId, w.outcome])).toEqual([[102, "failed"], [101, "passed"], [110, "passed"]])
+    expect(o.suites.map(s => s.name)).toEqual(["Checkout release", "Payment", "Saved cards", "Sign in"])
+  })
+
+  it("gives the Bugs under test that a failing case tests, and the Bugs a blocked point waits on, in the order of their Bugs sections", () => {
+    const facts = samplePlan()
+    // Both Bugs under test hold at severity 2 and a case with a failed point tests them.
+    const testLinks = new Map([[206, [103]], [207, [103]]])
+    const underTest = facts.underTest.map(b => ({ ...b, severity: 2 }))
+    const linked = overview({ ...facts, testLinks, underTest }, DEFAULT_SETTINGS, SAMPLE_SINCE)
+    expect(linked.linkedToFailing.map(b => b.id)).toEqual([207, 206])
+    const results = facts.results.map(r => (r.pointId === 7 && r.bugIds.length ? { ...r, bugIds: [201, 203] } : r))
+    const blocked = overview({ ...facts, results }, DEFAULT_SETTINGS, SAMPLE_SINCE).blocked.find(b => b.caseId === 104)!
+    expect(blocked.waitsOn.map(w => (w.kind === "bug" ? w.bug.id : w.kind))).toEqual([203, 201])
   })
 
   it("counts the outcomes whose latest result waits for review", () => {
@@ -57,7 +77,7 @@ describe("the overview of the sample plan", () => {
   it("fills since yesterday, builds and configurations", () => {
     expect(o.runsSince).toBe(6)
     expect(o.outcomeChanges.map(c => [c.pointId, c.from, c.to])).toEqual([[3, "passed", "failed"], [7, "notRun", "blocked"], [13, "failed", "passed"], [14, "notRun", "blocked"]])
-    expect(o.bugChanges?.map(c => [c.bug.id, c.from, c.to])).toEqual([[205, null, "New"], [201, "Active", "Resolved"], [203, "New", "Active"]])
+    expect(o.bugChanges?.map(c => [c.bug.id, c.from, c.to])).toEqual([[205, null, "New"], [203, "New", "Active"], [201, "Active", "Resolved"]])
     expect(o.builds.map(b => b.build?.number)).toEqual(["4.2.3", "4.2.2", "4.2.1"])
     expect(o.configurations.map(c => [c.configuration, c.counts.passed, c.counts.total])).toEqual([["Chrome", 4, 11], ["Edge", 2, 3]])
   })

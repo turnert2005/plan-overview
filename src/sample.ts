@@ -97,24 +97,24 @@ const RESULTS: Result[] = [
   ]),
 ]
 
-const bug = (id: number, title: string, severity: number | null, state: string, stateCategory: Bug["stateCategory"], assignee: string | null, targetDate: string | null, caseIds: number[], under: number | null = null): Bug => ({
-  id, title, severity, state, stateCategory, assignedTo: assignee ? { name: assignee } : null, targetDate, caseIds, under,
+const bug = (id: number, title: string, severity: number | null, priority: number | null, state: string, stateCategory: Bug["stateCategory"], assignee: string | null, targetDate: string | null, caseIds: number[], under: number | null = null): Bug => ({
+  id, title, severity, priority, state, stateCategory, assignedTo: assignee ? { name: assignee } : null, targetDate, caseIds, under,
 })
 
 const BUGS: Bug[] = [
-  bug(201, "Card payment declined for a valid card", 2, "Resolved", "Resolved", "Developer A", "2026-12-08", [103, 109]),
-  bug(202, "Password reset email never arrives", 3, "Active", "InProgress", "Developer B", null, [102]),
-  bug(203, "Gift card service times out", 1, "Active", "InProgress", "Developer B", "2026-12-05", [104]),
-  bug(204, "Expired card shows no message", 2, "Closed", "Completed", "Developer A", null, [110]),
-  bug(205, "Saved card list flickers", null, "New", "Proposed", null, null, [107]),
+  bug(201, "Card payment declined for a valid card", 2, 1, "Resolved", "Resolved", "Developer A", "2026-12-08", [103, 109]),
+  bug(202, "Password reset email never arrives", 3, 2, "Active", "InProgress", "Developer B", null, [102]),
+  bug(203, "Gift card service times out", 1, 1, "Active", "InProgress", "Developer B", "2026-12-05", [104]),
+  bug(204, "Expired card shows no message", 2, 2, "Closed", "Completed", "Developer A", null, [110]),
+  bug(205, "Saved card list flickers", null, null, "New", "Proposed", null, null, [107]),
   // Filed under a story linked to the plan, and named by no case or result.
-  bug(208, "Saved card charged twice on retry", 2, "New", "Proposed", "Developer B", null, [], 303),
+  bug(208, "Saved card charged twice on retry", 2, 2, "New", "Proposed", "Developer B", null, [], 303),
 ]
 
 // The Bugs the cases test rather than found: a fix delivered as a Bug, and a defect found in use.
 const UNDER_TEST: Bug[] = [
-  bug(206, "Gift card balance rounds down", 2, "Resolved", "Resolved", "Developer A", "2026-12-04", [104]),
-  bug(207, "Receipt total leaves out the voucher", 3, "Active", "InProgress", "Developer B", null, [106, 111]),
+  bug(206, "Gift card balance rounds down", 2, 2, "Resolved", "Resolved", "Developer A", "2026-12-04", [104]),
+  bug(207, "Receipt total leaves out the voucher", 3, 3, "Active", "InProgress", "Developer B", null, [106, 111]),
 ]
 
 const BEFORE = new Map<number, string>([[201, "Active"], [202, "Active"], [203, "New"], [204, "Closed"], [208, "New"]])

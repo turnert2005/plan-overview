@@ -2,7 +2,7 @@
 // cases, each with who owns the next step. Pure: no SDK, no DOM, no clock.
 
 import { holdsGoLive, isClosed, type Holding } from "./gonogo"
-import { latestResult, pushTo, resultsByPoint, type Bug, type OtherItem, type Outcome, type Person, type Point, type Result } from "./model"
+import { byWorst, latestResult, pushTo, resultsByPoint, WORST_FIRST, type Bug, type OtherItem, type Outcome, type Person, type Point, type Result } from "./model"
 
 export interface BugRow {
   bug: Bug
@@ -63,26 +63,43 @@ function titles(points: readonly Point[]): Map<number, string> {
   return map
 }
 
-// The Bugs by the number of cases they hold failed or blocked, then open before Closed, then by
-// severity with no severity last, then by id. Give it the results that found the Bugs, so each case
-// names its configurations. Given what to count by, a Bug holds the cases whose failed or blocked
-// point's latest result links it, or, when that result links no Bug or there is none, the cases that
-// link it by Tests or Tested By; without it, a Bug holds every failed or blocked case linked to it.
-export function rankBugs(bugs: readonly Bug[], points: readonly Point[], holding: Holding, results: readonly Result[] = [], by?: HeldBy): BugRow[] {
+// The Bugs open first, then those in the plan's ready-for-retest state, then Closed ones, each group
+// by priority with no priority last, then by the cases each holds failed or blocked, most first, then
+// by id. When the plan names no ready-for-retest state, every Bug that is not Closed is open. Give it
+// the results that found the Bugs, so each case names its configurations. Given what to count by, a
+// Bug holds the cases whose failed or blocked point's latest result links it, or, when that result
+// links no Bug or there is none, the cases that link it by Tests or Tested By; without it, a Bug holds
+// every failed or blocked case linked to it.
+export function rankBugs(
+  bugs: readonly Bug[], points: readonly Point[], holding: Holding, results: readonly Result[] = [], by?: HeldBy, readyForRetest = "",
+): BugRow[] {
   const title = titles(points)
+  const order = caseOrder(points)
   const pinned = bugPoints(points, results)
   const held = by ? heldByLatest(points, by) : heldByLinks(bugs, points)
   const earlier = by?.rounds ? earlierPassing(points, by.ran, by.rounds) : new Map<number, number>()
   const rows = bugs.map(bug => ({
     bug,
     holds: holdsGoLive(bug, holding),
-    cases: casesOf(bug.id, bug.caseIds, title, pinned),
+    cases: casesOf(bug.id, bug.caseIds, title, order, pinned),
     held: isClosed(bug) ? 0 : held.get(bug.id)?.size ?? 0,
     earlierPassing: earlier.get(bug.id) ?? 0,
   }))
-  const severity = (b: Bug) => b.severity ?? Number.MAX_SAFE_INTEGER
-  return rows.sort((a, b) =>
-    b.held - a.held || Number(isClosed(a.bug)) - Number(isClosed(b.bug)) || severity(a.bug) - severity(b.bug) || a.bug.id - b.bug.id)
+  const ready = readyForRetest.trim()
+  const group = (b: Bug) => (isClosed(b) ? 2 : ready && sameState(b.state, ready) ? 1 : 0)
+  const priority = (b: Bug) => b.priority ?? Number.MAX_SAFE_INTEGER
+  return rows.sort((a, b) => group(a.bug) - group(b.bug) || priority(a.bug) - priority(b.bug) || b.held - a.held || a.bug.id - b.bug.id)
+}
+
+// Each case's place among the plan's cases: by the worst outcome of its points, then by its first
+// point in the plan's order.
+function caseOrder(points: readonly Point[]): Map<number, number> {
+  const worst = new Map<number, Outcome>()
+  for (const p of points) {
+    const was = worst.get(p.caseId)
+    if (was === undefined || WORST_FIRST.indexOf(p.outcome) < WORST_FIRST.indexOf(was)) worst.set(p.caseId, p.outcome)
+  }
+  return new Map(byWorst([...worst.keys()], id => worst.get(id) ?? "notRun").map((id, i) => [id, i]))
 }
 
 // The failed or blocked cases linked to each Bug, by the Bug's id.
@@ -134,9 +151,11 @@ function earlierPassing(points: readonly Point[], ran: readonly Result[], rounds
   return new Map([...cases].map(([id, ofBug]) => [id, [...ofBug.values()].filter(Boolean).length]))
 }
 
-// Each case with its title and the configurations of the points whose results name the work item.
-function casesOf(id: number, caseIds: readonly number[], title: ReadonlyMap<number, string>, pinned: BugPoints): BugRow["cases"] {
-  return caseIds.map(caseId => ({ caseId, title: title.get(caseId) ?? `Case ${caseId}`, configurations: [...new Set((pinned.get(id)?.get(caseId) ?? []).map(p => p.configuration))] }))
+// Each case with its title and the configurations of the points whose results name the work item, in
+// the order of the plan's cases, with a case outside the plan last.
+function casesOf(id: number, caseIds: readonly number[], title: ReadonlyMap<number, string>, order: ReadonlyMap<number, number>, pinned: BugPoints): BugRow["cases"] {
+  const at = (caseId: number) => order.get(caseId) ?? order.size
+  return [...caseIds].sort((a, b) => at(a) - at(b)).map(caseId => ({ caseId, title: title.get(caseId) ?? `Case ${caseId}`, configurations: [...new Set((pinned.get(id)?.get(caseId) ?? []).map(p => p.configuration))] }))
 }
 
 // A work item a result names outside the Bug category, with its cases as a Bug's row has them.
@@ -145,11 +164,16 @@ export interface OtherRow {
   cases: BugRow["cases"]
 }
 
-// The work items a result names outside the Bug category, in the order given, each with its cases.
+// The work items a result names outside the Bug category, those with the most cases first, then by id,
+// each with its cases. The page knows no state category for their types, so it cannot rank them as
+// Bugs.
 export function otherRows(others: readonly OtherItem[], points: readonly Point[], results: readonly Result[]): OtherRow[] {
   const title = titles(points)
+  const order = caseOrder(points)
   const pinned = bugPoints(points, results)
-  return others.map(item => ({ item, cases: casesOf(item.id, item.caseIds, title, pinned) }))
+  return others
+    .map(item => ({ item, cases: casesOf(item.id, item.caseIds, title, order, pinned) }))
+    .sort((a, b) => b.cases.length - a.cases.length || a.item.id - b.item.id)
 }
 
 export const sameState = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -181,7 +205,8 @@ function isPointsBug(bug: Bug, p: Point, pinned: BugPoints): boolean {
 }
 
 // Each failed or blocked point with a Bug of its own in the ready-for-retest state, owned by the
-// point's tester, in the plan's order.
+// point's tester, the failed points first, then the blocked, each in the plan's order. A point's Bugs
+// keep the order they are given.
 export function retestQueue(points: readonly Point[], bugs: readonly Bug[], readyForRetest: string, results: readonly Result[]): RetestRow[] {
   if (!readyForRetest.trim()) return []
   const pinned = bugPoints(points, results)
@@ -190,7 +215,7 @@ export function retestQueue(points: readonly Point[], bugs: readonly Bug[], read
     const ready = bugs.filter(b => sameState(b.state, readyForRetest) && isPointsBug(b, p, pinned))
     if (ready.length) rows.push({ caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, outcome: p.outcome, ...(p.outcomeName ? { outcomeName: p.outcomeName } : {}), bugs: ready, owner: p.tester })
   }
-  return rows
+  return byWorst(rows, r => r.outcome)
 }
 
 // Why the retest queue stays empty whatever the Bugs do, or null: the plan names no ready-for-retest
@@ -205,11 +230,11 @@ export function retestProblem(readyForRetest: string, bugStates: readonly string
 }
 
 // The Bugs the plan tests that would hold the go-live, each linked by Tests or Tested By to a case with
-// a failed point, in id order. No result of this plan is associated with them, so the verdict leaves
+// a failed point, in the order they are given. No result of this plan is associated with them, so the verdict leaves
 // them out, and the band warns of them. A case that only relates to a Bug does not say it tests it.
 export function linkedToFailing(underTest: readonly Bug[], points: readonly Point[], testLinks: ReadonlyMap<number, readonly number[]>, holding: Holding): Bug[] {
   const failing = new Set(points.filter(p => p.outcome === "failed").map(p => p.caseId))
-  return underTest.filter(bug => holdsGoLive(bug, holding) && (testLinks.get(bug.id) ?? []).some(caseId => failing.has(caseId))).sort((a, b) => a.id - b.id)
+  return underTest.filter(bug => holdsGoLive(bug, holding) && (testLinks.get(bug.id) ?? []).some(caseId => failing.has(caseId)))
 }
 
 // The first sentence of a comment: its first line, up to a full stop, a question mark or an exclamation
@@ -221,16 +246,17 @@ export function firstSentence(comment: string): string {
 
 // Each blocked point and what it waits on, read from its latest result alone: each Bug that result
 // links, an open one owned by the Bug's assignee and a Closed one by the point's tester, since only a
-// rerun clears it; or, when it links none, the first sentence of its comment, owned by the tester. It
-// never reads the case's links, which hold the Bugs of earlier rounds. Give it the results without
-// roll-up runs, so a roll-up that records the outcome again does not hide the result's Bugs.
+// rerun clears it; or, when it links none, the first sentence of its comment, owned by the tester. The
+// Bugs keep the order they are given, not the order the result links them. It never reads the case's
+// links, which hold the Bugs of earlier rounds. Give it the results without roll-up runs, so a roll-up
+// that records the outcome again does not hide the result's Bugs.
 export function blockedList(points: readonly Point[], bugs: readonly Bug[], results: readonly Result[]): BlockedRow[] {
   const blocked = points.filter(p => p.outcome === "blocked")
   const byPoint = resultsByPoint(blocked, results)
-  const byId = new Map(bugs.map(b => [b.id, b]))
   return blocked.map(p => {
     const latest = latestResult(byPoint.get(p.id) ?? [])
-    const linked = [...new Set(latest?.bugIds ?? [])].flatMap(id => byId.get(id) ?? [])
+    const ids = new Set(latest?.bugIds ?? [])
+    const linked = bugs.filter(b => ids.has(b.id))
     let waitsOn: WaitsOn[]
     if (linked.length) {
       waitsOn = linked.map(bug => ({ kind: "bug", bug, owner: isClosed(bug) ? p.tester : bug.assignedTo }))

@@ -113,6 +113,12 @@ describe("the outcomes waiting for review", () => {
     ])
   })
 
+  it("lists the failed outcomes first, then the blocked, then the passed, each in the plan's order", () => {
+    const points = [point(1, "passed"), point(2, "blocked"), point(3, "failed"), point(4, "passed"), point(5, "failed")]
+    const results = points.map(p => result(10 + p.id, p.id, p.outcome, LATE, PENDING))
+    expect(waitingPoints(points, results).map(w => w.pointId)).toEqual([3, 5, 2, 1, 4])
+  })
+
   it("counts none for a point with no result", () => {
     expect(waitingForReview([point(1, "passed")], [])).toEqual({ waiting: 0, of: 1, passed: 0, failed: 0, blocked: 0 })
   })

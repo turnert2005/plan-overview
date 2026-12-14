@@ -234,7 +234,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, and each case with its worst outcome, its pass rate across its runs, its runs by round and each of its results, to find, filter and sort. |
 | 3 | Rounds | Each round with its dates and its cases run, passed, failed and blocked, then each case's last outcome in each round and its movement. |
 | 4 | Trend | Outcomes by day toward the end date, with a forecast. |
-| 5 | Bugs | Each Bug's severity, state, target date, whether it holds the go-live and the cases it fails, with the configurations where a test found it when the plan has more than one, ranked by cases held. |
+| 5 | Bugs | Each Bug's severity, priority, state, target date, whether it holds the go-live and the cases it fails, with the configurations where a test found it when the plan has more than one, in the order the Orders section gives. |
 | 6 | Retest queue | The cases whose Bug is in the state the team sets as ready for retest, on the configurations where a test found it. |
 | 7 | Blocked | Each blocked case, what it waits on and who owns that. |
 | 8 | Linked work items | The work items linked to the plan, of any type, with how many of each type. |
@@ -277,7 +277,7 @@ My brief of 2026-12-13 asks for each list on each tab with its order today, read
 | List | Order today | Order from 2.4.0 |
 | --- | --- | --- |
 | Suites | The plan's tree. | The suites under each suite by failed, blocked, then not run, most first, then the plan's tree. |
-| Cases | Failed, blocked, not run, passed, then not applicable, each in the plan's order, with Suite order and Title to choose. | No change, since it already follows my brief. |
+| Cases | Failed, blocked, not run, passed, then not applicable, each in the plan's order, with Suite order and Title to choose. | No change, since it already follows my brief, and it keeps the plan's tree while the Suites list ranks the suites. |
 | A case's results | Oldest first. | No change, since it is ordered by date. |
 | Points not run, by reason | Not shown today. | "No reason recorded" first, then most points, then alphabetical order. |
 
@@ -323,7 +323,7 @@ My brief of 2026-12-13 asks for each list on each tab with its order today, read
 | Sign-offs | Oldest first. | No change, since it is ordered by date. |
 | Criteria on the printed sheet | The order of the settings. | Unmet first, then the order of the settings. |
 | Bugs on the printed sheet | Most cases held first, then open before Closed, then severity, then id. | The order of the Bugs tab. |
-| Cases not yet passed, in the Word report | The plan's order. | Failed, blocked, then not run, each in the plan's order. |
+| Cases not yet passed, in the Word report | The plan's order. | Failed, blocked, then not run inside each suite, each in the plan's order, under the suites in the order of the Suites list. |
 | Cases sheet of the workbook | The plan's order. | Failed, blocked, not run, passed, then not applicable, each in the plan's order. |
 | Every other list of both files | The page's order today. | The page's order from 2.4.0, as decision 88 rules. |
 
@@ -429,8 +429,10 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 - A case's movement compares its outcome in the current round with its outcome in the latest earlier round where it ran.
 - A round's dates are its first and last result days, or its recorded days when dates set the rounds, each in the viewer's own time zone.
 - The Rounds section lists the cases that need attention first and shows its first 100 cases until the viewer asks for every case.
-- Bugs rank by the number of cases they hold failed or blocked, then open before Closed, then by severity, then by id.
-- A Closed Bug holds no case, so it ranks below every open Bug that holds one.
+- Bugs go open first, then ready for retest, then Closed, as decision 76 rules.
+- Inside each group a Bug ranks by priority, 1 first and none last, then by the cases its row counts, most first, then by id.
+- A Bug's priority is the whole number in its Priority field, and a Bug whose field is empty, or whose type has none, shows "No priority".
+- Every other list takes the order the Orders section gives, and a list of cases keeps the plan's tree inside each outcome while the Suites list ranks the suites.
 - An open Bug holds a case when the latest result of one of the case's failed or blocked points links the Bug.
 - When that latest result links no Bug, or the point has no result, the open Bug holds the case when the case links it by Tests or Tested By.
 - A Bug's earlier failures now passing are the cases whose every point that failed in an earlier round, with a result that links the Bug, now passes.
@@ -631,7 +633,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Open, with its live check passed on dev copy 2.3.1 on 2026-12-13, and the public version waiting on my word. |
 | 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
 | 79 | Plan priority and one order, a reason for each point not run and the gap on each Bug, as decisions 68 to 88 rule. | Done 2026-12-13 on branch feature/2.4.0. |
-| 80 | Read each Bug's priority, and order every list as the Orders section says, test-first, with the Rules and Sections it changes. | Open. |
+| 80 | Read each Bug's priority, and order every list as the Orders section says, test-first, with the Rules and Sections it changes. | Done 2026-12-13 on branch feature/2.4.0. |
 | 81 | Read the `Not run:` tags of each Test Case, and show the reasons in the Summary, in Outcomes and under each case not run, test-first. | Open. |
 | 82 | Read each Bug's Acceptance Criteria, and open a Bug's row to show its gap, test-first. | Open. |
 | 83 | Say in the privacy statement, the listing and the README that the page reads Tags, Priority and Acceptance Criteria. | Open. |
@@ -1184,3 +1186,9 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-13 | Decisions 68 to 72 are my brief of 2026-12-13 and my two rulings on it, and decisions 73 to 88 are defaults I can change before the build. |
 | 2026-12-13 | Test Cases and their Bugs are already read with every field, so Tags, Priority and Acceptance Criteria need no new read and no new scope. |
 | 2026-12-13 | The session that keeps the live plan's records has the tag form, and writes no tag until I say so in its chat. |
+| 2026-12-13 | Task 80 reads each Bug's priority and orders every list as the Orders section says, and 870 tests pass. |
+| 2026-12-13 | The sentence that states the order of the Bugs found changes on the page and in the report, since the old one would be false. |
+| 2026-12-13 | That sentence is the one place where decision 88's rule of no new wording bends. |
+| 2026-12-13 | The report and the workbook show no Priority column, as decision 88 rules. |
+| 2026-12-13 | The printed sheet and What is needed name each Bug's priority after its severity. |
+| 2026-12-13 | Ranking the suites first moved the Cases list too, so each suite row now keeps its place in the plan's tree for the lists of cases. |

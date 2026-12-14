@@ -52,16 +52,18 @@ export interface Overview {
   uncounted: number
   gonogo: GoNoGo
   suites: SuiteRow[]
-  // Every Bug the plan found, ranked by the cases it holds.
+  // Every Bug the plan found: open, ready for retest, then Closed, each by priority, then by the cases
+  // it holds. The retest queue, the blocked list and the Bugs changed since yesterday take this order.
   bugs: BugRow[]
   // The Bugs that hold the go-live, in the same order.
   holding: BugRow[]
   // The Bugs the plan tests, ranked the same way. None holds the go-live.
   underTest: BugRow[]
-  // The work items a result names outside the Bug category, in id order. None holds the go-live.
+  // The work items a result names outside the Bug category, those with the most cases first. None
+  // holds the go-live.
   others: OtherRow[]
-  // The Bugs under test that would hold the go-live and that a case with a failed point tests, in id
-  // order. The verdict leaves them out, so the band warns of them.
+  // The Bugs under test that would hold the go-live and that a case with a failed point tests, in the
+  // order of the Bugs under test. The verdict leaves them out, so the band warns of them.
   linkedToFailing: Bug[]
   retest: RetestRow[]
   // Why the retest queue stays empty whatever the Bugs do, or null.
@@ -98,7 +100,9 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
   const compared = rounds.current !== null && roundsCompared(rounds)
   const bugs = rankBugs(facts.bugs, facts.points, holding, facts.results, {
     ran, testLinks: facts.testLinks ?? new Map(), others, ...(compared ? { rounds: { of: rounds.of, current: rounds.current! } } : {}),
-  })
+  }, settings.readyForRetest)
+  const found = bugs.map(r => r.bug)
+  const underTest = rankBugs(facts.underTest, facts.points, null, [], undefined, settings.readyForRetest)
   const runs = runsSince(ran, since)
   const review = waitingForReview(facts.points, ran)
   return {
@@ -113,18 +117,18 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
     suites: suiteRows(facts.suites, facts.points, ran),
     bugs,
     holding: bugs.filter(b => b.holds),
-    underTest: rankBugs(facts.underTest, facts.points, null),
+    underTest,
     others: otherRows(facts.others ?? [], facts.points, facts.results),
-    linkedToFailing: linkedToFailing(facts.underTest, facts.points, facts.testLinks ?? new Map(), holding),
-    retest: retestQueue(facts.points, facts.bugs, settings.readyForRetest, facts.results),
+    linkedToFailing: linkedToFailing(underTest.map(r => r.bug), facts.points, facts.testLinks ?? new Map(), holding),
+    retest: retestQueue(facts.points, found, settings.readyForRetest, facts.results),
     retestProblem: retestProblem(settings.readyForRetest, facts.bugStates ?? null),
-    blocked: blockedList(facts.points, facts.bugs, ran),
+    blocked: blockedList(facts.points, found, ran),
     forecast: facts.trend ? forecast(facts.trend, facts.plan.endDate) : null,
     since,
     runsSince: runs,
     rolledUpSince: runsSince(facts.results, since) - runs,
     outcomeChanges: outcomeChanges(ran, facts.points, since),
-    bugChanges: facts.bugStatesBefore ? bugChanges(facts.bugs, facts.bugStatesBefore) : null,
+    bugChanges: facts.bugStatesBefore ? bugChanges(found, facts.bugStatesBefore) : null,
     builds: buildRows(ran),
     configurations: configurationRows(facts.points),
     rounds,

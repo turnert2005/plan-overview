@@ -3,8 +3,8 @@
 
 import { describe, expect, it } from "vitest"
 
-import { blockedList, linkedToFailing, rankBugs, retestProblem, retestQueue } from "../src/needs"
-import type { Bug, Point, Result } from "../src/model"
+import { blockedList, linkedToFailing, otherRows, rankBugs, retestProblem, retestQueue } from "../src/needs"
+import type { Bug, OtherItem, Point, Result } from "../src/model"
 
 const point = (id: number, caseId: number, outcome: Point["outcome"], configuration = "Chrome", tester = "Tester A"): Point => ({
   id, suiteId: 1, caseId, caseTitle: `Case ${caseId}`, configuration, tester: { name: tester }, outcome,
@@ -13,6 +13,9 @@ const point = (id: number, caseId: number, outcome: Point["outcome"], configurat
 const bug = (id: number, severity: number | null, state: string, stateCategory: Bug["stateCategory"], caseIds: number[], assignee = "Developer A"): Bug => ({
   id, title: `Bug ${id}`, state, stateCategory, severity, assignedTo: { name: assignee }, targetDate: null, caseIds, under: null,
 })
+
+// A Bug with a priority, 1 first, or none.
+const ranked = (b: Bug, priority: number | null): Bug => ({ ...b, priority })
 
 const result = (id: number, pointId: number | null, caseId: number, outcome: Result["outcome"], completed: string, comment = "", bugIds: number[] = []): Result => ({
   id, runId: 1, pointId, caseId, outcome, completed, configuration: "Chrome", build: null, comment, bugIds,
@@ -38,8 +41,8 @@ describe("the Bugs, ranked by the cases they hold", () => {
   ]
   const rows = rankBugs(bugs, POINTS, { maxSeverity: 2, noSeverity: true })
 
-  it("ranks by cases held failed or blocked, then by severity, then by id", () => {
-    expect(rows.map(r => r.bug.id)).toEqual([12, 13, 11, 15, 14])
+  it("ranks open Bugs before Closed ones, then by cases held failed or blocked, then by id, and never by severity", () => {
+    expect(rows.map(r => r.bug.id)).toEqual([12, 11, 13, 15, 14])
   })
 
   it("counts the cases a Bug holds, not its points, and counts none for a Closed Bug", () => {
@@ -52,7 +55,7 @@ describe("the Bugs, ranked by the cases they hold", () => {
   })
 
   it("marks which Bugs hold the go-live at the plan's level", () => {
-    expect(rows.map(r => [r.bug.id, r.holds])).toEqual([[12, true], [13, true], [11, false], [15, true], [14, false]])
+    expect(rows.map(r => [r.bug.id, r.holds])).toEqual([[12, true], [11, false], [13, true], [15, true], [14, false]])
     expect(rankBugs(bugs, POINTS, null).every(r => !r.holds)).toBe(true)
     expect(rankBugs(bugs, POINTS, { maxSeverity: 2, noSeverity: false }).find(r => r.bug.id === 15)?.holds).toBe(false)
   })
@@ -251,11 +254,11 @@ describe("the retest queue", () => {
     expect(queue.map(r => r.configuration)).toEqual(["Chrome"])
   })
 
-  it("holds every failed or blocked point of a case the Bug is only linked to", () => {
+  it("holds every failed or blocked point of a case the Bug is only linked to, the failed points first", () => {
     const points = [point(41, 107, "failed", "Config A"), point(43, 107, "blocked", "Config C"), point(46, 109, "failed", "Config A")]
     const linked = bug(28, 2, "Resolved", "Resolved", [107, 109])
     const queue = retestQueue(points, [linked], "Resolved", [result(170, 46, 109, "failed", "2026-12-02T10:00:00Z", "", [28])])
-    expect(queue.map(r => [r.caseId, r.configuration])).toEqual([[107, "Config A"], [107, "Config C"], [109, "Config A"]])
+    expect(queue.map(r => [r.caseId, r.configuration])).toEqual([[107, "Config A"], [109, "Config A"], [107, "Config C"]])
   })
 })
 
@@ -334,10 +337,10 @@ describe("Bugs under test that a failing case tests", () => {
   // Case 101 and case 102 each have a failed point, case 103 passed and case 104 is blocked.
   const holding = { maxSeverity: 2, noSeverity: true }
 
-  it("names each open Bug at a criterion's level that a case with a failed point tests, in id order", () => {
+  it("names each open Bug at a criterion's level that a case with a failed point tests, in the order of the Bugs it is given", () => {
     const underTest = [bug(212, 1, "Active", "InProgress", [102]), bug(211, null, "New", "Proposed", [101]), bug(210, 2, "Resolved", "Resolved", [104, 101])]
     const links = new Map([[210, [104, 101]], [211, [101]], [212, [102]]])
-    expect(linkedToFailing(underTest, POINTS, links, holding).map(b => b.id)).toEqual([210, 211, 212])
+    expect(linkedToFailing(underTest, POINTS, links, holding).map(b => b.id)).toEqual([212, 211, 210])
   })
 
   it("leaves out a Bug that is Closed, below the level, only related to a case, or tested only by cases that do not fail", () => {
@@ -356,5 +359,58 @@ describe("Bugs under test that a failing case tests", () => {
     const links = new Map([[217, [101]], [218, [101]]])
     expect(linkedToFailing(underTest, POINTS, links, null)).toEqual([])
     expect(linkedToFailing(underTest, POINTS, links, { maxSeverity: 2, noSeverity: false }).map(b => b.id)).toEqual([218])
+  })
+})
+
+// Decision 68: every list puts what needs action first. Bugs go open, then ready for retest, then
+// Closed, each by priority with none last, then by the cases they hold, then by id. Cases and points go
+// failed, blocked, not run, passed, then not applicable, each in the plan's order.
+describe("the order of what needs action", () => {
+  // Case 101 and case 102 fail, cases 104 and 105 are blocked, case 103 passed and case 106 has not run.
+  const bugs = [
+    ranked(bug(21, 1, "Active", "InProgress", [101, 102]), 2),
+    ranked(bug(22, 4, "Active", "InProgress", [103]), 1),
+    ranked(bug(23, 2, "Resolved", "Resolved", [101, 102, 104]), 1),
+    ranked(bug(24, 1, "Closed", "Completed", [101]), 1),
+    ranked(bug(25, 1, "New", "Proposed", [101, 104, 105]), null),
+    ranked(bug(26, 2, "Active", "InProgress", [102, 105]), 2),
+  ]
+
+  it("ranks open Bugs, then those ready for retest, then Closed ones, each by priority, then cases held, then id", () => {
+    expect(rankBugs(bugs, POINTS, null, [], undefined, "Resolved").map(r => r.bug.id)).toEqual([22, 21, 26, 25, 23, 24])
+  })
+
+  it("ranks a Bug in the ready-for-retest state as open when the plan names no such state", () => {
+    expect(rankBugs(bugs, POINTS, null).map(r => r.bug.id)).toEqual([23, 22, 21, 26, 25, 24])
+  })
+
+  it("matches the ready-for-retest state with any case and spacing, and ranks a Closed Bug in it as Closed", () => {
+    const done = [ranked(bug(27, 2, "Done", "Completed", [101]), 1), ranked(bug(28, 2, "done", "Resolved", [103]), 2), ranked(bug(29, 2, "Active", "InProgress", [103]), 3)]
+    expect(rankBugs(done, POINTS, null, [], undefined, " Done ").map(r => r.bug.id)).toEqual([29, 28, 27])
+  })
+
+  it("lists a Bug's cases failed, blocked, not run, passed, then not applicable, each in the plan's order, with a case outside the plan last", () => {
+    const points = [...POINTS, point(8, 107, "notApplicable")]
+    const row = rankBugs([bug(30, 2, "Active", "InProgress", [103, 104, 106, 107, 102, 101, 999])], points, null)[0]
+    expect(row.cases.map(c => c.caseId)).toEqual([101, 102, 104, 106, 103, 107, 999])
+  })
+
+  it("lists the work items outside the Bug category with the most cases first, then by id", () => {
+    const other = (id: number, caseIds: number[]): OtherItem => ({ id, type: "Defect", title: `Defect ${id}`, state: "Open", assignedTo: null, caseIds })
+    const rows = otherRows([other(31, [101]), other(32, [102, 101]), other(33, [104, 102]), other(34, [103, 104, 105])], POINTS, [])
+    expect(rows.map(r => r.item.id)).toEqual([34, 32, 33, 31])
+    expect(rows[1].cases.map(c => c.caseId)).toEqual([101, 102])
+  })
+
+  it("puts the failed points of the retest queue before the blocked ones, each in the plan's order", () => {
+    const queue = retestQueue(POINTS, [bug(35, 2, "Resolved", "Resolved", [101, 102])], "Resolved", [])
+    expect(queue.map(r => [r.caseId, r.configuration, r.outcome])).toEqual([[101, "Chrome", "failed"], [102, "Chrome", "failed"], [101, "Edge", "blocked"]])
+  })
+
+  it("lists the Bugs a blocked point waits on in the order of the Bugs it is given, not the order its result links them", () => {
+    const given = [bug(37, 2, "Active", "InProgress", []), bug(36, 2, "Active", "InProgress", [])]
+    const results = [result(8, 5, 104, "blocked", "2026-12-02T10:00:00Z", "", [36, 37])]
+    const row = blockedList(POINTS, given, results).find(b => b.caseId === 104)!
+    expect(row.waitsOn.map(w => (w.kind === "bug" ? w.bug.id : w.kind))).toEqual([37, 36])
   })
 })

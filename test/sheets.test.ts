@@ -197,12 +197,12 @@ describe("the Summary", () => {
 })
 
 describe("the lists", () => {
-  it("gives each suite with the suites under it, linked into the project, and its requirement linked", () => {
+  it("gives each suite with the suites under it, the most failed first, linked into the project, and its requirement linked", () => {
     const rows = records(sheet(sheets(), "Suites"))
-    expect(rows.map(r => r["Suite id"])).toEqual([1, 2, 3, 4])
+    expect(rows.map(r => r["Suite id"])).toEqual([1, 3, 4, 2])
     expect(rows[0]).toMatchObject({ Suite: inProject("Checkout release", "_testPlans/execute?planId=41&suiteId=1"), Depth: 0, Requirement: null, Points: 14 })
-    expect(rows[1]).toMatchObject({ Depth: 1, Requirement: item(7, "Requirement 7"), Passed: 3, Failed: 1, Points: 4, "Pass rate": { percent: 75 } })
-    expect(rows[2]).toMatchObject({ Depth: 1, Passed: 3, Failed: 2, Blocked: 3, "Not run": 1, "Not applicable": 1, Points: 10 })
+    expect(rows[3]).toMatchObject({ Depth: 1, Requirement: item(7, "Requirement 7"), Passed: 3, Failed: 1, Points: 4, "Pass rate": { percent: 75 } })
+    expect(rows[1]).toMatchObject({ Depth: 1, Passed: 3, Failed: 2, Blocked: 3, "Not run": 1, "Not applicable": 1, Points: 10 })
   })
 
   it("leaves the pass rate empty for a suite where no point applies", () => {
@@ -211,11 +211,11 @@ describe("the lists", () => {
     expect(rows.find(r => r["Suite id"] === 4)).toMatchObject({ Points: 0, "Pass rate": null })
   })
 
-  it("gives every case of every suite in the suites' order, its title linked, with its worst outcome and its runs", () => {
+  it("gives every case, failed, blocked, not run, passed, then not applicable, each in the plan's order, its title linked, with its worst outcome and its runs", () => {
     const o = over()
     const rows = records(sheet(sheets(o), "Cases"))
     expect(rows).toHaveLength(o.suites.reduce((n, s) => n + s.cases.length, 0))
-    expect(rows.map(r => r["Suite id"])).toEqual([...rows.map(r => r["Suite id"] as number)].sort((a, b) => a - b))
+    expect(rows.map(r => r["Case id"])).toEqual([102, 103, 109, 104, 111, 105, 101, 107, 108, 110, 106])
     const card = rows.find(r => r["Case id"] === 103)!
     expect(card).toMatchObject({ Case: item(103, "Pay by card"), "Suite id": 3, Suite: inProject("Payment", "_testPlans/execute?planId=41&suiteId=3"), "Worst outcome": "Failed", Failed: 1, Blocked: 1 })
     expect(card["Runs counted"]).toBeGreaterThan(0)

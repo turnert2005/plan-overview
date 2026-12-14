@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { caseRuns, countOutcomes, outcomeNameOf, outcomeOf, passPercent, rollUpRuns, suiteRows, suiteTotals, withoutRollUps, type Point, type Result, type Suite } from "../src/model"
+import { caseRuns, countOutcomes, inPlanOrder, outcomeNameOf, outcomeOf, passPercent, rollUpRuns, suiteRows, suiteTotals, withoutRollUps, type Point, type Result, type Suite } from "../src/model"
 
 const SUITES: Suite[] = [
   { id: 1, name: "Release 4", parentId: null, requirementId: null },
@@ -93,13 +93,47 @@ describe("a case's runs", () => {
 describe("the rows of the Outcomes section", () => {
   const rows = suiteRows(SUITES, POINTS, RESULTS)
 
-  it("lists the suites in tree order, each child under its parent, in the order Azure DevOps gives", () => {
+  it("lists each suite under its parent, the suites under each with the most failed points first", () => {
     expect(rows.map(r => [r.name, r.depth])).toEqual([
       ["Release 4", 0],
+      ["Sign in", 1],
       ["Payment", 1],
       ["Saved cards", 2],
-      ["Sign in", 1],
     ])
+  })
+
+  it("ranks the suites under a suite by failed, then blocked, then not run, counting the suites under each, then in the order Azure DevOps gives", () => {
+    const suite = (id: number, name: string, parentId: number | null): Suite => ({ id, name, parentId, requirementId: null })
+    const suites = [suite(1, "Top", null), suite(2, "A", 1), suite(3, "B", 1), suite(4, "C", 1), suite(5, "C one", 4), suite(6, "D", 1), suite(7, "E", 1)]
+    const points = [
+      point(21, 2, 201, "notRun"),
+      point(22, 3, 202, "blocked"),
+      point(23, 4, 203, "blocked"),
+      point(24, 5, 204, "notRun"),
+      point(25, 6, 205, "passed"),
+      point(26, 7, 206, "notRun"),
+      point(27, 7, 207, "notRun"),
+    ]
+    expect(suiteRows(suites, points, []).map(r => [r.name, r.depth])).toEqual([
+      ["Top", 0],
+      ["C", 1],
+      ["C one", 2],
+      ["B", 1],
+      ["E", 1],
+      ["A", 1],
+      ["D", 1],
+    ])
+  })
+
+  it("keeps each suite's place in the plan's tree, so the cases can keep the plan's order", () => {
+    expect(rows.map(r => [r.name, r.order])).toEqual([
+      ["Release 4", 0],
+      ["Sign in", 3],
+      ["Payment", 1],
+      ["Saved cards", 2],
+    ])
+    expect(inPlanOrder(rows).map(r => r.name)).toEqual(["Release 4", "Payment", "Saved cards", "Sign in"])
+    expect(rows.map(r => r.name)).toEqual(["Release 4", "Sign in", "Payment", "Saved cards"])
   })
 
   it("counts the points of each suite on its own row", () => {
@@ -122,7 +156,7 @@ describe("the rows of the Outcomes section", () => {
   })
 
   it("totals each suite with the suites under it, for the suite's row", () => {
-    expect(suiteTotals(rows).map(c => c.total)).toEqual([6, 3, 1, 3])
+    expect(suiteTotals(rows).map(c => c.total)).toEqual([6, 3, 3, 1])
     expect(suiteTotals(rows)[0]).toEqual({ passed: 2, failed: 1, blocked: 1, notRun: 1, notApplicable: 1, total: 6 })
   })
 })

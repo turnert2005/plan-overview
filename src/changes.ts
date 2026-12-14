@@ -1,7 +1,7 @@
 // What changed since yesterday, and the plan by build and by configuration. Pure: no SDK, no DOM,
 // no clock; the caller says when yesterday began.
 
-import { countOutcomes, latestResult, pushTo, resultsByPoint, type Bug, type Counts, type Outcome, type Point, type Result } from "./model"
+import { countOutcomes, latestResult, needsFirst, pushTo, resultsByPoint, type Bug, type Counts, type Outcome, type Point, type Result } from "./model"
 
 export interface OutcomeChange {
   pointId: number
@@ -70,13 +70,13 @@ export function outcomeChanges(results: readonly Result[], points: readonly Poin
   return changes.sort((a, b) => (a.at === b.at ? a.pointId - b.pointId : a.at > b.at ? -1 : 1))
 }
 
-// Each Bug whose state differs from its state when yesterday began, new Bugs first, then by id.
-// A Bug missing from the states before did not exist then.
+// Each Bug whose state differs from its state when yesterday began, new Bugs first, then in the order
+// the Bugs are given. A Bug missing from the states before did not exist then.
 export function bugChanges(bugs: readonly Bug[], statesBefore: ReadonlyMap<number, string>): BugChange[] {
   return bugs
     .map(bug => ({ bug, from: statesBefore.get(bug.id) ?? null, to: bug.state }))
     .filter(c => c.from !== c.to)
-    .sort((a, b) => Number(a.from !== null) - Number(b.from !== null) || a.bug.id - b.bug.id)
+    .sort((a, b) => Number(a.from !== null) - Number(b.from !== null))
 }
 
 // The latest result of each point in each build, the build with the latest result first, and the
@@ -96,9 +96,10 @@ export function buildRows(results: readonly Result[]): BuildRow[] {
   return rows.sort((a, b) => Number(a.build === null) - Number(b.build === null) || (a.last > b.last ? -1 : a.last < b.last ? 1 : 0))
 }
 
-// The points of each configuration, in the order the plan first names it.
+// The points of each configuration, the one with the most failed points first, then blocked, then not
+// run, then in the order the plan first names it.
 export function configurationRows(points: readonly Point[]): ConfigurationRow[] {
   const groups = new Map<string, Point[]>()
   for (const p of points) pushTo(groups, p.configuration, p)
-  return [...groups].map(([configuration, own]) => ({ configuration, counts: countOutcomes(own) }))
+  return [...groups].map(([configuration, own]) => ({ configuration, counts: countOutcomes(own) })).sort((a, b) => needsFirst(a.counts, b.counts))
 }

@@ -119,6 +119,9 @@ export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
+// How the page and the report order the Bugs a test of the plan found, as decisions 76 and 77 rule.
+export const FOUND_ORDER_WORDS = "The Bugs a test of this plan found, open first, then ready for retest, then Closed, each by priority and then by most cases failed or blocked."
+
 // How the page and the report count a case under a Bug, as decision 47 rules.
 export const HELD_WORDS = "A case counts under each Bug the latest result of its failed or blocked point links, or under each Bug the case links by Tests or Tested By when that result links none."
 

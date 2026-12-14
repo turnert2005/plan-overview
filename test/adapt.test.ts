@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, descriptionOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, othersOf,
-  otherProjectTypesOf, personOf, planChoices, planIdOf, planInfoOf, planLinkProblemOf, pointsOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
+  otherProjectTypesOf, personOf, planChoices, planIdOf, planInfoOf, planLinkProblemOf, pointsOf, priorityOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
   testLinksOf, underTestOf, unreadOf,
 } from "../src/adapt"
 import { safeHtml } from "../src/html"
@@ -346,11 +346,11 @@ describe("Bugs", () => {
     expect(bugStatesOf([], new Map())).toBeNull()
   })
 
-  it("reads each Bug with its severity, state, owner, target date and cases, and leaves out what is not a Bug", () => {
+  it("reads each Bug with its severity, priority, state, owner, target date and cases, and leaves out what is not a Bug", () => {
     const items = [
       { id: 201, fields: {
         "System.WorkItemType": "Bug", "System.Title": "Card form rejects a valid card", "System.State": "Resolved",
-        "System.AssignedTo": { displayName: "Developer A" }, "Microsoft.VSTS.Common.Severity": "2 - High",
+        "System.AssignedTo": { displayName: "Developer A" }, "Microsoft.VSTS.Common.Severity": "2 - High", "Microsoft.VSTS.Common.Priority": 1,
         "Microsoft.VSTS.Scheduling.TargetDate": "2026-12-08T07:00:00Z",
       } },
       { id: 202, fields: { "System.WorkItemType": "Bug", "System.Title": "Receipt prints twice", "System.State": "Active", "Microsoft.VSTS.Scheduling.DueDate": "2026-12-09T00:00:00Z" } },
@@ -359,9 +359,14 @@ describe("Bugs", () => {
     ]
     const categories = new Map([["Bug", new Map([["Resolved", "Resolved"], ["Active", "InProgress"]])]])
     expect(bugsOf(items, new Set(["Bug"]), categories, new Map([[201, [101, 102]]]), [results([201], 103), results([202], 104)], new Map(), "UTC")).toEqual([
-      { id: 201, type: "Bug", title: "Card form rejects a valid card", state: "Resolved", stateCategory: "Resolved", severity: 2, assignedTo: { name: "Developer A" }, targetDate: "2026-12-08", caseIds: [101, 102, 103], under: null },
-      { id: 202, type: "Bug", title: "Receipt prints twice", state: "Active", stateCategory: "InProgress", severity: null, assignedTo: null, targetDate: "2026-12-09", caseIds: [104], under: null },
+      { id: 201, type: "Bug", title: "Card form rejects a valid card", state: "Resolved", stateCategory: "Resolved", severity: 2, priority: 1, assignedTo: { name: "Developer A" }, targetDate: "2026-12-08", caseIds: [101, 102, 103], under: null },
+      { id: 202, type: "Bug", title: "Receipt prints twice", state: "Active", stateCategory: "InProgress", severity: null, priority: null, assignedTo: null, targetDate: "2026-12-09", caseIds: [104], under: null },
     ])
+  })
+
+  it("reads a Bug's priority as a whole number, 1 first, and as none when the field is empty, missing or not a number", () => {
+    expect([1, 4, "2", " 3 ", 0].map(priorityOf)).toEqual([1, 4, 2, 3, 0])
+    expect([null, undefined, "", "High", 2.5, -1, "2 - High", {}].map(priorityOf)).toEqual([null, null, null, null, null, null, null, null])
   })
 
   it("reads a Bug's target date as the day the viewer's time zone gives it", () => {

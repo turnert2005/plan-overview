@@ -6,12 +6,12 @@
 
 import type { Block, Cover, DocCell, Verbatim } from "./docx"
 import { UNTESTED_RULE } from "./gonogo"
-import { passPercent, suiteTotals, type Bug, type CaseRow, type Counts, type Outcome, type Person, type SuiteRow } from "./model"
+import { byWorst, passPercent, suiteTotals, worstOf, type Bug, type CaseRow, type Counts, type Outcome, type Person, type SuiteRow } from "./model"
 import type { BugRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
-import { datesWords, PATHS, SECTIONS, tabsOf, unreadWords, verdictLine, worstOf, type PageView, type SectionId } from "./render"
+import { datesWords, PATHS, SECTIONS, tabsOf, unreadWords, verdictLine, type PageView, type SectionId } from "./render"
 import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
-import { countsWords, dayWords, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords } from "./words"
+import { countsWords, dayWords, FOUND_ORDER_WORDS, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords } from "./words"
 
 export interface Report {
   cover: Cover
@@ -173,7 +173,7 @@ function outcomesBlocks(c: Context): Block[] {
     ])),
   ]
   if (!o.suites.some(s => s.cases.length)) return blocks
-  const open = o.suites.map(s => ({ s, cases: s.cases.filter(k => NOT_PASSED.includes(worstOf(k.counts))) })).filter(x => x.cases.length)
+  const open = o.suites.map(s => ({ s, cases: byWorst(s.cases.filter(k => NOT_PASSED.includes(worstOf(k.counts))), k => worstOf(k.counts)) })).filter(x => x.cases.length)
   blocks.push(heading(2, "Cases not yet passed"), paragraph(open.length
     ? "Each case whose worst outcome is failed, blocked or not run, by suite. The workbook lists every case."
     : "Every case has passed or does not apply. The workbook lists every case."))
@@ -226,7 +226,7 @@ function bugsBlocks(c: Context): Block[] {
   const blocks: Block[] = [
     heading(2, "Found by this plan"),
     ...(o.bugs.length
-      ? [paragraph(`The Bugs a test of this plan found, most cases failed or blocked first. ${HELD_WORDS}${under}`), bugTable(c, o.bugs, true)]
+      ? [paragraph(`${FOUND_ORDER_WORDS} ${HELD_WORDS}${under}`), bugTable(c, o.bugs, true)]
       : [paragraph("No test of this plan has found a Bug.")]),
     heading(2, "Under test"),
     ...(o.underTest.length

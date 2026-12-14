@@ -367,6 +367,13 @@ type BugReader = (
   elsewhere?: OtherCategories,
 ) => Bug[]
 
+// A Bug's priority, 1 first, as a whole number 0 or more, or null when the field is empty, missing or
+// not such a number. Azure DevOps gives it as a number, and a string of digits counts too.
+export function priorityOf(value: unknown): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" && /^\s*\d+\s*$/.test(value) ? Number(value) : Number.NaN
+  return Number.isInteger(n) && n >= 0 ? n : null
+}
+
 // The Bugs among the work items, each with the cases of the plan linked to it: those that link it and
 // those whose results are associated with it. found says whether to keep the Bugs the plan found, those
 // a result of this plan is associated with or a work item linked to the plan is the parent of, or the
@@ -388,6 +395,7 @@ function bugsWhere(found: boolean): BugReader {
       state,
       stateCategory: stateCategoryOf(type, state, elsewhere.get(textField(fields["System.TeamProject"])) ?? categories),
       severity: severityOf(fields["Microsoft.VSTS.Common.Severity"]),
+      priority: priorityOf(fields["Microsoft.VSTS.Common.Priority"]),
       assignedTo: personOf(fields["System.AssignedTo"]),
       targetDate: dayOf((fields["Microsoft.VSTS.Scheduling.TargetDate"] ?? fields["Microsoft.VSTS.Scheduling.DueDate"]) as When, timeZone),
       caseIds: unique([...(caseLinks.get(id) ?? []), ...fromResults]).sort((a, b) => a - b),

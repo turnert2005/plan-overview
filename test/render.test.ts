@@ -216,9 +216,9 @@ describe("the go/no-go", () => {
     expect(page.slice(page.indexOf('class="po-print"'))).toContain(`<p>${note}</p>`)
   })
 
-  it("lists under the line each outcome waiting for review, its case linked, with its configuration when the plan has more than one", () => {
+  it("lists under the line each outcome waiting for review, failed first, its case linked, with its configuration when the plan has more than one", () => {
     expect(block).toContain(`<p class="po-review">${REVIEW_LINE}</p><ul class="po-waiting">` +
-      `<li>${itemLink(101, "Sign in with email")} on Chrome, passed</li><li>${itemLink(102, "Reset a password")} on Chrome, failed</li>` +
+      `<li>${itemLink(102, "Reset a password")} on Chrome, failed</li><li>${itemLink(101, "Sign in with email")} on Chrome, passed</li>` +
       `<li>${itemLink(110, "Expired saved card")} on Chrome, passed</li></ul>`)
     const one = sectionOf(draw(oneConfiguration()), "gonogo")
     expect(one).toContain(`<li>${itemLink(101, "Sign in with email")}, passed</li>`)
@@ -260,8 +260,8 @@ describe("the go/no-go", () => {
     expect(mixed).toContain('<div class="po-rule">Every Bug of severity 1 to 2, or with no severity, is Closed.</div>')
   })
 
-  it("links an unmet Bug criterion to each Bug that holds", () => {
-    const holds = /4 Bugs hold the go-live: <a href="https:\/\/example\.test\/items\/201"[^>]*>Bug 201<\/a>, <a href="https:\/\/example\.test\/items\/203"[^>]*>Bug 203<\/a>, <a href="https:\/\/example\.test\/items\/208"[^>]*>Bug 208<\/a> and 1 more, listed under What is needed\./
+  it("links an unmet Bug criterion to each Bug that holds, in the order of the Bugs tab", () => {
+    const holds = /4 Bugs hold the go-live: <a href="https:\/\/example\.test\/items\/203"[^>]*>Bug 203<\/a>, <a href="https:\/\/example\.test\/items\/208"[^>]*>Bug 208<\/a>, <a href="https:\/\/example\.test\/items\/205"[^>]*>Bug 205<\/a> and 1 more, listed under What is needed\./
     expect(block).toMatch(holds)
     const many: PlanFacts = { ...samplePlan(), bugs: [201, 211, 212, 213, 214].map(id => ({ ...samplePlan().bugs[0], id, title: `Bug title ${id}` })) }
     expect(sectionOf(draw(many), "gonogo")).toMatch(/5 Bugs hold the go-live: (<a [^>]*>Bug \d+<\/a>, ){2}<a [^>]*>Bug \d+<\/a> and 2 more, listed under What is needed\./)
@@ -392,8 +392,13 @@ describe("the What is needed band", () => {
   })
 
   it("says which linked work item a Bug that holds is under", () => {
-    expect(band).toContain("Bug 208, severity 2, New, under User Story 303</div>")
-    expect(band).not.toContain("Bug 201, severity 2, Resolved, target Tue 12/8 UTC, 2 cases failed or blocked, under")
+    expect(band).toContain("Bug 208, severity 2, priority 2, New, under User Story 303</div>")
+    expect(band).not.toContain("Bug 201, severity 2, priority 1, Resolved, target Tue 12/8 UTC, 2 cases failed or blocked, under")
+  })
+
+  it("names a Bug's priority beside its severity, and says when it has none", () => {
+    expect(band).toContain("Bug 205, no severity, no priority, New")
+    expect(band).toContain("Bug 203, severity 1, priority 1, Active")
   })
 
   it("names the owner of each", () => {
@@ -483,13 +488,16 @@ describe("the sections", () => {
     expect(sectionOf(draw(withPlan({ endDate: "2026-12-01" })), "trend")).toContain("The plan's end date has passed, so there is no forecast.")
   })
 
-  it("ranks the Bugs the plan found, with their severity, state, target date and cases", () => {
+  it("ranks the Bugs the plan found, with their severity, priority, state, target date and cases", () => {
     const [found] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
-    expect([...found.matchAll(/<tr><td class="po-bugtitle"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([201, 203, 202, 208, 205, 204])
+    expect([...found.matchAll(/<tr><td class="po-bugtitle"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([203, 202, 208, 205, 201, 204])
+    expect(found).toContain('<th scope="col">Severity</th><th scope="col">Priority</th><th scope="col">State</th>')
+    expect(found).toContain('<td class="po-nowrap">Severity 1</td><td class="po-nowrap">Priority 1</td><td>Active</td>')
+    expect(found).toContain('<td class="po-nowrap">No severity</td><td class="po-nowrap">No priority</td><td>New</td>')
     expect(found).toContain('<td class="po-nowrap">Tue 12/8 UTC</td>')
     expect(found).toContain("Pay by saved card")
     expect(count(found, /<span>Holds<\/span>/g)).toBe(4)
-    expect(found).toContain("most cases failed or blocked first. A case counts under each Bug the latest result of its failed or blocked point links, or under each Bug the case links by Tests or Tested By when that result links none.")
+    expect(found).toContain("The Bugs a test of this plan found, open first, then ready for retest, then Closed, each by priority and then by most cases failed or blocked. A case counts under each Bug the latest result of its failed or blocked point links, or under each Bug the case links by Tests or Tested By when that result links none.")
   })
 
   it("counts as found a Bug whose parent is a work item linked to the plan, and names that work item", () => {
@@ -541,7 +549,7 @@ describe("the sections", () => {
     const due = { ...samplePlan(), bugs: samplePlan().bugs.map(b => (b.id === 201 ? { ...b, targetDate: "2026-12-20" } : b)) }
     const html = draw(due, { timeZone: "America/Chicago" })
     expect(sectionOf(html, "bugs")).toContain('<td class="po-nowrap">Sun 12/20 CST</td>')
-    expect(sectionOf(html, "needs")).toContain("Bug 201, severity 2, Resolved, target Sun 12/20 CST, 2 cases failed or blocked")
+    expect(sectionOf(html, "needs")).toContain("Bug 201, severity 2, priority 1, Resolved, target Sun 12/20 CST, 2 cases failed or blocked")
   })
 
   it("says when a Bug has no target date", () => {
@@ -565,9 +573,9 @@ describe("the sections", () => {
     expect(html).not.toMatch(new RegExp(`>${raw}<`))
   })
 
-  it("lists apart the Bugs the cases only test, which do not hold the go-live", () => {
+  it("lists apart the Bugs the cases only test, open before ready for retest, which do not hold the go-live", () => {
     const [, underTest] = sectionOf(page, "bugs").split("<h3>Under test</h3>")
-    expect([...underTest.matchAll(/<tr><td class="po-bugtitle"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([206, 207])
+    expect([...underTest.matchAll(/<tr><td class="po-bugtitle"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([207, 206])
     expect(underTest).toContain("They do not hold the go-live.")
     expect(underTest).not.toContain("Go-live")
     expect(underTest).toContain("Linked cases failed or blocked")
@@ -583,10 +591,10 @@ describe("the sections", () => {
     const facts = samplePlan()
     const html = draw({ ...facts, bugs: facts.bugs.map(b => ({ ...b, type: "Issue" })), underTest: facts.underTest.map(b => ({ ...b, type: "Issue" })) })
     const needs = sectionOf(html, "needs")
-    expect(needs).toContain("Issue 208, severity 2, New, under User Story 303</div>")
+    expect(needs).toContain("Issue 208, severity 2, priority 2, New, under User Story 303</div>")
     expect(needs).not.toMatch(/>Bug \d+</)
     expect(needs).not.toMatch(/Bug \d+, severity/)
-    expect(sectionOf(html, "gonogo")).toContain('title="Card payment declined for a valid card">Issue 201</a>')
+    expect(sectionOf(html, "gonogo")).toContain('title="Gift card service times out">Issue 203</a>')
     expect(html.slice(html.indexOf('class="po-print"'))).toContain("<li>Issue 201, Card payment declined for a valid card.")
     expect(html.slice(html.indexOf('class="po-print"'))).not.toMatch(/<li>Bug \d+,/)
   })
@@ -1050,8 +1058,19 @@ describe("the sign-off sheet", () => {
 
   it("says which linked work item a Bug that holds is under", () => {
     const sheet = page.slice(page.indexOf('<div class="po-print">'))
-    expect(sheet).toContain("<li>Bug 208, Saved card charged twice on retry. Severity 2, New. Under User Story 303. Assigned to Developer B.</li>")
-    expect(sheet).toContain("<li>Bug 203, Gift card service times out. Severity 1, Active. Assigned to Developer B.</li>")
+    expect(sheet).toContain("<li>Bug 208, Saved card charged twice on retry. Severity 2, priority 2, New. Under User Story 303. Assigned to Developer B.</li>")
+    expect(sheet).toContain("<li>Bug 203, Gift card service times out. Severity 1, priority 1, Active. Assigned to Developer B.</li>")
+  })
+
+  it("prints the unmet criteria first, then the met ones, each in the order of the settings", () => {
+    const settings: PlanSettings = { ...DEFAULT_SETTINGS, criteria: [{ kind: "notRun", atMost: 5 }, { kind: "failed", atMost: 0 }, { kind: "blocked", atMost: 9 }, { kind: "passRate", atLeast: 90 }] }
+    const html = draw(samplePlan(), {}, settings)
+    const sheet = html.slice(html.indexOf('<div class="po-print">'))
+    // One point has not run, three failed and three are blocked, and 46% pass.
+    const criteria = overview(samplePlan(), settings, SAMPLE_SINCE).gonogo.criteria
+    expect(criteria.map(c => c.met)).toEqual([true, false, true, false])
+    const line = (c: (typeof criteria)[number]) => `<li>${c.met ? "Met" : "Not met"}. ${escapeHtml(c.rule)} ${escapeHtml(c.actual)}</li>`
+    expect(sheet).toContain([criteria[1], criteria[3], criteria[0], criteria[2]].map(line).join(""))
   })
 
   it("says under the counts how many outcomes wait for review, and nothing when none does", () => {
@@ -1235,7 +1254,7 @@ describe("a Bug under test that a failing case tests", () => {
 
   it("names several such Bugs in the plural", () => {
     expect(sheet(draw(linked(), {}, toThree))).toContain(
-      "<p>2 Bugs would hold the go-live and are tested by a case that fails, but no result of this plan is associated with them, so the verdict leaves them out: 206 and 207. " +
+      "<p>2 Bugs would hold the go-live and are tested by a case that fails, but no result of this plan is associated with them, so the verdict leaves them out: 207 and 206. " +
       "Associate one with a failed result to count it.</p>")
   })
 

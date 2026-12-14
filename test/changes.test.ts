@@ -83,6 +83,12 @@ describe("the Bugs that changed since yesterday", () => {
       [14, "Resolved", "Closed"],
     ])
   })
+
+  it("keeps the order of the Bugs it is given after the new ones, so it follows the Bugs section", () => {
+    const now = [bug(14, "Closed"), bug(13, "New"), bug(11, "Resolved"), bug(15, "New")]
+    const before = new Map([[11, "Active"], [14, "Resolved"]])
+    expect(bugChanges(now, before).map(c => c.bug.id)).toEqual([13, 15, 14, 11])
+  })
 })
 
 describe("builds", () => {
@@ -124,5 +130,18 @@ describe("configurations", () => {
       ["Chrome", 2, 4],
       ["Edge", 1, 1],
     ])
+  })
+
+  it("ranks the configurations by failed, then blocked, then not run, most first, then in the plan's order", () => {
+    const points = [
+      point(1, 101, "passed", "Chrome"),
+      point(2, 101, "notRun", "Edge"),
+      point(3, 101, "blocked", "Safari"),
+      point(4, 102, "failed", "Firefox"),
+      point(5, 102, "blocked", "Mobile"),
+      point(6, 102, "notRun", "Mobile"),
+      point(7, 103, "notRun", "Tablet"),
+    ]
+    expect(configurationRows(points).map(r => r.configuration)).toEqual(["Firefox", "Mobile", "Safari", "Edge", "Tablet", "Chrome"])
   })
 })

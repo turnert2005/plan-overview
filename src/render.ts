@@ -6,14 +6,14 @@
 import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable, TREND_WIDTH } from "./chart"
 import { holdingOf, holdsGoLive, isClosed, UNTESTED_RULE, type CriterionResult } from "./gonogo"
 import { safeHtml } from "./html"
-import { suiteTotals, type Bug, type CaseRow, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo, type Result } from "./model"
+import { inPlanOrder, suiteTotals, worstOf, WORST_FIRST, type Bug, type CaseRow, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo, type Result } from "./model"
 import type { BlockedRow, BugRow, OtherRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import { isPendingReview, judgeOf, REVIEW_RULE, reviewWords, uncountedWords } from "./review"
 import { roundsCompared, runsByRound, type Movement, type RoundOutcome, type RoundRow } from "./rounds"
 import { madeBy, type Signoff, type Standing } from "./signoff"
 import { daysBetween } from "./trend"
-import { configurationName, countsWords, escapeHtml as esc, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, wallClock, zonedDayWords, zonedSpanWords } from "./words"
+import { configurationName, countsWords, escapeHtml as esc, FOUND_ORDER_WORDS, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, wallClock, zonedDayWords, zonedSpanWords } from "./words"
 
 export const SECTIONS = [
   { id: "outcomes", title: "Outcomes" },
@@ -235,6 +235,12 @@ const configuration = (raw: string) => {
 }
 
 const severityWords = (severity: number | null) => (severity === null ? "No severity" : `Severity ${severity}`)
+
+// A Bug read before 2.4.0 has no priority field, and shows as having none.
+const priorityWords = (priority: number | null | undefined) => (priority === null || priority === undefined ? "No priority" : `Priority ${priority}`)
+
+// The criteria not met first, then those met, each in the order of the settings.
+const unmetFirst = (criteria: readonly CriterionResult[]) => [...criteria.filter(c => !c.met), ...criteria.filter(c => c.met)]
 
 // The days since the plan's end date, or 0 when it has not passed or there is none.
 const daysPast = (plan: PlanInfo, today: string) => (plan.endDate ? Math.max(0, -daysBetween(today, plan.endDate)) : 0)
@@ -468,7 +474,7 @@ function gonogoSection(d: Draw): string {
   const closed = closedWords(plan, v.today, locale, v.timeZone)
   const past = closed ? 0 : daysPast(plan, v.today)
   const chip = past ? `<span class="po-chip">${plural(past, "day")} past end</span>` : ""
-  const criteria = [...o.gonogo.criteria.filter(c => !c.met), ...o.gonogo.criteria.filter(c => c.met)]
+  const criteria = unmetFirst(o.gonogo.criteria)
   const withheld = o.gonogo.withheld
   const verdict = closed ? `${mark("closed")}<span>${closed}</span>`
     : withheld ? `${mark("closed")}<span>No verdict</span>`
@@ -521,6 +527,7 @@ function holdingItem(row: BugRow, d: Draw): string {
   const facts = [
     esc(bugName(b)),
     severityWords(b.severity).toLowerCase(),
+    priorityWords(b.priority).toLowerCase(),
     esc(b.state),
     b.targetDate ? `target ${zonedDayWords(b.targetDate, d.locale, d.v.timeZone)}` : "",
     row.held ? `${plural(row.held, "case")} failed or blocked` : "",
@@ -610,11 +617,6 @@ function outcomesBody(d: Draw): string {
   return `<p class="po-intro">Points by suite, each suite with the suites under it. A run counts when it passed, failed or was blocked.</p>${suites}${cases}`
 }
 
-// The order of outcomes from worst to best, which sorts the cases failed first.
-const WORST_FIRST: readonly Outcome[] = ["failed", "blocked", "notRun", "passed", "notApplicable"]
-
-export const worstOf = (c: Counts): Outcome => WORST_FIRST.find(o => c[o] > 0) ?? "notRun"
-
 // A case's runs, in each round when the plan has rounds, and the button that opens the list of its
 // results when it has any outside roll-up runs.
 function runsCell(o: Overview, c: CaseRow, key: string, open: boolean): string {
@@ -669,11 +671,11 @@ function resultsRow(o: Overview, caseId: number, worst: Outcome, key: string, ur
     `<thead><tr>${head}</tr></thead><tbody>${rows.join("")}</tbody></table>${note}</td></tr>`
 }
 
-// Every case of every suite, with its worst outcome, its counts and its runs, found and sorted as the
-// viewer asks, and the results of each case the viewer opened. The hub draws it again alone as the
+// Every case of every suite in the plan's order, with its worst outcome, its counts and its runs,
+// found and sorted as the viewer asks, and the results of each case the viewer opened. The hub draws it again alone as the
 // viewer types, so the box keeps its focus.
 export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => string, project?: string, runs: CaseRunsView = {}): { words: string; html: string } {
-  const all = o.suites.flatMap(s => s.cases.map(c => ({ c, suite: s.name, suiteId: s.id, worst: worstOf(c.counts) })))
+  const all = inPlanOrder(o.suites).flatMap(s => s.cases.map(c => ({ c, suite: s.name, suiteId: s.id, worst: worstOf(c.counts) })))
   const words = filter.text.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const waiting = new Set(o.waiting.map(w => `${w.suiteId} ${w.caseId}`))
   const shown = all.filter(({ c, suite, suiteId }) => {
@@ -758,7 +760,7 @@ function bugRow(d: Draw, r: BugRow, goLive: boolean, earlier = false): string {
   const b = r.bug
   const under = b.under === null ? "" : `<div class="po-under">Under ${link(d.url(b.under), parentWords(d, b.under))}</div>`
   return `<tr><td class="po-bugtitle">${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span>${under}</td>` +
-    `<td class="po-nowrap">${severityWords(b.severity)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
+    `<td class="po-nowrap">${severityWords(b.severity)}</td><td class="po-nowrap">${priorityWords(b.priority)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
     `<td class="po-nowrap">${b.targetDate ? zonedDayWords(b.targetDate, d.locale, d.v.timeZone) : `<span class="po-muted">No target date</span>`}</td>` +
     (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
     `${numCell(r.held)}${earlier ? numCell(r.earlierPassing) : ""}<td class="po-bugcases">${bugCases(d, r.cases)}</td></tr>`
@@ -770,7 +772,7 @@ function bugRow(d: Draw, r: BugRow, goLive: boolean, earlier = false): string {
 // rounds have results.
 function bugTable(d: Draw, rows: readonly BugRow[], found: boolean): string {
   const earlier = found && roundsCompared(d.o.rounds)
-  const head = heads("Bug", "Severity", "State", "Assigned to", "Target date", ...(found ? ["Go-live"] : [])) +
+  const head = heads("Bug", "Severity", "Priority", "State", "Assigned to", "Target date", ...(found ? ["Go-live"] : [])) +
     `<th scope="col" class="po-num">${found ? "Cases failed or blocked" : "Linked cases failed or blocked"}</th>` +
     (earlier ? `<th scope="col" class="po-num">Failed in an earlier round, pass now</th>` : "") + heads(found ? "Cases" : "Linked cases")
   return table(head, rows.map(r => bugRow(d, r, found, earlier)), "po-bugs-table")
@@ -779,7 +781,7 @@ function bugTable(d: Draw, rows: readonly BugRow[], found: boolean): string {
 function bugsBody(d: Draw): string {
   const { o } = d
   const found = o.bugs.length
-    ? `<p class="po-intro">The Bugs a test of this plan found, most cases failed or blocked first. ${HELD_WORDS}${roundsCompared(o.rounds) ? ` ${EARLIER_WORDS}` : ""}${o.bugs.some(r => r.bug.under !== null) ? " A Bug whose parent is a work item linked to the plan counts as found too." : ""}</p>` +
+    ? `<p class="po-intro">${FOUND_ORDER_WORDS} ${HELD_WORDS}${roundsCompared(o.rounds) ? ` ${EARLIER_WORDS}` : ""}${o.bugs.some(r => r.bug.under !== null) ? " A Bug whose parent is a work item linked to the plan counts as found too." : ""}</p>` +
       bugTable(d, o.bugs, true)
     : empty("No test of this plan has found a Bug.")
   const underTest = o.underTest.length
@@ -1143,12 +1145,12 @@ function printHtml(d: Draw): string {
   const plan = o.facts.plan
   const criteria = o.gonogo.withheld ? `<p>${esc(o.gonogo.withheld)}</p>`
     : `<ul>${o.gonogo.untested ? `<li>Not met. ${UNTESTED_RULE} ${esc(o.gonogo.untested)}</li>` : ""}` +
-      `${o.gonogo.criteria.map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")}</ul>`
+      `${unmetFirst(o.gonogo.criteria).map(c => `<li>${c.met ? "Met" : "Not met"}. ${esc(c.rule)} ${esc(c.actual)}</li>`).join("")}</ul>`
   const unread = unreadWords(o.facts.unread, String)
   const linked = linkedWords(o.linkedToFailing, String)
   const unlisted = o.holding.length - PRINT_SHOWN
   const holding = o.holding.length
-    ? `<ul>${o.holding.slice(0, PRINT_SHOWN).map(r => `<li>${esc(bugName(r.bug))}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${esc(r.bug.state)}.` +
+    ? `<ul>${o.holding.slice(0, PRINT_SHOWN).map(r => `<li>${esc(bugName(r.bug))}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${priorityWords(r.bug.priority).toLowerCase()}, ${esc(r.bug.state)}.` +
       `${r.bug.under === null ? "" : ` Under ${esc(parentWords(d, r.bug.under))}.`} ${r.bug.assignedTo ? `Assigned to ${esc(r.bug.assignedTo.name)}.` : "Not assigned."}</li>`).join("")}</ul>` +
       (unlisted <= 0 ? ""
         : unlisted === 1 ? "<p>1 more Bug holds the go-live, and the Bugs section of the page lists it.</p>"

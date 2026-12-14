@@ -3,7 +3,7 @@
 // the mark. The pass line still counts every outcome as Azure DevOps does. Pure: no SDK, no DOM, no
 // clock.
 
-import { latestResult, resultsByPoint, type Point, type Result } from "./model"
+import { byWorst, latestResult, resultsByPoint, type Point, type Result } from "./model"
 import { plural } from "./words"
 
 // One point whose latest result waits for review, with the outcome it has.
@@ -64,11 +64,12 @@ type Reviewable = Point & { outcome: WaitingPoint["outcome"] }
 const isReviewable = (p: Point): p is Reviewable => p.outcome === "passed" || p.outcome === "failed" || p.outcome === "blocked"
 
 // The points that passed, failed or were blocked whose latest result's comment marks the outcome as
-// waiting for review, in the plan's order. Give it the results without roll-ups, so a roll-up run that
+// waiting for review, the failed first, then the blocked, then the passed, each in the plan's order.
+// Give it the results without roll-ups, so a roll-up run that
 // records an outcome again does not hide the mark.
 export function waitingPoints(points: readonly Point[], results: readonly Result[]): WaitingPoint[] {
   const byPoint = resultsByPoint(points, results)
-  return points.filter(isReviewable)
+  return byWorst(points.filter(isReviewable), p => p.outcome)
     .filter(p => isPendingReview(latestResult(byPoint.get(p.id) ?? [])?.comment ?? ""))
     .map(p => ({ pointId: p.id, suiteId: p.suiteId, caseId: p.caseId, title: p.caseTitle, configuration: p.configuration, outcome: p.outcome, ...(p.outcomeName ? { outcomeName: p.outcomeName } : {}) }))
 }

@@ -4,11 +4,11 @@
 // layout number changes whenever they do. Pure: no SDK, no DOM, no clock.
 
 import { UNTESTED_RULE } from "./gonogo"
-import { passPercent, suiteTotals, type Counts, type Person } from "./model"
+import { byWorst, inPlanOrder, passPercent, suiteTotals, worstOf, type Counts, type Person } from "./model"
 import type { BugRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import type { TrendDay } from "./trend"
-import { PATHS, worstOf, type PageView } from "./render"
+import { PATHS, type PageView } from "./render"
 import { OUTCOME_WORDS, wallClock } from "./words"
 import { isExcelDay, type Cell, type Column, type Sheet } from "./xlsx"
 
@@ -124,14 +124,16 @@ function suites(c: Context): Sheet {
   }
 }
 
-// Every case of every suite in the suites' order, with its runs that passed of those that passed,
-// failed or were blocked.
+// Every case of every suite, failed first, then blocked, not run, passed and not applicable, each
+// outcome's cases in the plan's order, with its runs that passed of those that passed, failed or
+// were blocked.
 function cases(c: Context): Sheet {
   const { o } = c
+  const all = byWorst(inPlanOrder(o.suites).flatMap(s => s.cases.map(k => ({ s, k }))), x => worstOf(x.k.counts))
   return {
     name: "Cases",
     columns: columns("Case id", "Case", "Suite id", "Suite", "Worst outcome", ...COUNT_HEADINGS, "Runs passed", "Runs counted", "Run pass rate"),
-    rows: o.suites.flatMap(s => s.cases.map(k => [
+    rows: all.map(({ s, k }) => [
       k.caseId,
       item(c, k.caseId, k.title),
       s.id,
@@ -141,7 +143,7 @@ function cases(c: Context): Sheet {
       k.runs.passed,
       k.runs.of,
       k.runs.of ? { percent: Math.floor((k.runs.passed * 100) / k.runs.of) } : null,
-    ])),
+    ]),
   }
 }
 

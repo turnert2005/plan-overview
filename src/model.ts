@@ -73,6 +73,9 @@ export interface Bug {
   // The category of its state in its work item type, which says whether it is Closed.
   stateCategory: StateCategory
   severity: number | null
+  // The priority, 1 first, or null when the field is empty or the Bug's type has none. A Bug read
+  // before 2.4.0 has none.
+  priority?: number | null
   assignedTo: Person | null
   // The target date, as yyyy-mm-dd, or null.
   targetDate: string | null
@@ -145,7 +148,13 @@ export interface SuiteRow {
   requirementId: number | null
   counts: Counts
   cases: CaseRow[]
+  // The suite's place in the plan's tree, 0 first, before the suites under each suite are ranked.
+  order: number
 }
+
+// The suites in the plan's tree, so a list of cases keeps the plan's order while the Suites list
+// ranks them.
+export const inPlanOrder = (suites: readonly SuiteRow[]): SuiteRow[] => [...suites].sort((a, b) => a.order - b.order)
 
 // A case's results that passed, out of those that passed, failed or were blocked.
 export interface Runs {
@@ -277,6 +286,24 @@ export function countOutcomes(items: readonly { outcome: Outcome }[]): Counts {
   return counts
 }
 
+// The order of outcomes from worst to best, which puts what needs action first in each list of cases
+// or points.
+export const WORST_FIRST: readonly Outcome[] = ["failed", "blocked", "notRun", "passed", "notApplicable"]
+
+// A case's worst outcome among its points, or not run when it has none.
+export const worstOf = (c: Counts): Outcome => WORST_FIRST.find(o => c[o] > 0) ?? "notRun"
+
+// The items with the worst outcome first, each outcome's items in the order given.
+export function byWorst<T>(items: readonly T[], outcome: (item: T) => Outcome): T[] {
+  return [...items].sort((a, b) => WORST_FIRST.indexOf(outcome(a)) - WORST_FIRST.indexOf(outcome(b)))
+}
+
+// Compares two rows of counts so the one with more failed points comes first, then more blocked,
+// then more not run. Rows equal in all three compare as equal, so a sort keeps their order.
+export function needsFirst(a: Counts, b: Counts): number {
+  return b.failed - a.failed || b.blocked - a.blocked || b.notRun - a.notRun
+}
+
 // The whole percent that passed of the points that apply, rounded down so 99.9 never reads as 100.
 export function passPercent(counts: Counts): number {
   const applicable = counts.total - counts.notApplicable
@@ -294,8 +321,9 @@ export function caseRuns(results: readonly Result[]): Map<number, Runs> {
   return runs
 }
 
-// The suites in tree order, each child under its parent in the order Azure DevOps gives them, each
-// with the counts of its own points and its cases. A point whose suite the plan did not list, as when
+// The suites in tree order, each with the counts of its own points and its cases. The suites under a
+// suite go by failed points, most first, then blocked, then not run, each counting the suites under
+// it, then in the order Azure DevOps gives them. A point whose suite the plan did not list, as when
 // the suite was deleted while the page read the plan, counts under the plan's top suite, so the rows
 // add up to the plan's counts.
 export function suiteRows(suites: readonly Suite[], points: readonly Point[], results: readonly Result[]): SuiteRow[] {
@@ -308,14 +336,42 @@ export function suiteRows(suites: readonly Suite[], points: readonly Point[], re
   const top = children.get(null)?.[0]?.id
   const bySuite = new Map<number, Point[]>()
   for (const p of points) pushTo(bySuite, ids.has(p.suiteId) || top === undefined ? p.suiteId : top, p)
+  const own = new Map(suites.map(s => [s.id, countOutcomes(bySuite.get(s.id) ?? [])]))
+  const totals = new Map<number, Counts>()
+  // A suite's counts with those of every suite under it. A suite already on the path is a loop of
+  // parents, so it adds nothing a second time.
+  const totalOf = (id: number, path: Set<number>): Counts => {
+    const known = totals.get(id)
+    if (known) return known
+    const total = { ...(own.get(id) ?? emptyCounts()) }
+    path.add(id)
+    for (const child of children.get(id) ?? []) {
+      if (path.has(child.id)) continue
+      const sub = totalOf(child.id, path)
+      for (const key of Object.keys(total) as (keyof Counts)[]) total[key] += sub[key]
+    }
+    path.delete(id)
+    totals.set(id, total)
+    return total
+  }
+  // Each suite's place in the plan's tree, taken before the ranking below reorders it.
+  const place = new Map<number, number>()
+  const walk = (suite: Suite) => {
+    if (place.has(suite.id)) return
+    place.set(suite.id, place.size)
+    for (const child of children.get(suite.id) ?? []) walk(child)
+  }
+  for (const root of children.get(null) ?? []) walk(root)
+  for (const suite of suites) walk(suite)
+  for (const list of children.values()) list.sort((a, b) => needsFirst(totalOf(a.id, new Set()), totalOf(b.id, new Set())))
   const runs = caseRuns(results)
   const rows: SuiteRow[] = []
   const seen = new Set<number>()
   const visit = (suite: Suite, depth: number) => {
     if (seen.has(suite.id)) return
     seen.add(suite.id)
-    const own = bySuite.get(suite.id) ?? []
-    rows.push({ id: suite.id, name: suite.name, depth, requirementId: suite.requirementId, counts: countOutcomes(own), cases: caseRows(own, runs) })
+    const mine = bySuite.get(suite.id) ?? []
+    rows.push({ id: suite.id, name: suite.name, depth, requirementId: suite.requirementId, counts: own.get(suite.id) ?? countOutcomes(mine), cases: caseRows(mine, runs), order: place.get(suite.id) ?? place.size })
     for (const child of children.get(suite.id) ?? []) visit(child, depth + 1)
   }
   for (const root of children.get(null) ?? []) visit(root, 0)
