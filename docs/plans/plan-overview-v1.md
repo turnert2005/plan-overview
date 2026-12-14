@@ -653,7 +653,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 82 | Read each Bug's Acceptance Criteria, and open a Bug's row to show its gap, test-first. | Open. |
 | 83 | Say in the privacy statement, the listing and the README that the page reads Tags, Priority and Acceptance Criteria. | Open. |
 | 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Open, after the public 2.3.0. |
-| 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | In progress: the code is done in commits 14d0e51, 37d3933, 9d540a3 and d037be9, and my check of both files in Word and Excel comes next. |
+| 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
 
 ## After 1.0.0
 
@@ -1205,6 +1205,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-13 | Decisions 68 to 88 and tasks 79 to 84 are in the 2.4.0 plan on its own branch, so the rows here go on from decision 89 and task 85. |
 | 2026-12-13 | I approved every fix to the words and layout of both files for 2.3.0, as decisions 89 to 94 rule. |
 | 2026-12-13 | A sample of both files opened in Word and Excel on my desktop, Excel logged no repair, and each time in the report's 7 pages broke only after its comma. |
+| 2026-12-13 | Both sample files passed my check in Word and Excel, and I kept short titles wrapping in the widest upright tables, as decision 89 rules. |
 | 2026-12-13 | Task 80 reads each Bug's priority and orders every list as the Orders section says, and 870 tests pass. |
 | 2026-12-13 | The sentence that states the order of the Bugs found changes on the page and in the report, since the old one would be false. |
 | 2026-12-13 | That sentence is the one place where decision 88's rule of no new wording bends. |
@@ -1213,3 +1214,4 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-13 | Ranking the suites first moved the Cases list too, so each suite row now keeps its place in the plan's tree for the lists of cases. |
 | 2026-12-13 | On my word, main at ce40e2a merged into feature/2.4.0, so 2.4.0 builds on layout 2, and 890 tests pass. |
 | 2026-12-13 | In the report, the line that opens the Bugs found states the new order as a complete sentence, as decision 94 rules, while the page keeps its own line. |
+| 2026-12-13 | On the same word, main's pushed tip at 4cf7273 merged in too, while the unpushed 2.3.0 version bump stays out. |
