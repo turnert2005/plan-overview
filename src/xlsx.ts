@@ -6,7 +6,8 @@
 import { HEAD, PACKAGE_REL, REL, coreXml, escapeXml as escape, xmlText } from "./ooxml"
 import { utf8, zip, type ZipEntry } from "./zip"
 
-// A cell: empty, text, a number, a whole percent, a day ("2026-12-10"), a wall time ("2026-12-10T15:30") or a link.
+// A cell: empty, text, a number, a whole percent, a day ("2026-12-10"), a wall time ("2026-12-10T15:30"), or text
+// or a number that links.
 export type Cell =
   | null
   | string
@@ -15,6 +16,7 @@ export type Cell =
   | { day: string }
   | { time: string }
   | { text: string; url: string }
+  | { number: number; url: string }
 
 export interface Column {
   heading: string
@@ -185,7 +187,7 @@ function worksheet(sheet: Sheet, selected: boolean): { xml: string; links: strin
 }
 
 // A link the workbook may carry: only an https address.
-function linkOf(cell: Cell): { text: string; url: string } | null {
+function linkOf(cell: Cell): { url: string } | null {
   return cell !== null && typeof cell === "object" && "url" in cell && /^https:\/\//i.test(cell.url) ? cell : null
 }
 
@@ -196,12 +198,13 @@ function write(ref: string, cell: Cell, left: boolean): string {
     return inline(ref, text, text.includes("\n") ? STYLE.wrap : 0)
   }
   const value = (style: number, v: number) => {
-    const s = left ? LEFT[style] : style
+    const s = left ? (LEFT[style] ?? style) : style
     return `<c r="${ref}"${s ? ` s="${s}"` : ""}><v>${v}</v></c>`
   }
   if (typeof cell === "number") return Number.isFinite(cell) ? value(STYLE.plain, cell) : ""
   if ("percent" in cell) return Number.isFinite(cell.percent) ? value(STYLE.percent, cell.percent / 100) : ""
   if ("day" in cell) return value(STYLE.day, serial(cell.day, null))
+  if ("number" in cell) return Number.isFinite(cell.number) ? value(linkOf(cell) ? STYLE.link : STYLE.plain, cell.number) : ""
   if ("time" in cell) {
     const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(cell.time)
     if (!match) throw new Error(`Not a wall time in full: "${cell.time}".`)
@@ -249,6 +252,7 @@ function lengthOf(cell: Cell): number {
   if ("percent" in cell) return 4
   if ("day" in cell) return 10
   if ("time" in cell) return 16
+  if ("number" in cell) return String(cell.number).length
   return longestLine(cell.text)
 }
 

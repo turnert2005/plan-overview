@@ -276,6 +276,20 @@ describe("cells", () => {
     expect(entry(files, "xl/worksheets/sheet1.xml")).toContain('<c r="A2" t="inlineStr"><is><t xml:space="preserve">Bug 5</t></is></c>')
     expect(files.has("xl/worksheets/_rels/sheet1.xml.rels")).toBe(false)
   })
+
+  it("links a number as a number, so an id stays one", () => {
+    const files = parts([one({ number: 303, url: "https://dev.azure.com/org/project/_workitems/edit/303" })])
+    const xml = entry(files, "xl/worksheets/sheet1.xml")
+    expect(xml).toContain('<c r="A2" s="5"><v>303</v></c>')
+    expect(xml).toContain('<hyperlinks><hyperlink ref="A2" r:id="rId1"/></hyperlinks>')
+    expect(entry(files, "xl/worksheets/_rels/sheet1.xml.rels")).toContain('Target="https://dev.azure.com/org/project/_workitems/edit/303"')
+  })
+
+  it("writes a number with any other address as a plain number with no link", () => {
+    const files = parts([one({ number: 303, url: "javascript:alert(1)" })])
+    expect(entry(files, "xl/worksheets/sheet1.xml")).toContain('<c r="A2"><v>303</v></c>')
+    expect(entry(files, "xl/worksheets/sheet1.xml")).not.toContain("<hyperlink")
+  })
 })
 
 describe("text kept exactly as given", () => {

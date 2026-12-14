@@ -12,7 +12,7 @@ import { PATHS, worstOf, type PageView } from "./render"
 import { OUTCOME_WORDS, wallClock } from "./words"
 import { isExcelDay, type Cell, type Column, type Sheet } from "./xlsx"
 
-export const LAYOUT = 1
+export const LAYOUT = 2
 
 const COUNT_HEADINGS = ["Passed", "Failed", "Blocked", "Not run", "Not applicable"]
 
@@ -78,7 +78,7 @@ function summary(c: Context, version: string): Sheet {
   const rows: Cell[][] = []
   const row = (field: string, value: Cell, rule: Cell = null, actual: Cell = null) => rows.push([field, value, rule, actual])
   row("Plan", inProject(c, PATHS.plan(plan.id), plan.name))
-  row("Plan id", plan.id)
+  row("Plan ID", plan.id)
   row("Project", v.project ?? null)
   row("Organization", v.organization ?? null)
   row("Iteration", plan.iteration)
@@ -86,8 +86,8 @@ function summary(c: Context, version: string): Sheet {
   row("Start date", day(plan.startDate))
   row("End date", day(plan.endDate))
   row("Plan state", plan.active ? "Active" : "Inactive")
-  row("Read", time(c, v.readAt))
-  row("Since", time(c, o.since))
+  row("As of", time(c, v.readAt))
+  row("Changes since", time(c, o.since))
   row("Time zone", c.zone)
   row("Verdict", !plan.active ? "Closed" : g.withheld ? "No verdict" : g.verdict === "go" ? "Go" : "No go")
   if (g.withheld) row("Why no verdict", g.withheld)
@@ -113,7 +113,7 @@ function suites(c: Context): Sheet {
   const totals = suiteTotals(o.suites)
   return {
     name: "Suites",
-    columns: columns("Suite id", "Suite", "Depth", "Requirement", ...COUNT_HEADINGS, "Points", "Pass rate"),
+    columns: columns("Suite ID", "Suite", "Depth", "Requirement", ...COUNT_HEADINGS, "Points", "Pass rate"),
     rows: o.suites.map((s, i) => [
       s.id,
       inProject(c, PATHS.suite(o.facts.plan.id, s.id), s.name),
@@ -132,7 +132,7 @@ function cases(c: Context): Sheet {
   const { o } = c
   return {
     name: "Cases",
-    columns: columns("Case id", "Case", "Suite id", "Suite", "Worst outcome", ...COUNT_HEADINGS, "Runs passed", "Runs counted", "Run pass rate"),
+    columns: columns("Case ID", "Case", "Suite ID", "Suite", "Worst outcome", ...COUNT_HEADINGS, "Runs passed", "Runs counted", "Run pass rate"),
     rows: o.suites.flatMap(s => s.cases.map(k => [
       k.caseId,
       item(c, k.caseId, k.title),
@@ -152,14 +152,14 @@ function cases(c: Context): Sheet {
 function bugs(c: Context): Sheet {
   const { o } = c
   const caseList = (list: BugRow["cases"]) => list.map(k => `Case ${k.caseId}`).join(", ") || null
-  const under = (id: number | null): Cell => (id === null ? null : item(c, id, `${o.facts.tasks.find(t => t.id === id)?.type || "Work item"} ${id}`))
+  const parent = (id: number | null): Cell => (id === null ? null : { number: id, url: c.v.workItemUrl(id) })
   const bugRow = (group: string, r: BugRow, holds: boolean): Cell[] => {
     const b = r.bug
-    return [group, b.id, b.type || "Bug", item(c, b.id, b.title), b.severity, b.state, name(b.assignedTo), day(b.targetDate), holds ? "Holds" : "No", r.held, under(b.under), caseList(r.cases)]
+    return [group, b.id, b.type || "Bug", item(c, b.id, b.title), b.severity, b.state, name(b.assignedTo), day(b.targetDate), holds ? "Holds" : "No", r.held, parent(b.under), caseList(r.cases)]
   }
   return {
     name: "Bugs",
-    columns: columns("Group", "Id", "Type", "Title", "Severity", "State", "Assigned to", "Target date", "Go-live", "Cases failed or blocked", "Under", "Cases"),
+    columns: columns("Group", "ID", "Type", "Title", "Severity", "State", "Assigned to", "Target date", "Go-live", "Cases failed or blocked", "Parent ID", "Cases"),
     rows: [
       ...o.bugs.map(r => bugRow("Found by this plan", r, r.holds)),
       ...o.underTest.map(r => bugRow("Under test", r, false)),
@@ -174,7 +174,7 @@ function bugs(c: Context): Sheet {
 function retest(c: Context): Sheet {
   return {
     name: "Retest queue",
-    columns: columns("Case id", "Case", "Configuration", "Outcome", "Bugs", "Tester"),
+    columns: columns("Case ID", "Case", "Configuration", "Outcome", "Bugs", "Tester"),
     rows: c.o.retest.map(r => [r.caseId, item(c, r.caseId, r.title), r.configuration, r.outcomeName ?? OUTCOME_WORDS[r.outcome], r.bugs.map(bugName).join(", ") || null, name(r.owner)]),
   }
 }
@@ -188,7 +188,7 @@ function blocked(c: Context): Sheet {
           : ["Nothing recorded", null, null, name(w.owner)]
   return {
     name: "Blocked",
-    columns: columns("Point id", "Case id", "Case", "Configuration", "Waits on", "Work item id", "Title or note", "Owner"),
+    columns: columns("Point ID", "Case ID", "Case", "Configuration", "Waits on", "Work item ID", "Title or note", "Owner"),
     rows: c.o.blocked.flatMap(r => (r.waitsOn.length ? r.waitsOn : [null]).map(w => [r.pointId, r.caseId, item(c, r.caseId, r.title), r.configuration, ...waits(w)])),
   }
 }
@@ -196,7 +196,7 @@ function blocked(c: Context): Sheet {
 function linked(c: Context): Sheet {
   return {
     name: "Linked work items",
-    columns: columns("Id", "Type", "Title", "State", "Assigned to"),
+    columns: columns("ID", "Type", "Title", "State", "Assigned to"),
     rows: c.o.facts.tasks.map(t => [t.id, t.type, item(c, t.id, t.title), t.state, name(t.assignedTo)]),
   }
 }
@@ -206,7 +206,7 @@ function since(c: Context): Sheet {
   const { o } = c
   return {
     name: "Since yesterday",
-    columns: columns("Change", "Id", "Title", "Configuration", "Was", "Now", "When"),
+    columns: columns("Change", "ID", "Title", "Configuration", "Was", "Now", "When"),
     rows: [
       ...o.outcomeChanges.map(x => ["Outcome", x.caseId, item(c, x.caseId, x.title), x.configuration, x.fromName ?? OUTCOME_WORDS[x.from], x.toName ?? OUTCOME_WORDS[x.to], time(c, x.at)]),
       ...(o.bugChanges ?? []).map(x => ["Bug state", x.bug.id, item(c, x.bug.id, x.bug.title), null, x.from ?? "Not filed yet", x.to, null]),
