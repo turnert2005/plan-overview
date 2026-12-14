@@ -34,6 +34,8 @@ Each list shows its first 10 and its count, with a button to the section that ha
 - **Sign-off**, who signed off, when, on what counts, with how many outcomes waiting for review and whether each still stands, with a sheet to print that names the plan's id, project and organization, lists the sign-offs that stand and up to 20 Bugs that hold the go-live, counting the rest.
 - **About this plan**, the plan's description with its headings, lists, tables and links, collapsed.
 
+![The two rounds of a sample plan with their cases run, passed and failed, and each case's outcome in each round, with one failed case fixed](images/screenshot-rounds-dark.png)
+
 ![The Bugs the plan found, with the three that hold the go-live first, and a Bug its cases only test](images/screenshot-bugs-dark.png)
 
 ![The builds, the configurations and a No go sign-off that replaced the same person's earlier one](images/screenshot-signoff-dark.png)

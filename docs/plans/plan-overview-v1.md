@@ -1046,3 +1046,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-13 | Focus stayed on a case's button through two presses of Enter, which opened its row and closed it. |
 | 2026-12-13 | The check did not reach a file count above 0, a file read that fails, or the view of a viewer who does not own the plan, since no sandbox result has files and the sandbox has one account. |
 | 2026-12-13 | Runs 28 and 108 keep their round names until I decide whether the listing screenshot of Rounds comes from plan 119. |
+| 2026-12-13 | On my word, a throwaway window on dev copy 2.3.1 attached one sample text file to result 100015 of run 108 on plan 119, as attachment 2. |
+| 2026-12-13 | Case 132's opened row then read 1 file for that result and 0 for its other results, so a file count above 0 is checked live. |
+| 2026-12-13 | The listing's Rounds screenshot came from plan 119 in that window, at 1,180 px in the dark theme, with the save of the view blocked. |
+| 2026-12-13 | Runs 28 and 108 keep their round names, since the listing's Rounds screenshot comes from plan 119. |
+| 2026-12-13 | A file read that fails and the view of a viewer who does not own the plan still rest on their unit tests. |
