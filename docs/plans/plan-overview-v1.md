@@ -113,6 +113,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 92 | The workbook's look | My ruling, 2026-12-13: the workbook sets its headings as the report does, sets the Summary's values at the left and prints each sheet landscape, one page wide, with no name or heading changed. |
 | 93 | The report's type | My ruling, 2026-12-13: text from Azure DevOps in a table or the cover's block is 9 point Consolas, like the table text beside it, and a time, day or count in the report's own words holds together with no-break spaces. |
 | 94 | The lines that open tables | Default: each line that opens a table in the report is a complete sentence, and the page keeps its own lines, since the fixes I approved cover only the report's copy. |
+| 95 | The gap as built | My ruling, 2026-12-14: what a Bug does today comes from the newest failed result that has a comment, a Closed Bug shows none, and "Tests" also lists the earlier failures now passing, which settles how task 82 reads decisions 85 and 86. |
 
 Decisions 38 to 41 hold these parts, as I chose them on 2026-12-07.
 
@@ -666,7 +667,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 80 | Read each Bug's priority, and order every list as the Orders section says, test-first, with the Rules and Sections it changes. | Done 2026-12-13 on branch feature/2.4.0. |
 | 81 | Read the `Not run:` tags of each Test Case, and show the reasons in the Summary, in Outcomes and under each case not run, test-first. | Done 2026-12-14 on branch feature/2.4.0. |
 | 82 | Read each Bug's Acceptance Criteria, and open a Bug's row to show its gap, test-first. | Done 2026-12-14 on branch feature/2.4.0. |
-| 83 | Say in the privacy statement, the listing and the README that the page reads Tags, Priority and Acceptance Criteria. | Open. |
+| 83 | Say in the privacy statement, the listing and the README that the page reads Tags, Priority and Acceptance Criteria. | Done 2026-12-14 on branch feature/2.4.0. |
 | 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Open, after the public 2.3.0. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
 
@@ -1241,3 +1242,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-14 | The sample plan gives Bug 201 Acceptance Criteria and gives its failed result a comment, so the preview shows each part of the gap. |
 | 2026-12-14 | The sandbox's inherited Agile process has no Acceptance Criteria field on its Bug, so task 84's live check needs that field added on my word. |
 | 2026-12-14 | The report and the workbook leave the gap out, as decision 88 rules. |
+| 2026-12-14 | I kept the three readings of task 82, as decision 95 records. |
+| 2026-12-14 | Task 83 names the new fields in the privacy statement, the listing and the README, and says how to tag a reason and where a Bug's gap comes from. |
+| 2026-12-14 | The listing and the README now state the new orders, since the listing still ranked the Bugs by cases blocked. |
+| 2026-12-14 | The README's table of parts gains `src/reasons.ts`, which task 81 added. |
+| 2026-12-14 | A listing test checks the tag's form, the note on Acceptance Criteria and the new fields in the privacy statement, and 916 tests pass. |

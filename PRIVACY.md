@@ -10,6 +10,7 @@ The publisher runs no server, and no data from the extension reaches the publish
 - It reads the test plan you choose: its suites, test points, runs and results.
 - It reads how many files are attached to each result of a case when you open that case, and reads none of the files.
 - It reads the work items the plan names or its test results link to, such as its requirements and Bugs, and the Bugs' states a day earlier.
+- It reads the tags of the plan's Test Cases, for the reason a point has not run, and the Priority and Acceptance Criteria of its Bugs.
 - It reads the Bug types of the plan's project and the states of each type a Bug uses.
 - It reads the Discussion of the plan's work item, where it records sign-offs, exit criteria and round dates.
 - It reads the plan's outcomes day by day from Analytics, to draw the trend.

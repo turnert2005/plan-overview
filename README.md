@@ -16,8 +16,9 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 |---|---|---|
 | Facts and counts | `src/model.ts` | Sorts outcomes, counts each suite's points and counts each case's runs. |
 | Go/no-go | `src/gonogo.ts` | Finds the Bugs that hold the go-live, checks each exit criterion and reads a team's saved settings. |
-| What is needed | `src/needs.ts` | Ranks the Bugs by cases blocked, lists the retest queue and the blocked cases, and reads a Bug's cases and what a blocked case waits on from each point's latest result. |
+| What is needed | `src/needs.ts` | Ranks the Bugs by state, priority and cases held, lists the retest queue and the blocked cases, reads a Bug's cases and what a blocked case waits on from each point's latest result, and gathers each Bug's gap. |
 | Review | `src/review.ts` | Finds and counts the outcomes whose latest result's comment says they wait for review, by outcome. |
+| Reasons | `src/reasons.ts` | Groups the points not run by the reason a tag on each Test Case gives. |
 | Trend | `src/trend.ts` | Reads the Analytics trend and forecasts the points that pass by the end date. |
 | Rounds | `src/rounds.ts` | Puts runs in rounds by name or by the owner's round dates, compares each case round to round and counts each case's runs by round. |
 | Changes | `src/changes.ts` | Finds what changed since yesterday and counts each point's latest outcome by build and by configuration. |
@@ -77,6 +78,14 @@ The page reads only the latest such entry the owner's account made.
 The Rounds section compares each case's last outcome in each round, and a case's row under Outcomes opens to list each of its results.
 A Bug counts a failed or blocked case only when the case's latest result links that Bug, or links no Bug at all and the case tests the Bug.
 A blocked case waits on the Bugs its latest result links, or, when it links none, on the first sentence of that result's comment.
+
+Each list that is not in date or round order puts what needs action first, and the Orders section of the plan gives each list's order.
+Bugs go open first, then ready for retest, then Closed, and within each by the number in their Priority field, 1 first and none last, then by the cases each holds.
+A point not run takes its reason from a tag on its Test Case in the form "Not run: <reason>", and a case with no such tag shows "No reason recorded".
+
+A Bug's row opens to show its gap: "Fixed when" from its Acceptance Criteria made safe, "Tests" from the cases its counts hold, and the comment of the newest failed result that links it.
+Only a Scrum project's Bug has Acceptance Criteria by default, so a Bug of the other processes shows "No gap recorded" until the field is added to its type.
+Tags, Priority and Acceptance Criteria are fields of work items the page already reads, so they need no new scope.
 
 **Word report** and **Excel workbook**, beside Refresh, download the plan as the page last read it.
 The page writes both files itself with no library, and the report uses neutral grays so a team can rebuild it in its own brand.

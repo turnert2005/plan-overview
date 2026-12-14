@@ -61,6 +61,18 @@ describe("the listing", () => {
     expect(privacy).toContain("It reads how many files are attached to each result of a case when you open that case, and reads none of the files.")
   })
 
+  // 2.4.0 reads three more fields of work items the page already reads: the tags of the Test Cases, and
+  // the Priority and Acceptance Criteria of the Bugs. The listing says how a team writes a reason and
+  // where the gap comes from, and the statement names the fields.
+  it("says how a team tags a reason a point has not run, and where a Bug's gap comes from", () => {
+    expect(listing).toContain('To give the points of a case not run their reason, tag its Test Case "Not run:" and the reason, such as "Not run: Waiting on test data".')
+    expect(listing).toContain("Only a Scrum project's Bug has Acceptance Criteria by default, so in an Agile, CMMI or Basic project each Bug or Issue shows \"No gap recorded\" until the field is added to its type.")
+    expect(listing).toContain("It reads the tags of the plan's Test Cases and the Priority and Acceptance Criteria of its Bugs, which need no new scope.")
+    expect(listing).not.toContain("ranked by cases blocked")
+    const privacy = read("PRIVACY.md")
+    expect(privacy).toContain("It reads the tags of the plan's Test Cases, for the reason a point has not run, and the Priority and Acceptance Criteria of its Bugs.")
+  })
+
   // The built-in Test plans entry draws the Fluent icon TestPlan, so the hub's entry draws another.
   it("gives the hub an icon of its own, apart from the built-in Test plans entry", () => {
     const hub = manifest.contributions.find((c: { type: string }) => c.type === "ms.vss-web.hub")
