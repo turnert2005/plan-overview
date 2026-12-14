@@ -79,13 +79,13 @@ function coverOf(c: Context, version: string, exporter: string): Cover {
     subtitle: `Plan ${plan.id}`,
     fields: [
       ["Plan", inProject(c, PATHS.plan(plan.id), plan.name)],
-      ["Plan id", plan.id],
+      ["Plan ID", plan.id],
       ["Project", known(v.project)],
       ["Organization", known(v.organization)],
       ["Iteration", plan.iteration.trim() ? verbatim(plan.iteration) : "No iteration"],
       ["Owner", plan.owner ? verbatim(plan.owner.name) : "No owner"],
       ["Exported by", known(exporter)],
-      ["Read", (v.readAt && unbroken(timeWords(v.readAt, c.locale, v.timeZone))) || "Not known"],
+      ["As of", (v.readAt && unbroken(timeWords(v.readAt, c.locale, v.timeZone))) || "Not known"],
       ["Extension version", version],
     ],
   }
@@ -107,7 +107,7 @@ function verdictBlocks(c: Context): Block[] {
   if (review) {
     blocks.push(paragraph(`${review} ${REVIEW_RULE}`))
     if (o.waiting.length) {
-      blocks.push(table(["Case id", "Case", "Configuration", "Outcome"], o.waiting.map(w =>
+      blocks.push(table(["Case ID", "Case", "Configuration", "Outcome"], o.waiting.map(w =>
         [w.caseId, item(c, w.caseId, w.title), verbatim(w.configuration), outcome(w.outcome, w.outcomeName)])))
     }
   }
@@ -120,7 +120,7 @@ function verdictBlocks(c: Context): Block[] {
     blocks.push(paragraph(linked.length === 1
       ? "1 Bug would hold the go-live and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out. Associate it with a failed result to count it."
       : `${linked.length} Bugs would hold the go-live and are tested by a case that fails, but no result of this plan is associated with them, so the verdict leaves them out. Associate one with a failed result to count it.`))
-    blocks.push(table(["Id", "Bug", "Severity", "State"], linked.map(b => [b.id, item(c, b.id, b.title), severity(b), verbatim(b.state)])))
+    blocks.push(table(["ID", "Bug", "Severity", "State"], linked.map(b => [b.id, item(c, b.id, b.title), severity(b), verbatim(b.state)])))
   }
   if (g.withheld) return [...blocks, paragraph(g.withheld)]
   const rows: DocCell[][] = [
@@ -129,7 +129,7 @@ function verdictBlocks(c: Context): Block[] {
     ...g.criteria.filter(k => k.met).map(k => ["Met", k.rule, k.actual]),
   ]
   if (rows.length) {
-    blocks.push(paragraph("Each exit criterion and what the plan shows, the unmet ones first."), table(["Result", "Exit criterion", "What the plan shows"], rows))
+    blocks.push(paragraph("Each exit criterion sits beside what the plan shows, and the unmet ones come first."), table(["Result", "Exit criterion", "What the plan shows"], rows))
   }
   return blocks
 }
@@ -143,7 +143,7 @@ function neededBlocks(c: Context): Block[] {
   return [
     heading(2, "Bugs that hold the go-live"),
     o.holding.length
-      ? table(["Id", "Bug", "Severity", "State", "Assigned to", "Target date", "Cases failed or blocked"], o.holding.map(r =>
+      ? table(["ID", "Bug", "Severity", "State", "Assigned to", "Target date", "Cases failed or blocked"], o.holding.map(r =>
         [r.bug.id, item(c, r.bug.id, r.bug.title), severity(r.bug), verbatim(r.bug.state), person(r.bug.assignedTo), target(c, r.bug), r.held]))
       : paragraph("No Bug holds the go-live."),
     heading(2, "Blocked cases"),
@@ -166,7 +166,7 @@ function outcomesBlocks(c: Context): Block[] {
   const totals = suiteTotals(o.suites)
   const requirements = o.suites.some(s => s.requirementId !== null)
   const blocks: Block[] = [
-    paragraph("Points by suite, each suite with the suites under it. A run counts when it passed, failed or was blocked."),
+    paragraph("Each suite counts its own points and those of the suites under it. A run counts when it passed, failed or was blocked."),
     table(["Suite", "Level", ...COUNT_COLUMNS, "Pass rate", ...(requirements ? ["Requirement"] : [])], o.suites.map((s, i) => [
       suite(s), s.depth + 1, ...countCells(totals[i]), rate(totals[i]),
       ...(requirements ? [s.requirementId === null ? null : { text: `Requirement ${s.requirementId}`, url: c.v.workItemUrl(s.requirementId) }] : []),
@@ -175,10 +175,10 @@ function outcomesBlocks(c: Context): Block[] {
   if (!o.suites.some(s => s.cases.length)) return blocks
   const open = o.suites.map(s => ({ s, cases: s.cases.filter(k => NOT_PASSED.includes(worstOf(k.counts))) })).filter(x => x.cases.length)
   blocks.push(heading(2, "Cases not yet passed"), paragraph(open.length
-    ? "Each case whose worst outcome is failed, blocked or not run, by suite. The workbook lists every case."
+    ? "Each suite lists its cases whose worst outcome is failed, blocked or not run. The workbook lists every case."
     : "Every case has passed or does not apply. The workbook lists every case."))
   for (const { s, cases } of open) {
-    blocks.push(heading(3, `Suite ${s.id}`), suite(s), table(["Case id", "Case", "Worst outcome", ...COUNT_COLUMNS, "Runs"], cases.map(k =>
+    blocks.push(heading(3, `Suite ${s.id}`), suite(s), table(["Case ID", "Case", "Worst outcome", ...COUNT_COLUMNS, "Runs"], cases.map(k =>
       [k.caseId, item(c, k.caseId, k.title), OUTCOME_WORDS[worstOf(k.counts)], ...countCells(k.counts), runsWords(k.runs)])))
   }
   return blocks
@@ -207,8 +207,8 @@ function bugTable(c: Context, rows: readonly BugRow[], found: boolean): Block {
   const typed = rows.some(r => (r.bug.type || "Bug") !== "Bug")
   const parents = rows.some(r => r.bug.under !== null)
   const columns = [
-    "Id", "Bug", ...(typed ? ["Type"] : []), "Severity", "State", "Assigned to", "Target date", ...(found ? ["Go-live"] : []),
-    found ? "Cases failed or blocked" : "Linked cases failed or blocked", found ? "Case ids" : "Linked case ids", ...(parents ? ["Parent id"] : []),
+    "ID", "Bug", ...(typed ? ["Type"] : []), "Severity", "State", "Assigned to", "Target date", ...(found ? ["Go-live"] : []),
+    found ? "Cases failed or blocked" : "Linked cases failed or blocked", found ? "Case IDs" : "Linked case IDs", ...(parents ? ["Parent ID"] : []),
   ]
   return table(columns, rows.map(r => {
     const b = r.bug
@@ -226,19 +226,19 @@ function bugsBlocks(c: Context): Block[] {
   const blocks: Block[] = [
     heading(2, "Found by this plan"),
     ...(o.bugs.length
-      ? [paragraph(`The Bugs a test of this plan found, most cases failed or blocked first. ${HELD_WORDS}${under}`), bugTable(c, o.bugs, true)]
+      ? [paragraph(`A test of this plan found each Bug below, and those with the most cases failed or blocked come first. ${HELD_WORDS}${under}`), bugTable(c, o.bugs, true)]
       : [paragraph("No test of this plan has found a Bug.")]),
     heading(2, "Under test"),
     ...(o.underTest.length
-      ? [paragraph("Bugs the cases test or relate to, such as a fix delivered as a Bug or a defect found in use. No result of this plan names them. They do not hold the go-live."),
+      ? [paragraph("The cases test or relate to each Bug below, such as a fix delivered as a Bug or a defect found in use. No result of this plan names them. They do not hold the go-live."),
         bugTable(c, o.underTest, false)]
       : [paragraph("No case tests a Bug that this plan did not find.")]),
   ]
   if (o.others.length) {
     blocks.push(
       heading(2, "Outside the Bug category"),
-      paragraph("Work items a result of this plan names whose type is not one of the project's Bug types, such as a custom defect type. They do not hold the go-live."),
-      table(["Id", "Work item", "Type", "State", "Assigned to", "Case ids"], o.others.map(r =>
+      paragraph("A result of this plan names each work item below, but its type is not one of the project's Bug types, such as a custom defect type. They do not hold the go-live."),
+      table(["ID", "Work item", "Type", "State", "Assigned to", "Case IDs"], o.others.map(r =>
         [r.item.id, item(c, r.item.id, r.item.title), verbatim(r.item.type), verbatim(r.item.state), person(r.item.assignedTo), caseIds(r.cases)])),
     )
   }
@@ -250,7 +250,7 @@ function bugsBlocks(c: Context): Block[] {
 function retestBlocks(c: Context): Block[] {
   const { o, v } = c
   const state = o.settings.readyForRetest
-  const blocks: Block[] = [paragraph("Failed or blocked cases whose Bug is in the state that is ready for a retest. A Bug a test found is retested only on the configurations where it was found.")]
+  const blocks: Block[] = [paragraph("Each case below failed or was blocked, and its Bug is in the state that is ready for a retest. A Bug a test found is retested only on the configurations where it was found.")]
   if (state.trim()) blocks.push(paragraph("A Bug is ready for a retest in this state:"), verbatim(state))
   const set = v.retestDefault
   if (set) {
@@ -260,7 +260,7 @@ function retestBlocks(c: Context): Block[] {
     else blocks.push(paragraph(when ? `${lead} It was set on ${when}.` : lead))
   }
   if (o.retest.length) {
-    blocks.push(table(["Case id", "Case", "Configuration", "Outcome", "Bug ids", "Tester"], o.retest.map(r =>
+    blocks.push(table(["Case ID", "Case", "Configuration", "Outcome", "Bug IDs", "Tester"], o.retest.map(r =>
       [r.caseId, item(c, r.caseId, r.title), verbatim(r.configuration), outcome(r.outcome, r.outcomeName), r.bugs.map(b => b.id).join(", "), person(r.owner)])))
   } else if (o.retestProblem) {
     // The problem names the state when the project has none of that name, so the report says it in words of its own.
@@ -287,8 +287,8 @@ function blockedBlocks(c: Context): Block[] {
     return waits.map(w => [...point, ...waitsCells(c, w)])
   })
   return [
-    paragraph("Each blocked point and what it waits on: the Bugs its latest result links, or else the first sentence of that result's comment."),
-    table(["Case id", "Case", "Configuration", "Waits on", "Id", "Title or note", "Owner"], rows),
+    paragraph("Each blocked point below shows what it waits on: the Bugs its latest result links, or else the first sentence of that result's comment."),
+    table(["Case ID", "Case", "Configuration", "Waits on", "ID", "Title or note", "Owner"], rows),
   ]
 }
 
@@ -297,7 +297,7 @@ function linkedBlocks(c: Context): Block[] {
   if (!tasks.length) return [paragraph("No work item is linked to the test plan.")]
   return [
     paragraph(`${plural(tasks.length, "work item")} ${tasks.length === 1 ? "is" : "are"} linked to the test plan.`),
-    table(["Id", "Work item", "Type", "State", "Assigned to"], tasks.map(t => [t.id, item(c, t.id, t.title), verbatim(t.type), verbatim(t.state), person(t.assignedTo)])),
+    table(["ID", "Work item", "Type", "State", "Assigned to"], tasks.map(t => [t.id, item(c, t.id, t.title), verbatim(t.type), verbatim(t.state), person(t.assignedTo)])),
   ]
 }
 
@@ -312,16 +312,16 @@ function sinceBlocks(c: Context): Block[] {
     v.projectUrl ? { text: time(c, at), url: `${v.projectUrl}${PATHS.result(runId, resultId)}` } : time(c, at)
   const changes = o.bugChanges
   return [
-    paragraph(`The 24 hours since ${time(c, o.since)}. ${recorded}${repeated}`),
+    paragraph(`This section covers the 24 hours since ${time(c, o.since)}. ${recorded}${repeated}`),
     heading(2, "Outcomes that changed"),
     o.outcomeChanges.length
-      ? table(["Case id", "Case", "Configuration", "Was", "Now", "When"], o.outcomeChanges.map(x =>
+      ? table(["Case ID", "Case", "Configuration", "Was", "Now", "When"], o.outcomeChanges.map(x =>
         [x.caseId, item(c, x.caseId, x.title), verbatim(x.configuration), outcome(x.from, x.fromName), outcome(x.to, x.toName), when(x.runId, x.resultId, x.at)]))
       : paragraph("No point's outcome changed."),
     heading(2, "Bugs that changed state"),
     changes === null ? paragraph("Azure DevOps could not say what state each Bug was in yesterday, so Bug changes are not shown.")
       : changes.length
-        ? table(["Id", "Bug", "Was", "Now"], changes.map(x => [x.bug.id, item(c, x.bug.id, x.bug.title), x.from === null ? "Not filed yet" : verbatim(x.from), verbatim(x.to)]))
+        ? table(["ID", "Bug", "Was", "Now"], changes.map(x => [x.bug.id, item(c, x.bug.id, x.bug.title), x.from === null ? "Not filed yet" : verbatim(x.from), verbatim(x.to)]))
         : paragraph("No Bug changed state."),
   ]
 }
@@ -332,7 +332,7 @@ function buildsBlocks(c: Context): Block[] {
   if (o.builds.length) {
     const earlier = o.builds.reduce((n, b) => n + b.earlier, 0)
     blocks.push(
-      paragraph("The latest result of each point in each build, the build with the latest result first. A run that records again what other runs recorded, such as a roll-up for a sign-off, is left out. A run whose name starts with Roll-up counts as one when other runs have each of its points."),
+      paragraph("Each build counts the latest result of each point run in it, and the build with the latest result comes first. A run that records again what other runs recorded, such as a roll-up for a sign-off, is left out. A run whose name starts with Roll-up counts as one when other runs have each of its points."),
       table(["Build", ...COUNT_COLUMNS, "Latest result"], o.builds.map(b =>
         [b.build ? inProject(c, PATHS.build(b.build.id), b.build.number) : "No build", ...countCells(b.counts), time(c, b.last)])),
     )
@@ -351,7 +351,7 @@ function buildsBlocks(c: Context): Block[] {
 // comment. The sign-in names of the accounts stay out.
 function signoffBlocks(c: Context): Block[] {
   const signoffs = c.o.facts.signoffs
-  const intro = paragraph("Who signed off on the plan, at what verdict and pass rate. A later sign-off replaces the same person's earlier one, and each person can withdraw their own. " +
+  const intro = paragraph("Each row names who signed off on the plan, at what verdict and pass rate. A later sign-off replaces the same person's earlier one, and each person can withdraw their own. " +
     "Each sign-off is also recorded in the Discussion of the plan's work item, which keeps who made it and when.")
   if (!signoffs.length) return [intro, paragraph("No one has signed off on this plan yet.")]
   const review = signoffs.some(s => (s.review?.waiting ?? 0) > 0)
