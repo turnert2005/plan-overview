@@ -240,7 +240,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, the points not run by reason, and each case with its worst outcome, its reason when it has not run, its pass rate across its runs, its runs by round and each of its results, to find, filter and sort. |
 | 3 | Rounds | Each round with its dates and its cases run, passed, failed and blocked, then each case's last outcome in each round and its movement. |
 | 4 | Trend | Outcomes by day toward the end date, with a forecast. |
-| 5 | Bugs | Each Bug's severity, priority, state, target date, whether it holds the go-live and the cases it fails, with the configurations where a test found it when the plan has more than one, in the order the Orders section gives. |
+| 5 | Bugs | Each Bug's severity, priority, state, target date, whether it holds the go-live, the cases it fails, with the configurations where a test found it when the plan has more than one, and its gap when its row opens, in the order the Orders section gives. |
 | 6 | Retest queue | The cases whose Bug is in the state the team sets as ready for retest, on the configurations where a test found it. |
 | 7 | Blocked | Each blocked case, what it waits on and who owns that. |
 | 8 | Linked work items | The work items linked to the plan, of any type, with how many of each type. |
@@ -254,7 +254,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | 2 | Outcomes | The plan's suites and test points, the tags of its test cases, the results of the plan's test runs and, when a case's row opens, the attachments of its results. |
 | 3 | Rounds | The names of the plan's test runs, or the round dates on the record of the plan's work item, and the results of those runs. |
 | 4 | Trend | The Analytics entity set `TestPointHistorySnapshot`, filtered by plan and date and grouped by day and outcome. |
-| 5 | Bugs | The links of the plan's test cases, the Bugs associated with the plan's results and the children of the work items linked to the plan. |
+| 5 | Bugs | The links of the plan's test cases, the Bugs associated with the plan's results, the children of the work items linked to the plan, and each Bug's Acceptance Criteria with the comments of the failed results that link it. |
 | 6 | Retest queue | The Bugs of section 5 and the setting for the ready-for-retest state. |
 | 7 | Blocked | The blocked points and their latest results, with the Bugs those results link. |
 | 8 | Linked work items | The links of the test plan's own work item. |
@@ -303,6 +303,7 @@ My brief of 2026-12-13 asks for each list on each tab with its order today, read
 | Under test | Most linked cases failed or blocked first, then open before Closed, then severity, then id. | Open, ready for retest, then Closed, each by priority, then linked cases failed or blocked, then id. |
 | Outside the Bug category | Id order. | Most cases first, then id. |
 | The cases of a Bug | Case id order. | Failed, blocked, not run, then passed, each in the plan's order. |
+| The tests in a Bug's gap | Not shown today. | Failed, blocked, then those that pass now, each in the plan's order. |
 
 ### Retest queue and Blocked
 
@@ -458,6 +459,13 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 - An open Bug holds a case when the latest result of one of the case's failed or blocked points links the Bug.
 - When that latest result links no Bug, or the point has no result, the open Bug holds the case when the case links it by Tests or Tested By.
 - A Bug's earlier failures now passing are the cases whose every point that failed in an earlier round, with a result that links the Bug, now passes.
+- A Bug's row opens to show its gap, as decision 86 rules, and stays open until the viewer closes it or picks another plan.
+- Acceptance Criteria that hold no text, such as an empty line, show "No gap recorded", as does a Bug whose type has no such field.
+- "Tests" lists the cases the Bug holds, then its earlier failures now passing, so the list agrees with the counts on its row.
+- When the plan has more than one configuration, each case in "Tests" names the configurations where it is held or now passes.
+- A Closed Bug holds no case, so its gap lists only its earlier failures now passing and shows nothing of what it does today.
+- What a Bug does today is the comment of the newest failed result outside roll-up runs that links the Bug and has a comment, trimmed and otherwise word for word.
+- Under that comment the page names the result's case, its configuration when the plan has more than one, and its day in the viewer's own time zone.
 - The retest queue holds each failed or blocked point whose Bug is in the ready-for-retest state: a Bug a test found matches only the points whose results found it, and a Bug linked to a case matches every point of that case.
 - Until the record names criteria, the ready-for-retest state is the project's retest default when one stands.
 - With no default standing, it is the first state in the Resolved category of the project's Bug types, its default Bug type first, and a project with no such state has none until the criteria or a default name one.
@@ -657,7 +665,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 79 | Plan priority and one order, a reason for each point not run and the gap on each Bug, as decisions 68 to 88 rule. | Done 2026-12-13 on branch feature/2.4.0. |
 | 80 | Read each Bug's priority, and order every list as the Orders section says, test-first, with the Rules and Sections it changes. | Done 2026-12-13 on branch feature/2.4.0. |
 | 81 | Read the `Not run:` tags of each Test Case, and show the reasons in the Summary, in Outcomes and under each case not run, test-first. | Done 2026-12-14 on branch feature/2.4.0. |
-| 82 | Read each Bug's Acceptance Criteria, and open a Bug's row to show its gap, test-first. | Open. |
+| 82 | Read each Bug's Acceptance Criteria, and open a Bug's row to show its gap, test-first. | Done 2026-12-14 on branch feature/2.4.0. |
 | 83 | Say in the privacy statement, the listing and the README that the page reads Tags, Priority and Acceptance Criteria. | Open. |
 | 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Open, after the public 2.3.0. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
@@ -1226,3 +1234,10 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-14 | The Summary shows the reasons on their own line under the bar, with "no reason recorded" first, as decision 84 orders. |
 | 2026-12-14 | The sample plan gives its one case not run the reason "Waiting on test data", so the preview shows each place a reason appears. |
 | 2026-12-14 | The report and the workbook leave the reasons out, as decision 88 rules. |
+| 2026-12-14 | Task 82 reads each Bug's Acceptance Criteria and opens a Bug's row to show its gap, and 915 tests pass. |
+| 2026-12-14 | I read decision 85 as the newest failed result that has a comment, so a blank comment does not hide an older one. |
+| 2026-12-14 | "Tests" also lists the earlier failures now passing, since the row counts them and decision 70 asks which tests pass once the Bug is fixed. |
+| 2026-12-14 | A Closed Bug shows nothing of what it does today, since it holds no case. |
+| 2026-12-14 | The sample plan gives Bug 201 Acceptance Criteria and gives its failed result a comment, so the preview shows each part of the gap. |
+| 2026-12-14 | The sandbox's inherited Agile process has no Acceptance Criteria field on its Bug, so task 84's live check needs that field added on my word. |
+| 2026-12-14 | The report and the workbook leave the gap out, as decision 88 rules. |

@@ -414,3 +414,89 @@ describe("the order of what needs action", () => {
     expect(row.waitsOn.map(w => (w.kind === "bug" ? w.bug.id : w.kind))).toEqual([37, 36])
   })
 })
+
+describe("the gap on each Bug", () => {
+  const holding = { maxSeverity: 2, noSeverity: true }
+  const DAY1 = "2026-12-01T10:00:00Z"
+  const DAY2 = "2026-12-08T10:00:00Z"
+  const DAY3 = "2026-12-09T10:00:00Z"
+  // A result with a comment, in a run of its own.
+  const said = (id: number, runId: number, pointId: number, caseId: number, outcome: Result["outcome"], completed: string, comment: string, bugIds: number[]): Result => ({
+    ...result(id, pointId, caseId, outcome, completed, comment, bugIds), runId,
+  })
+
+  it("lists the cases its count holds, worst first and then in the plan's order, each with the configurations and worst outcome of its points held", () => {
+    const points = [point(51, 122, "blocked"), point(52, 121, "failed"), point(53, 121, "blocked", "Edge"), point(54, 123, "passed")]
+    const ran = [
+      runResult(151, 1, 51, 122, "blocked", DAY1, [61]),
+      runResult(152, 1, 52, 121, "failed", DAY1, [61]),
+      runResult(153, 1, 53, 121, "blocked", DAY1, [61]),
+      runResult(154, 1, 54, 123, "passed", DAY1, [61]),
+    ]
+    const [row] = rankBugs([bug(61, 2, "Active", "InProgress", [121, 122, 123])], points, holding, ran, { ran, testLinks: new Map() })
+    expect(row.heldCases).toEqual([
+      { caseId: 121, title: "Case 121", outcome: "failed", configurations: ["Chrome", "Edge"] },
+      { caseId: 122, title: "Case 122", outcome: "blocked", configurations: ["Chrome"] },
+    ])
+    expect(row.heldCases).toHaveLength(row.held)
+  })
+
+  it("lists no case held for a Closed Bug and says nothing of what it does today, as its count holds none", () => {
+    const points = [point(51, 121, "failed")]
+    const ran = [said(151, 1, 51, 121, "failed", DAY1, "The card is declined.", [64])]
+    const [row] = rankBugs([bug(64, 1, "Closed", "Completed", [121])], points, holding, ran, { ran, testLinks: new Map() })
+    expect([row.held, row.heldCases, row.today]).toEqual([0, [], null])
+  })
+
+  it("lists the linked cases failed or blocked for a Bug under test, as its count does", () => {
+    const [row] = rankBugs([bug(11, 3, "Active", "InProgress", [101, 103])], POINTS, null)
+    expect(row.heldCases).toEqual([{ caseId: 101, title: "Case 101", outcome: "failed", configurations: ["Chrome", "Edge"] }])
+    expect(row.heldCases).toHaveLength(row.held)
+  })
+
+  it("lists the cases it failed in an earlier round that pass now, as that count does", () => {
+    const points = [
+      point(51, 121, "passed"), point(52, 121, "passed", "Edge"),
+      point(53, 122, "passed"), point(54, 122, "failed", "Edge"),
+      point(55, 124, "passed"),
+    ]
+    const ran = [
+      runResult(151, 1, 51, 121, "failed", DAY1, [61]), runResult(152, 2, 51, 121, "passed", DAY2),
+      runResult(153, 1, 52, 121, "failed", DAY1, [61]), runResult(154, 2, 52, 121, "passed", DAY2),
+      runResult(155, 1, 53, 122, "failed", DAY1, [61]), runResult(156, 2, 53, 122, "passed", DAY2),
+      runResult(157, 1, 54, 122, "failed", DAY1, [61]), runResult(158, 2, 54, 122, "failed", DAY2, [61]),
+      runResult(161, 1, 55, 124, "failed", DAY1, [62]), runResult(162, 2, 55, 124, "passed", DAY2),
+    ]
+    const bugs = [bug(61, 2, "Resolved", "Resolved", [121, 122]), bug(62, 2, "Closed", "Completed", [124])]
+    const rounds = { of: new Map([[1, 1], [2, 2]]), current: 2 }
+    const rows = rankBugs(bugs, points, holding, ran, { ran, testLinks: new Map(), rounds })
+    expect(rows.map(r => [r.bug.id, r.passingNow])).toEqual([
+      [61, [{ caseId: 121, title: "Case 121", outcome: "passed", configurations: ["Chrome", "Edge"] }]],
+      [62, [{ caseId: 124, title: "Case 124", outcome: "passed", configurations: ["Chrome"] }]],
+    ])
+    expect(rows.map(r => r.passingNow.length)).toEqual(rows.map(r => r.earlierPassing))
+    expect(rankBugs(bugs, points, holding, ran, { ran, testLinks: new Map() }).map(r => r.passingNow)).toEqual([[], []])
+  })
+
+  it("says what a Bug does today from the comment of the newest failed result that links it and has one, word for word", () => {
+    const points = [point(51, 121, "failed"), point(52, 122, "failed", "Edge"), point(53, 123, "blocked")]
+    const ran = [
+      said(171, 1, 51, 121, "failed", DAY1, "The card is declined.", [61]),
+      said(172, 2, 52, 122, "failed", DAY2, "  The card form clears itself.\nThen it shows no message.  ", [61]),
+      said(173, 3, 51, 121, "failed", DAY3, " ", [61]),
+      said(174, 3, 53, 123, "blocked", DAY3, "Cannot reach the card form.", [61]),
+      said(175, 3, 51, 121, "failed", DAY3, "Another Bug's words.", [62]),
+    ]
+    const [row] = rankBugs([bug(61, 2, "Active", "InProgress", [121, 122, 123])], points, holding, ran, { ran, testLinks: new Map() })
+    expect(row.today).toEqual({ comment: "The card form clears itself.\nThen it shows no message.", caseId: 122, title: "Case 122", configuration: "Chrome", completed: DAY2 })
+  })
+
+  it("says nothing of what a Bug does today when no failed result that links it has a comment, and reads no roll-up run when given the runs to weigh", () => {
+    const points = [point(51, 121, "failed")]
+    const ran = [said(171, 1, 51, 121, "failed", DAY1, "", [61]), said(172, 2, 51, 121, "blocked", DAY2, "Blocked by it.", [61])]
+    const rollUp = said(173, 9, 51, 121, "failed", DAY3, "Copied into the roll-up run.", [61])
+    const [row] = rankBugs([bug(61, 2, "Active", "InProgress", [121])], points, holding, [...ran, rollUp], { ran, testLinks: new Map() })
+    expect(row.today).toBeNull()
+    expect(rankBugs([bug(61, 2, "Active", "InProgress", [121])], points, null, [rollUp])[0].today?.comment).toBe("Copied into the roll-up run.")
+  })
+})

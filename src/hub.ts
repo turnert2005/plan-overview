@@ -132,6 +132,8 @@ let planFind = ""
 const opened = new Set<string>()
 // The case rows the viewer opened to list their results, kept until another plan opens.
 const casesOpen = new Set<string>()
+// The Bugs the viewer opened to show their gap, by id, kept until another plan opens.
+const bugsOpen = new Set<number>()
 // How many files are attached to each result, by resultKey, or null when they could not be read, and
 // the results being read, both kept until the plan is read again.
 let files = new Map<string, number | null>()
@@ -652,6 +654,7 @@ function view(data: Loaded): PageView {
     cases,
     casesOpen: [...casesOpen],
     files,
+    bugsOpen: [...bugsOpen],
     sinceAll,
     roundsAll,
     ownsPlan: ownsPlan(data),
@@ -686,6 +689,14 @@ function drawCases(): void {
 }
 
 const CASE_KEY = /^\d+-(\d+)$/
+
+// Opens or closes a Bug's gap under its row, and keeps the focus on its button and the page where it was.
+function toggleBugGap(id: number): void {
+  if (!Number.isInteger(id) || id <= 0) return
+  if (bugsOpen.has(id)) bugsOpen.delete(id)
+  else bugsOpen.add(id)
+  draw(`[data-action="bug-gap"][data-bug="${id}"]`, true)
+}
 
 // A case's button that opens its results, by the case's key.
 const caseButton = (key: string | undefined) =>
@@ -1202,6 +1213,8 @@ function onClick(event: MouseEvent): void {
     goToSection("since", true)
   } else if (action === "case-runs" && button.dataset.case) {
     toggleCaseRuns(button.dataset.case)
+  } else if (action === "bug-gap") {
+    toggleBugGap(Number(button.dataset.bug))
   } else if (action === "rounds-all") {
     roundsAll = true
     draw(undefined, true)
@@ -1300,6 +1313,7 @@ function choosePlan(planId: number): void {
   criteriaDraft = undefined
   cases = ANY_CASE
   casesOpen.clear()
+  bugsOpen.clear()
   sinceAll = false
   roundsAll = false
   void keepPlanInUrl(planId)

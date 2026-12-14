@@ -83,6 +83,9 @@ export interface Bug {
   caseIds: number[]
   // The work item linked to the plan that this Bug is a child of, or null.
   under: number | null
+  // The Acceptance Criteria, as the HTML Azure DevOps stores, or "" when the field is empty or the
+  // Bug's type has none. A Bug read before 2.4.0 has none.
+  acceptanceCriteria?: string
 }
 
 // The test plan itself.

@@ -171,6 +171,9 @@ export function notRunRateWords(counts: Counts): string {
 // What the page shows for a point not run whose case has no tag "Not run: <reason>".
 export const NO_REASON = "No reason recorded"
 
+// What a Bug's gap shows under "Fixed when" when its Acceptance Criteria hold no words.
+export const NO_GAP = "No gap recorded"
+
 // A reason inside a sentence: its first letter in lower case when a lower-case letter follows it, so a
 // word such as "Waiting" reads as one while an acronym such as "API" keeps its capitals.
 const inSentence = (reason: string) => (/^\p{Lu}\p{Ll}/u.test(reason) ? reason.charAt(0).toLowerCase() + reason.slice(1) : reason)

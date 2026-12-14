@@ -411,6 +411,7 @@ function bugsWhere(found: boolean): BugReader {
       targetDate: dayOf((fields["Microsoft.VSTS.Scheduling.TargetDate"] ?? fields["Microsoft.VSTS.Scheduling.DueDate"]) as When, timeZone),
       caseIds: unique([...(caseLinks.get(id) ?? []), ...fromResults]).sort((a, b) => a - b),
       under: parent,
+      acceptanceCriteria: textField(fields["Microsoft.VSTS.Common.AcceptanceCriteria"]),
     }]
   })
 }

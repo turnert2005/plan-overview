@@ -738,6 +738,36 @@ button[aria-disabled="true"] {
   min-width: 10em;
 }
 
+/* A Bug's gap, opened under its row on a softer ground: when it counts as fixed, its tests and what it
+   does today, each under a small head of its own. A comment keeps the lines its tester gave it. */
+.po-bugs-table tbody .po-bug-gap > td {
+  padding: 4px 10px 10px 28px;
+  background: var(--po-soft);
+}
+
+.po-gap h4 {
+  margin: 10px 0 4px;
+  font-size: var(--po-type);
+  font-weight: 600;
+}
+
+.po-gap h4:first-child {
+  margin-top: 4px;
+}
+
+.po-gap > p {
+  margin: 0 0 4px;
+}
+
+.po-today {
+  max-width: 80ch;
+  margin: 0 0 4px;
+  padding-left: 12px;
+  border-left: 3px solid var(--po-line);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 /* Which work item linked to the plan a Bug is a child of, or why a case has not run, on its own line
    under the title. */
 .po-under,

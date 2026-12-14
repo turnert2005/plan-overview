@@ -86,7 +86,11 @@ const run = (runId: number, completed: string, entries: [pointId: number, outcom
 
 const RESULTS: Result[] = [
   ...run(1, "2026-11-25T16:00:00.000Z", [[1, "passed"], [3, "passed"], [5, "failed", "", [201]], [10, "passed"], [12, "passed"]]),
-  ...run(2, "2026-12-01T16:00:00.000Z", [[2, "passed"], [4, "passed"], [5, "failed", "", [201]], [6, "blocked"], [11, "passed"], [12, "failed", "", [201]], [13, "failed", "", [204]]]),
+  ...run(2, "2026-12-01T16:00:00.000Z", [
+    [2, "passed"], [4, "passed"], [5, "failed", "", [201]], [6, "blocked"], [11, "passed"],
+    [12, "failed", "The bank accepts the saved card, and checkout still says it was declined.", [201]],
+    [13, "failed", "", [204]],
+  ]),
   ...run(3, "2026-12-03T14:00:00.000Z", [
     [3, "failed", "Failed, the verdict of the automated check. Pending my review.", [202]],
     [7, "blocked", "", [203]],
@@ -101,8 +105,11 @@ const bug = (id: number, title: string, severity: number | null, priority: numbe
   id, title, severity, priority, state, stateCategory, assignedTo: assignee ? { name: assignee } : null, targetDate, caseIds, under,
 })
 
+// When Bug 201 counts as fixed, as its Acceptance Criteria say it.
+const ACCEPTANCE = "<p>A valid card is accepted on the first try.</p><ul><li>A saved card pays without its number typed again.</li><li>A declined card says why.</li></ul>"
+
 const BUGS: Bug[] = [
-  bug(201, "Card payment declined for a valid card", 2, 1, "Resolved", "Resolved", "Developer A", "2026-12-08", [103, 109]),
+  { ...bug(201, "Card payment declined for a valid card", 2, 1, "Resolved", "Resolved", "Developer A", "2026-12-08", [103, 109]), acceptanceCriteria: ACCEPTANCE },
   bug(202, "Password reset email never arrives", 3, 2, "Active", "InProgress", "Developer B", null, [102]),
   bug(203, "Gift card service times out", 1, 1, "Active", "InProgress", "Developer B", "2026-12-05", [104]),
   bug(204, "Expired card shows no message", 2, 2, "Closed", "Completed", "Developer A", null, [110]),

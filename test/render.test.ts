@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest"
 
 import { DEFAULT_SETTINGS, defaultsFor, type PlanSettings } from "../src/gonogo"
-import type { Result } from "../src/model"
+import type { Bug, Result } from "../src/model"
 import { overview, type PlanFacts } from "../src/overview"
 import { ANY_CASE, caseTable, NO_ROUNDS, pageHtml, PLAN_FIND_FROM, planMatchWords, planOptionsHtml, plansMatching, ROUNDS_SHOWN, SECTIONS, tabHash, tabOfHash, TABS, verdictLine, verdictNews, type CaseFilter, type PageView, type TabId } from "../src/render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "../src/sample"
@@ -1519,5 +1519,74 @@ describe("the reasons for points not run", () => {
     expect(rowOf(html, 101)).toContain('<div class="po-reason"><span class="po-hidden">Why not run: </span>No reason recorded</div></th>')
     expect(rowOf(html, 102)).not.toContain("po-reason")
     expect(rowOf(html, 106)).not.toContain("po-reason")
+  })
+})
+
+describe("the gap on each Bug", () => {
+  // Bug 201's Acceptance Criteria and the comment of its newest failed result, as the sample has them.
+  const ACCEPTANCE = "<p>A valid card is accepted on the first try.</p><ul><li>A saved card pays without its number typed again.</li><li>A declined card says why.</li></ul>"
+  const SAID = "The bank accepts the saved card, and checkout still says it was declined."
+  const bugsOf = (html: string) => sectionOf(html, "bugs")
+  // The row a Bug opens, up to the end of its cell.
+  const gapOf = (html: string, id: number) => {
+    const start = html.indexOf(`<tr class="po-bug-gap" id="po-gap-${id}">`)
+    return start < 0 ? "" : html.slice(start, html.indexOf("</td></tr>", start))
+  }
+  const columns = (html: string) => count(html.slice(0, html.indexOf("</thead>")), /<th scope="col"/g)
+  const withBug = (id: number, change: Partial<Bug>): PlanFacts => {
+    const facts = samplePlan()
+    const edit = (b: Bug) => (b.id === id ? { ...b, ...change } : b)
+    return { ...facts, bugs: facts.bugs.map(edit), underTest: facts.underTest.map(edit) }
+  }
+
+  it("gives each Bug a button that opens its gap, and opens none until the viewer asks", () => {
+    const bugs = bugsOf(page)
+    expect(bugs).toContain('<button type="button" class="po-linkish" data-action="bug-gap" data-bug="201" aria-expanded="false">Show the gap<span class="po-hidden"> of Bug 201</span></button>')
+    expect(bugs).toContain('data-action="bug-gap" data-bug="206" aria-expanded="false"')
+    expect(bugs).not.toContain("po-bug-gap")
+    expect(bugs).not.toContain('aria-controls="po-gap-')
+  })
+
+  it("opens a Bug's row under it, across every column, with its Acceptance Criteria made safe as Fixed when", () => {
+    const bugs = bugsOf(draw(withBug(201, { acceptanceCriteria: `${ACCEPTANCE}<script>alert(1)</script>` }), { bugsOpen: [201, 206] }))
+    expect(bugs).toContain('data-bug="201" aria-expanded="true" aria-controls="po-gap-201">Hide the gap<span class="po-hidden"> of Bug 201</span></button>')
+    const [found, underTest] = bugs.split("<h3>Under test</h3>")
+    const own = found.indexOf("</tr>", found.indexOf('items/201"')) + "</tr>".length
+    expect(found.slice(own)).toMatch(new RegExp(`^<tr class="po-bug-gap" id="po-gap-201"><td colspan="${columns(found)}">`))
+    expect(underTest).toContain(`<tr class="po-bug-gap" id="po-gap-206"><td colspan="${columns(underTest)}">`)
+    expect(columns(found)).not.toBe(columns(underTest))
+    expect(gapOf(found, 201)).toContain(`<h4>Fixed when</h4><div class="po-description">${ACCEPTANCE}</div>`)
+    expect(bugs).not.toContain("<script")
+    // The Bugs keep their order and their own rows.
+    expect([...found.matchAll(/<tr><td class="po-bugtitle"><a href="https:\/\/example\.test\/items\/(\d+)"/g)].map(m => Number(m[1]))).toEqual([203, 202, 208, 205, 201, 204])
+  })
+
+  it("says No gap recorded for a Bug whose Acceptance Criteria are empty, hold no words or are missing", () => {
+    const bugs = bugsOf(draw(withBug(203, { acceptanceCriteria: "<div><br></div>" }), { bugsOpen: [202, 203, 206] }))
+    for (const id of [202, 203, 206]) expect(gapOf(bugs, id)).toContain('<h4>Fixed when</h4><p class="po-muted">No gap recorded</p>')
+  })
+
+  it("lists under Tests the cases its counts hold, so the list agrees with them", () => {
+    const bugs = bugsOf(draw(samplePlan(), { bugsOpen: [201, 204, 208] }))
+    expect(gapOf(bugs, 201)).toContain(`<h4>Tests</h4><ul class="po-cases"><li>${itemLink(103, "Pay by card")} on Chrome, failed</li><li>${itemLink(109, "Pay by saved card")} on Chrome, failed</li></ul>`)
+    expect(gapOf(bugs, 204)).toContain(`<h4>Tests</h4><ul class="po-cases"><li>${itemLink(110, "Expired saved card")} on Chrome, failed in an earlier round and passes now</li></ul>`)
+    expect(gapOf(bugs, 208)).toContain('<h4>Tests</h4><p class="po-muted">No case counts under it now.</p>')
+    const o = overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE)
+    for (const r of [...o.bugs, ...o.underTest]) {
+      const gap = gapOf(bugsOf(draw(samplePlan(), { bugsOpen: [r.bug.id] })), r.bug.id)
+      expect(count(gap.slice(gap.indexOf("<h4>Tests</h4>")), /<li>/g)).toBe(r.held + r.earlierPassing)
+    }
+  })
+
+  it("says what a Bug does today, word for word and made safe, with its case and day, and nothing for a Closed Bug or one no record speaks for", () => {
+    const bugs = bugsOf(draw(samplePlan(), { bugsOpen: [201, 204, 208] }))
+    expect(gapOf(bugs, 201)).toContain(
+      `<h4>What it does today</h4><blockquote class="po-today">${SAID}</blockquote><p class="po-meta">From a failed result of ${itemLink(109, "Pay by saved card")} on Chrome, Tue 12/1 UTC.</p>`,
+    )
+    expect(gapOf(bugs, 204)).not.toContain("What it does today")
+    expect(gapOf(bugs, 208)).not.toContain("What it does today")
+    const facts = samplePlan()
+    const marked = { ...facts, results: facts.results.map(r => (r.comment === SAID ? { ...r, comment: "<b>Declined</b>\nTwice." } : r)) }
+    expect(gapOf(bugsOf(draw(marked, { bugsOpen: [201] })), 201)).toContain('<blockquote class="po-today">&lt;b&gt;Declined&lt;/b&gt;\nTwice.</blockquote>')
   })
 })

@@ -13,7 +13,7 @@ import { isPendingReview, judgeOf, REVIEW_RULE, reviewWords, uncountedWords } fr
 import { roundsCompared, runsByRound, type Movement, type RoundOutcome, type RoundRow } from "./rounds"
 import { madeBy, type Signoff, type Standing } from "./signoff"
 import { daysBetween } from "./trend"
-import { configurationName, countsWords, escapeHtml as esc, FOUND_ORDER_WORDS, HELD_WORDS, NO_REASON, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, reasonsWords, timeWords, wallClock, zonedDayWords, zonedSpanWords } from "./words"
+import { configurationName, countsWords, escapeHtml as esc, FOUND_ORDER_WORDS, HELD_WORDS, NO_GAP, NO_REASON, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, reasonsWords, timeWords, wallClock, zonedDayWords, zonedSpanWords } from "./words"
 
 export const SECTIONS = [
   { id: "outcomes", title: "Outcomes" },
@@ -93,6 +93,8 @@ export interface PageView {
   // result, by resultKey, as CaseRunsView gives them.
   casesOpen?: readonly string[]
   files?: ReadonlyMap<string, number | null>
+  // The Bugs the viewer opened to show their gap, by id.
+  bugsOpen?: readonly number[]
   // The keys of the parts the viewer opened, such as "cases", so a new drawing keeps them open.
   open?: readonly string[]
   // When the page read the plan, so a reader can tell how fresh the numbers are.
@@ -777,15 +779,42 @@ function caseList(d: Draw, cases: BugRow["cases"]): string {
   return cases.length > 3 ? `<details class="po-more"><summary>${plural(cases.length, "case")}</summary>${list}</details>` : list
 }
 
-// One Bug's row. The Go-live column is left out of the Bugs under test, since none of them holds.
-function bugRow(d: Draw, r: BugRow, goLive: boolean, earlier = false): string {
+// One Bug's row, with the button that opens its gap. The Go-live column is left out of the Bugs under
+// test, since none of them holds.
+function bugRow(d: Draw, r: BugRow, goLive: boolean, earlier: boolean, open: boolean): string {
   const b = r.bug
   const under = b.under === null ? "" : `<div class="po-under">Under ${link(d.url(b.under), parentWords(d, b.under))}</div>`
-  return `<tr><td class="po-bugtitle">${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span>${under}</td>` +
+  const button = `<div><button type="button" class="po-linkish" data-action="bug-gap" data-bug="${b.id}" aria-expanded="${open}"${open ? ` aria-controls="po-gap-${b.id}"` : ""}>` +
+    `${open ? "Hide" : "Show"} the gap<span class="po-hidden"> of ${esc(b.type ?? "Bug")} ${b.id}</span></button></div>`
+  return `<tr><td class="po-bugtitle">${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span>${under}${button}</td>` +
     `<td class="po-nowrap">${severityWords(b.severity)}</td><td class="po-nowrap">${priorityWords(b.priority)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
     `<td class="po-nowrap">${b.targetDate ? zonedDayWords(b.targetDate, d.locale, d.v.timeZone) : `<span class="po-muted">No target date</span>`}</td>` +
     (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
     `${numCell(r.held)}${earlier ? numCell(r.earlierPassing) : ""}<td class="po-bugcases">${caseList(d, r.cases)}</td></tr>`
+}
+
+// What an open Bug's row shows under it, across every column: when it counts as fixed, from its
+// Acceptance Criteria made safe; the cases its counts hold, so the list agrees with them; and what it
+// does today, only where a failed result's comment says it, word for word. The page never composes it
+// and never proposes a fix.
+function gapRow(d: Draw, r: BugRow, span: number): string {
+  const fixed = safeHtml(r.bug.acceptanceCriteria)
+  const many = d.o.configurations.length > 1
+  const on = (configs: readonly string[]) => (many && configs.length ? ` on ${listWords(configs.map(configuration))}` : "")
+  const tests = [
+    ...r.heldCases.map(c => `<li>${link(d.url(c.caseId), c.title)}${on(c.configurations)}, ${OUTCOME_WORDS[c.outcome].toLowerCase()}</li>`),
+    ...r.passingNow.map(c => `<li>${link(d.url(c.caseId), c.title)}${on(c.configurations)}, failed in an earlier round and passes now</li>`),
+  ]
+  const t = r.today
+  const day = t ? zonedDayWords(wallClock(t.completed, d.v.timeZone).slice(0, 10), d.locale, d.v.timeZone) : ""
+  const today = t
+    ? `<h4>What it does today</h4><blockquote class="po-today">${esc(t.comment)}</blockquote>` +
+      `<p class="po-meta">From a failed result of ${link(d.url(t.caseId), t.title)}${on([t.configuration])}, ${esc(day)}.</p>`
+    : ""
+  return `<tr class="po-bug-gap" id="po-gap-${r.bug.id}"><td colspan="${span}"><div class="po-gap">` +
+    `<h4>Fixed when</h4>${fixed ? `<div class="po-description">${fixed}</div>` : `<p class="po-muted">${NO_GAP}</p>`}` +
+    `<h4>Tests</h4>${tests.length ? `<ul class="po-cases">${tests.join("")}</ul>` : `<p class="po-muted">No case counts under it now.</p>`}` +
+    `${today}</div></td></tr>`
 }
 
 // The Bugs under test were not found by a result of this plan, so their cases are the cases linked to
@@ -797,7 +826,11 @@ function bugTable(d: Draw, rows: readonly BugRow[], found: boolean): string {
   const head = heads("Bug", "Severity", "Priority", "State", "Assigned to", "Target date", ...(found ? ["Go-live"] : [])) +
     `<th scope="col" class="po-num">${found ? "Cases failed or blocked" : "Linked cases failed or blocked"}</th>` +
     (earlier ? `<th scope="col" class="po-num">Failed in an earlier round, pass now</th>` : "") + heads(found ? "Cases" : "Linked cases")
-  return table(head, rows.map(r => bugRow(d, r, found, earlier)), "po-bugs-table")
+  const span = head.match(/<th /g)?.length ?? 1
+  return table(head, rows.map(r => {
+    const open = d.v.bugsOpen?.includes(r.bug.id) ?? false
+    return bugRow(d, r, found, earlier, open) + (open ? gapRow(d, r, span) : "")
+  }), "po-bugs-table")
 }
 
 function bugsBody(d: Draw): string {

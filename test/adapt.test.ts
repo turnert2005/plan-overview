@@ -359,21 +359,21 @@ describe("Bugs", () => {
     expect(bugStatesOf([], new Map())).toBeNull()
   })
 
-  it("reads each Bug with its severity, priority, state, owner, target date and cases, and leaves out what is not a Bug", () => {
+  it("reads each Bug with its severity, priority, state, owner, target date, cases and Acceptance Criteria, and leaves out what is not a Bug", () => {
     const items = [
       { id: 201, fields: {
         "System.WorkItemType": "Bug", "System.Title": "Card form rejects a valid card", "System.State": "Resolved",
         "System.AssignedTo": { displayName: "Developer A" }, "Microsoft.VSTS.Common.Severity": "2 - High", "Microsoft.VSTS.Common.Priority": 1,
-        "Microsoft.VSTS.Scheduling.TargetDate": "2026-12-08T07:00:00Z",
+        "Microsoft.VSTS.Scheduling.TargetDate": "2026-12-08T07:00:00Z", "Microsoft.VSTS.Common.AcceptanceCriteria": "<div>A valid card is accepted.</div>",
       } },
-      { id: 202, fields: { "System.WorkItemType": "Bug", "System.Title": "Receipt prints twice", "System.State": "Active", "Microsoft.VSTS.Scheduling.DueDate": "2026-12-09T00:00:00Z" } },
+      { id: 202, fields: { "System.WorkItemType": "Bug", "System.Title": "Receipt prints twice", "System.State": "Active", "Microsoft.VSTS.Scheduling.DueDate": "2026-12-09T00:00:00Z", "Microsoft.VSTS.Common.AcceptanceCriteria": 7 } },
       { id: 203, fields: { "System.WorkItemType": "Task", "System.Title": "Order test cards", "System.State": "Active" } },
       null,
     ]
     const categories = new Map([["Bug", new Map([["Resolved", "Resolved"], ["Active", "InProgress"]])]])
     expect(bugsOf(items, new Set(["Bug"]), categories, new Map([[201, [101, 102]]]), [results([201], 103), results([202], 104)], new Map(), "UTC")).toEqual([
-      { id: 201, type: "Bug", title: "Card form rejects a valid card", state: "Resolved", stateCategory: "Resolved", severity: 2, priority: 1, assignedTo: { name: "Developer A" }, targetDate: "2026-12-08", caseIds: [101, 102, 103], under: null },
-      { id: 202, type: "Bug", title: "Receipt prints twice", state: "Active", stateCategory: "InProgress", severity: null, priority: null, assignedTo: null, targetDate: "2026-12-09", caseIds: [104], under: null },
+      { id: 201, type: "Bug", title: "Card form rejects a valid card", state: "Resolved", stateCategory: "Resolved", severity: 2, priority: 1, assignedTo: { name: "Developer A" }, targetDate: "2026-12-08", caseIds: [101, 102, 103], under: null, acceptanceCriteria: "<div>A valid card is accepted.</div>" },
+      { id: 202, type: "Bug", title: "Receipt prints twice", state: "Active", stateCategory: "InProgress", severity: null, priority: null, assignedTo: null, targetDate: "2026-12-09", caseIds: [104], under: null, acceptanceCriteria: "" },
     ])
   })
 

@@ -1,8 +1,8 @@
 // A local preview of the page with the invented sample plan, in light and dark, for a check on screen
 // and for the Marketplace screenshots. It loads no SDK and calls nothing. The query picks the view:
-// ?layout=tabs&tab=bugs shows the tab view on its Bugs tab, ?open=cases opens the list of cases, and
-// ?print shows the sign-off sheet, ?many offers enough plans that the header has a box to find one, and
-// ?empty shows a plan with nothing in it.
+// ?layout=tabs&tab=bugs shows the tab view on its Bugs tab, ?open=cases opens the list of cases,
+// ?gap=201 opens the gap of Bug 201, ?print shows the sign-off sheet, ?many offers enough plans that the
+// header has a box to find one, and ?empty shows a plan with nothing in it.
 
 import { fitChart } from "./fit"
 import { DEFAULT_SETTINGS } from "./gonogo"
@@ -34,6 +34,7 @@ const html = pageHtml(o, {
   locale: "en-US",
   timeZone: "UTC",
   open: query.getAll("open"),
+  bugsOpen: query.getAll("gap").map(Number),
   readAt: `${SAMPLE_TODAY}T18:05:00.000Z`,
 })
 
