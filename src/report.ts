@@ -11,7 +11,7 @@ import type { BugRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import { datesWords, PATHS, SECTIONS, tabsOf, unreadWords, verdictLine, worstOf, type PageView, type SectionId } from "./render"
 import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
-import { countsWords, dayWords, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, zonedDayWords } from "./words"
+import { countsWords, dayWords, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, unbroken, zonedDayWords } from "./words"
 
 export interface Report {
   cover: Cover
@@ -52,10 +52,10 @@ const item = (c: Context, id: number, title: string): Verbatim => verbatim(title
 // A name linked into the project, or the name alone when the page has no address for the project.
 const inProject = (c: Context, path: string, text: string): Verbatim => verbatim(text, c.v.projectUrl ? `${c.v.projectUrl}${path}` : undefined)
 
-const time = (c: Context, iso: string) => timeWords(iso, c.locale, c.v.timeZone) || "Not known"
+const time = (c: Context, iso: string) => unbroken(timeWords(iso, c.locale, c.v.timeZone)) || "Not known"
 
 // Words and the time after them, or the words alone when the time cannot be read.
-const stamped = (c: Context, words: string, iso: string) => [words, timeWords(iso, c.locale, c.v.timeZone)].filter(Boolean).join(" ")
+const stamped = (c: Context, words: string, iso: string) => [words, unbroken(timeWords(iso, c.locale, c.v.timeZone))].filter(Boolean).join(" ")
 
 const countCells = (counts: Counts): DocCell[] => [counts.passed, counts.failed, counts.blocked, counts.notRun, counts.notApplicable]
 
@@ -64,11 +64,11 @@ const rate = (counts: Counts): DocCell => (counts.total > counts.notApplicable ?
 
 const severity = (b: Bug): DocCell => b.severity ?? "None"
 
-const target = (c: Context, b: Bug): DocCell => (b.targetDate ? zonedDayWords(b.targetDate, c.locale, c.v.timeZone) : "None")
+const target = (c: Context, b: Bug): DocCell => (b.targetDate ? unbroken(zonedDayWords(b.targetDate, c.locale, c.v.timeZone)) : "None")
 
 const caseIds = (cases: readonly { caseId: number }[]) => (cases.length ? cases.map(k => k.caseId).join(", ") : "None")
 
-const runsWords = (runs: CaseRow["runs"]) => (runs.of === 0 ? "Not run yet" : `${runs.passed} of ${plural(runs.of, "run")} passed`)
+const runsWords = (runs: CaseRow["runs"]) => unbroken(runs.of === 0 ? "Not run yet" : `${runs.passed} of ${plural(runs.of, "run")} passed`)
 
 function coverOf(c: Context, version: string, exporter: string): Cover {
   const { o, v } = c
@@ -85,7 +85,7 @@ function coverOf(c: Context, version: string, exporter: string): Cover {
       ["Iteration", plan.iteration.trim() ? verbatim(plan.iteration) : "No iteration"],
       ["Owner", plan.owner ? verbatim(plan.owner.name) : "No owner"],
       ["Exported by", known(exporter)],
-      ["Read", (v.readAt && timeWords(v.readAt, c.locale, v.timeZone)) || "Not known"],
+      ["Read", (v.readAt && unbroken(timeWords(v.readAt, c.locale, v.timeZone))) || "Not known"],
       ["Extension version", version],
     ],
   }
@@ -191,13 +191,13 @@ function trendBlocks(c: Context): Block[] {
   if (!days.length) return [paragraph("Analytics has no daily snapshot of this plan yet.")]
   const f = o.forecast
   const words = f
-    ? `At the pace of the last 7 days, ${f.passed} of ${f.applicable} applicable points pass by ${zonedDayWords(f.date, locale, v.timeZone)}.`
+    ? `At the pace of the last 7 days, ${f.passed} of ${f.applicable} applicable points pass by ${unbroken(zonedDayWords(f.date, locale, v.timeZone))}.`
     : !o.facts.plan.endDate ? "The plan has no end date, so there is no forecast."
       : days.length < 2 ? "A forecast needs snapshots from two days."
         : "The plan's end date has passed, so there is no forecast."
   return [
     paragraph(`${words} Analytics counts each day in the organization's time zone.`),
-    table(["Day", ...COUNT_COLUMNS, "Points", "Pass rate"], days.map(d => [dayWords(d.date, locale), ...countCells(d.counts), d.counts.total, rate(d.counts)])),
+    table(["Day", ...COUNT_COLUMNS, "Points", "Pass rate"], days.map(d => [unbroken(dayWords(d.date, locale)), ...countCells(d.counts), d.counts.total, rate(d.counts)])),
   ]
 }
 
@@ -254,7 +254,7 @@ function retestBlocks(c: Context): Block[] {
   if (state.trim()) blocks.push(paragraph("A Bug is ready for a retest in this state:"), verbatim(state))
   const set = v.retestDefault
   if (set) {
-    const when = timeWords(set.at, c.locale, v.timeZone)
+    const when = unbroken(timeWords(set.at, c.locale, v.timeZone))
     const lead = `The plan has no exit criteria of its own, so the state is the project's retest default.`
     if (set.by.trim()) blocks.push(paragraph(`${lead} It was set${when ? ` on ${when}` : ""} by this person:`), verbatim(set.by))
     else blocks.push(paragraph(when ? `${lead} It was set on ${when}.` : lead))

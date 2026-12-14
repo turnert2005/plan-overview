@@ -12,6 +12,10 @@ const noon = (ymd: string) => new Date(`${ymd}T12:00:00Z`)
 // Intl may put a narrow or no-break space before AM or PM; the page uses a plain space.
 const plain = (text: string) => text.replace(/[  ]/g, " ")
 
+// Words held together on a printed page: each space a no-break space but one after a comma, so a line
+// breaks inside "Wed 12/2, 5:05 PM MST" only before the hour, and never leaves a zone or "passed" alone.
+export const unbroken = (text: string) => text.split(", ").map((part) => part.replace(/ /g, "\u00a0")).join(", ")
+
 // One formatter for each locale and set of options, since making one costs far more than using it and
 // a large plan shows a time on each of a thousand rows.
 const formatters = new Map<string, Intl.DateTimeFormat>()

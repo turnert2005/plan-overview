@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { configurationName, countsWords, dayWords, escapeHtml, notRunRateWords, passWords, percentWords, plural, shortDate, spanWords, startOfDayIn, timeWords, wallClock, zonedDayWords, zonedSpanWords, zoneWords } from "../src/words"
+import { configurationName, countsWords, dayWords, escapeHtml, notRunRateWords, passWords, percentWords, plural, shortDate, spanWords, startOfDayIn, timeWords, unbroken, wallClock, zonedDayWords, zonedSpanWords, zoneWords } from "../src/words"
 
 describe("escaping", () => {
   it("escapes the five characters that can break out of text or an attribute", () => {
@@ -46,6 +46,13 @@ describe("days and times", () => {
 
   it("says nothing for a time it cannot read", () => {
     expect(timeWords("yesterday")).toBe("")
+  })
+
+  it("holds a time, a day or a count together for a printed page, so its line breaks only after a comma", () => {
+    expect(unbroken("Wed 12/2, 5:05 PM UTC")).toBe("Wed 12/2, 5:05 PM UTC")
+    expect(unbroken("Sun 12/20 CST")).toBe("Sun 12/20 CST")
+    expect(unbroken("2 of 3 runs passed")).toBe("2 of 3 runs passed")
+    expect(unbroken("")).toBe("")
   })
 
   it("gives the time a clock in the zone shows, to the minute, for a cell of a workbook", () => {

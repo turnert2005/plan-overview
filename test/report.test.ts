@@ -12,7 +12,7 @@ import { overview, type Overview, type PlanFacts } from "../src/overview"
 import { reportOf, type Report } from "../src/report"
 import { PATHS, SECTIONS, SINCE_SHOWN, worstOf, type PageView } from "../src/render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "../src/sample"
-import { dayWords, OUTCOME_WORDS, timeWords, zonedDayWords } from "../src/words"
+import { dayWords, OUTCOME_WORDS, timeWords, unbroken, zonedDayWords } from "../src/words"
 import { entry, unzip } from "./unzip"
 import { expectWellFormed } from "./xml"
 
@@ -45,7 +45,7 @@ const report = (o: Overview = over(), view: Partial<PageView> = {}, exporter = "
 
 const V = (verbatim: string, url?: string) => (url === undefined ? { verbatim } : { verbatim, url })
 const item = (id: number, title: string) => V(title, `${PROJECT}_workitems/edit/${id}`)
-const time = (iso: string) => timeWords(iso, "en-US", "UTC")
+const time = (iso: string) => unbroken(timeWords(iso, "en-US", "UTC"))
 
 // The blocks under a heading, up to the next heading of the same level or higher.
 function under(blocks: readonly Block[], level: 1 | 2 | 3, title: string): Block[] {
@@ -257,7 +257,7 @@ describe("what is needed", () => {
     expect(holding.map(r => r.Id)).toEqual(o.holding.map(r => r.bug.id))
     expect(holding[0]).toEqual({
       Id: 201, Bug: item(201, "Card payment declined for a valid card"), Severity: 2, State: V("Resolved"),
-      "Assigned to": V("Developer A"), "Target date": zonedDayWords("2026-12-08", "en-US", "UTC"), "Cases failed or blocked": o.holding[0].held,
+      "Assigned to": V("Developer A"), "Target date": unbroken(zonedDayWords("2026-12-08", "en-US", "UTC")), "Cases failed or blocked": o.holding[0].held,
     })
     expect(paragraphs(under(blocks, 2, "Blocked cases"))).toEqual([`${o.blocked.length} points are blocked, and the Blocked section says what each waits on.`])
     expect(paragraphs(under(blocks, 2, "Retest queue"))).toEqual([`${o.retest.length} points wait for a retest, and the Retest queue section lists them.`])
@@ -283,7 +283,7 @@ describe("the sections", () => {
     }
     expect(open.flatMap(x => x.ids)).toEqual([102, 103, 104, 105, 111, 109])
     const payment = records(tableOf(under(cases, 3, "Suite 3"), "Case id"))
-    expect(payment[0]).toEqual({ "Case id": 103, Case: item(103, "Pay by card"), "Worst outcome": "Failed", Passed: 0, Failed: 1, Blocked: 1, "Not run": 0, "Not applicable": 0, Runs: "0 of 3 runs passed" })
+    expect(payment[0]).toEqual({ "Case id": 103, Case: item(103, "Pay by card"), "Worst outcome": "Failed", Passed: 0, Failed: 1, Blocked: 1, "Not run": 0, "Not applicable": 0, Runs: unbroken("0 of 3 runs passed") })
   })
 
   it("gives the trend as a table of days, with the forecast", () => {
@@ -292,7 +292,7 @@ describe("the sections", () => {
     expect(paragraphs(blocks)[0]).toMatch(/^At the pace of the last 7 days, .* Analytics counts each day in the organization's time zone\.$/)
     const days = records(tableOf(blocks, "Day"))
     expect(days).toHaveLength(o.facts.trend!.length)
-    expect(days[days.length - 1]).toEqual({ Day: dayWords("2026-12-03"), Passed: 6, Failed: 3, Blocked: 3, "Not run": 1, "Not applicable": 1, Points: 14, "Pass rate": { percent: 46 } })
+    expect(days[days.length - 1]).toEqual({ Day: unbroken(dayWords("2026-12-03")), Passed: 6, Failed: 3, Blocked: 3, "Not run": 1, "Not applicable": 1, Points: 14, "Pass rate": { percent: 46 } })
   })
 
   it("gives the Bugs found, those under test and the work items outside the Bug category", () => {
@@ -425,6 +425,29 @@ describe("text from Azure DevOps", () => {
     const odd = "  two  spaces \r\r\n end "
     const r = report(over({ ...facts, plan: { ...facts.plan, name: odd } }))
     expect(r.cover.fields[0]).toEqual(["Plan", V(odd, `${PROJECT}${PATHS.plan(41)}`)])
+  })
+})
+
+describe("times, days and run counts", () => {
+  it("hold together, so a line of the report breaks inside one only after its comma", () => {
+    const r = report()
+    expect(Object.fromEntries(r.cover.fields).Read).toBe("Thu\u00a012/3, 2:05\u00a0PM\u00a0UTC")
+    expect(records(tableOf(section(r, "What is needed"), "Id"))[0]["Target date"]).toBe("Tue\u00a012/8\u00a0UTC")
+    expect(records(tableOf(section(r, "Trend"), "Day")).slice(-1)[0].Day).toBe("Thu\u00a012/3")
+    expect(paragraphs(section(r, "Trend"))[0]).toMatch(/ pass by (Mon|Tue|Wed|Thu|Fri|Sat|Sun)\u00a0\d+\/\d+\u00a0UTC\. /)
+  })
+
+  it("hold together in every cell that gives one, past the word that names what happened then", () => {
+    const r = markedReport()
+    const cells = [...r.cover.fields.map(([, value]) => value), ...tables(r.blocks).flatMap(t => t.rows.flat())]
+    const words = cells.flatMap(c => (typeof c === "string" ? [c] : c !== null && typeof c === "object" && "text" in c ? [c.text] : []))
+    const timed = words.filter(w => /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|\bpassed$/.test(w))
+    expect(timed.length).toBeGreaterThan(10)
+    for (const w of timed) expect(w.replace(/^(Withdrawn|Replaced) /, "")).not.toMatch(/[^,] /)
+  })
+
+  it("never change text from Azure DevOps", () => {
+    for (const v of texts(markedReport()).verbatim) expect(v).not.toContain("\u00a0")
   })
 })
 

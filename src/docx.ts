@@ -55,8 +55,8 @@ const PAD = 80
 const gutterFor = (columns: number) => (columns >= 4 ? 220 : 120)
 // The pad above and below each cell's text.
 const CELL_PAD = 70
-// One line of table text in Arial at 9 point, and of verbatim text in Consolas at 8 point.
-const LINE = { text: 207, verbatim: 187 }
+// One line of table text in Arial at 9 point, and of verbatim table text in Consolas at 9 point.
+const LINE = { text: 207, verbatim: 211 }
 // The most a sub-table's rows may take: the page's height inside its margins, less room for a heading or note above.
 const budgetOf = (wide: boolean) => (wide ? PAGE.width : PAGE.height) - 2 * PAGE.margin - 2112
 // A table of this many columns or more bands its rows once it has more than BAND_ROWS rows or a cell wraps.
@@ -337,20 +337,31 @@ function prepare(cell: DocCell): Prepared {
 
 const isNumber = (cell: DocCell | undefined) => typeof cell === "number" || (cell !== null && typeof cell === "object" && "percent" in cell)
 
-// The paragraphs of a cell, one a line.
+// The paragraphs of a cell, one a line, with text from Azure DevOps as large as the table text beside it.
 function cellParagraphs(cell: Prepared, keepNext: boolean, right: boolean, links: Links): string {
-  const style = cell.verbatim ? "Verbatim" : "TableText"
+  const style = cell.verbatim ? "TableVerbatim" : "TableText"
   return cell.lines.map((line) => `<w:p>${pPr({ style, keepNext, right })}${linked(line, cell.url, cell.bold, links)}</w:p>`).join("")
 }
 
 // The face and size a cell renders in.
 function faceOf(cell: Prepared): [Face, number] {
-  return cell.verbatim ? ["consolas", 16] : [cell.bold ? "bold" : "regular", 18]
+  return cell.verbatim ? ["consolas", 18] : [cell.bold ? "bold" : "regular", 18]
 }
 
-const widest = (cell: Prepared, pieces: (line: string) => string[]) => {
+// The width of the widest piece of a cell's lines, each line cut into pieces as given.
+const widest = (cell: Prepared, pieces: (line: string, face: Face, size: number) => string[]) => {
   const [face, size] = faceOf(cell)
-  return Math.max(0, ...cell.lines.flatMap(pieces).map((piece) => textWidth(piece, face, size)))
+  return Math.max(0, ...cell.lines.flatMap((line) => pieces(line, face, size)).map((piece) => textWidth(piece, face, size)))
+}
+
+// What a column needs, each with room past it for a character, the pads and the gutter: its heading on one
+// line and on two, its longest line below the heading whole and cut onto two lines, and its longest word.
+interface Needs {
+  head: number
+  headTwo: number
+  body: number
+  bodyTwo: number
+  word: number
 }
 
 // A table made ready to write on a page of a given measure: its cells, its column widths and its pads.
@@ -376,16 +387,22 @@ function layout(t: DocTable, measure: number): Layout {
   })
   const gutter = gutterFor(count)
   const room = CHAR + PAD + gutter
-  const columnOf = (i: number) => [header[i], ...body.map((row) => row[i])]
+  const need = (cells: Prepared[], pieces: (line: string, face: Face, size: number) => string[]) =>
+    Math.ceil(Math.max(0, ...cells.map((cell) => widest(cell, pieces)))) + room
   const whole = (line: string) => [line]
-  const natural = t.columns.map((_, i) => Math.ceil(Math.max(...columnOf(i).map((cell) => widest(cell, whole)))) + room)
-  // Each column with its heading on two lines at most and its body on one.
-  const snug = t.columns.map(
-    (_, i) => Math.ceil(Math.max(widest(header[i], (line) => halves(line, "bold", 18)), ...body.map((row) => widest(row[i], whole)))) + room,
-  )
-  const least = t.columns.map((_, i) => Math.ceil(Math.max(...columnOf(i).map((cell) => widest(cell, (line) => line.split(/[ \t]+/))))) + room)
-  const widths = fit(natural, snug, least, numeric, measure)
-  const wraps = widths.some((w, i) => w < natural[i]) || body.some((row) => row.some((cell) => cell.lines.length > 1))
+  const words = (line: string) => line.split(/[ \t]+/)
+  const needs = t.columns.map((_, i): Needs => {
+    const cells = body.map((row) => row[i])
+    return {
+      head: need([header[i]], whole),
+      headTwo: need([header[i]], halves),
+      body: need(cells, whole),
+      bodyTwo: need(cells, halves),
+      word: need([header[i], ...cells], words),
+    }
+  })
+  const widths = fit(needs, numeric, measure)
+  const wraps = widths.some((w, i) => w < Math.max(needs[i].head, needs[i].body)) || body.some((row) => row.some((cell) => cell.lines.length > 1))
   const banded = count >= BAND_COLUMNS && (t.rows.length > BAND_ROWS || wraps)
   return { header, body, numeric, widths, gutter, left: banded ? PAD : 0, banded }
 }
@@ -503,38 +520,64 @@ function halves(line: string, face: Face, size: number): string[] {
   return best
 }
 
-// Column widths that total the measure at most: each column its natural width when they fit. When not, every
-// heading goes onto two lines, and those the room allows go back onto one, the cheapest first, so a heading
-// wraps before any cell does. When two-line headings still leave too little room, the number columns keep
-// that width and the text columns give way in proportion to how far each can, down to its longest word;
-// when even that is too wide, every column shrinks alike.
-function fit(natural: number[], snug: number[], least: number[], numeric: boolean[], measure: number): number[] {
-  const sum = (ws: number[]) => ws.reduce((a, b) => a + b, 0)
+// Column widths that total the measure at most: each column its natural width when they fit. When not, the
+// text columns give way, the widest first, down to what keeps each heading on one line and each line of text
+// on two, so a long title wraps before a short cell or a heading does. When that is too wide, the headings go
+// onto two lines, those the room allows go back onto one, the cheapest first, and the text takes back what is
+// left, the narrowest first. When even that is too wide, the text columns give way again, the widest first,
+// down to their longest words, and when that is too wide, every column shrinks alike. Until then a number
+// never wraps.
+function fit(needs: readonly Needs[], numeric: readonly boolean[], measure: number): number[] {
+  const sum = (ws: readonly number[]) => ws.reduce((a, b) => a + b, 0)
+  const natural = needs.map((n) => Math.max(n.head, n.body))
   if (sum(natural) <= measure) return natural
-  const columns = natural.map((_, i) => i)
+  const columns = needs.map((_, i) => i)
   const text = columns.filter((i) => !numeric[i])
-  const slack = text.reduce((total, i) => total + snug[i] - least[i], 0)
-  const excess = sum(snug) - measure
+  // The narrowest each column may be with its headings on one line, then on two, then with its text down to its longest word.
+  const whole = needs.map((n, i) => (numeric[i] ? natural[i] : Math.max(n.head, n.word, n.bodyTwo)))
+  const split = needs.map((n, i) => (numeric[i] ? Math.max(n.headTwo, n.body) : Math.max(n.headTwo, n.word, n.bodyTwo)))
+  const least = needs.map((n, i) => (numeric[i] ? split[i] : Math.max(n.headTwo, n.word)))
+  // The room the text columns share once each number column has its width.
+  const room = (widths: readonly number[]) => measure - columns.reduce((total, i) => total + (numeric[i] ? widths[i] : 0), 0)
   let widths: number[]
-  if (excess <= 0) {
-    widths = [...snug]
-    let spare = -excess
-    const cost = (i: number) => natural[i] - snug[i]
+  if (sum(whole) <= measure) {
+    widths = level(whole, natural, text, room(whole))
+  } else if (sum(split) <= measure) {
+    widths = [...split]
+    let spare = measure - sum(split)
+    const cost = (i: number) => whole[i] - split[i]
     for (const i of columns.filter((i) => cost(i) > 0).sort((a, b) => cost(a) - cost(b) || a - b)) {
       if (cost(i) > spare) break
-      widths[i] = natural[i]
+      widths[i] = whole[i]
       spare -= cost(i)
     }
-  } else if (text.length > 0 && slack >= excess) {
-    widths = snug.map((w, i) => (numeric[i] ? w : Math.floor(w - ((w - least[i]) * excess) / slack)))
+    widths = level(widths, natural, text, room(widths))
+  } else if (sum(least) <= measure) {
+    widths = level(least, split, text, room(least))
   } else {
-    const floor = snug.map((w, i) => (numeric[i] ? w : least[i]))
-    widths = floor.map((w) => Math.floor((w * measure) / sum(floor)))
+    widths = least.map((w) => Math.floor((w * measure) / sum(least)))
   }
   // Give what is left over to the widest column that can wrap.
   const pool = text.length > 0 ? text : columns
   const widestAt = pool.reduce((best, i) => (widths[i] > widths[best] ? i : best), pool[0])
   widths[widestAt] += measure - sum(widths)
+  return widths
+}
+
+// The columns given, each between its floor and its ceiling, cut to one width they share where they are
+// wider, so the widest give way first and the narrowest keep their width longest. The others keep their floor.
+function level(floor: readonly number[], ceiling: readonly number[], at: readonly number[], room: number): number[] {
+  const widthAt = (i: number, cap: number) => Math.max(floor[i], Math.min(cap, ceiling[i]))
+  const total = (cap: number) => at.reduce((sum, i) => sum + widthAt(i, cap), 0)
+  let low = 0
+  let high = Math.max(0, ...at.map((i) => ceiling[i]))
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2)
+    if (total(mid) <= room) low = mid
+    else high = mid - 1
+  }
+  const widths = [...floor]
+  for (const i of at) widths[i] = widthAt(i, low)
   return widths
 }
 
@@ -554,12 +597,13 @@ const ARIAL_BOLD = [
   556, 556, 500, 389, 280, 389, 584,
 ]
 
-// The width of a line of text in twips, at a size in half points. A character with no width here counts
-// as a wide Latin letter when it is one, and as a full em when not, so a column errs wide, never narrow.
+// The width of a line of text in twips, at a size in half points. A no-break space is as wide as a space. A
+// character with no width here counts as a wide Latin letter when it is one, and as a full em when not, so a
+// column errs wide, never narrow.
 export function textWidth(text: string, face: Face, halfPoints: number): number {
   let units = 0
   for (const ch of text) {
-    const code = ch.codePointAt(0) ?? 0
+    const code = ch === "\u00a0" ? 32 : (ch.codePointAt(0) ?? 0)
     if (face === "consolas") units += 550
     else if (code >= 32 && code <= 126) units += (face === "bold" ? ARIAL_BOLD : ARIAL)[code - 32]
     else units += code >= 0xa0 && code <= 0x24f ? 722 : 1000
@@ -597,6 +641,7 @@ const STYLES =
   style("paragraph", "Subtitle", "Subtitle", `<w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:spacing w:after="120"/></w:pPr><w:rPr><w:color w:val="595959"/>${size(26)}</w:rPr>`) +
   style("paragraph", "Verbatim", "Verbatim", `<w:basedOn w:val="Normal"/><w:next w:val="Verbatim"/><w:qFormat/><w:pPr>${NO_SPACE}</w:pPr><w:rPr>${font("Consolas")}${size(16)}</w:rPr>`) +
   style("paragraph", "TableText", "Table Text", `<w:basedOn w:val="Normal"/><w:qFormat/><w:pPr>${NO_SPACE}</w:pPr><w:rPr>${size(18)}</w:rPr>`) +
+  style("paragraph", "TableVerbatim", "Table Verbatim", `<w:basedOn w:val="Normal"/><w:qFormat/><w:pPr>${NO_SPACE}</w:pPr><w:rPr>${font("Consolas")}${size(18)}</w:rPr>`) +
   style("paragraph", "Note", "Note", `<w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:spacing w:before="120" w:after="60"/></w:pPr><w:rPr><w:color w:val="595959"/>${size(16)}</w:rPr>`) +
   style("paragraph", "Header", "header", `<w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr>${NO_SPACE}</w:pPr><w:rPr><w:color w:val="595959"/>${size(16)}</w:rPr>`) +
   style("paragraph", "Footer", "footer", `<w:basedOn w:val="Normal"/><w:uiPriority w:val="99"/><w:unhideWhenUsed/><w:pPr>${NO_SPACE}</w:pPr><w:rPr><w:color w:val="595959"/>${size(16)}</w:rPr>`) +
