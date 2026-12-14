@@ -1,4 +1,4 @@
-// Tests for the workbook writer: the package's parts, cells of each kind, text kept exactly as given, and the sheet names Excel refuses.
+// Tests for the workbook writer: the package's parts, the heading row's look, how each sheet prints, cells of each kind, text kept exactly as given, and the sheet names Excel refuses.
 import { describe, expect, it } from "vitest"
 import { isExcelDay, workbook, type Sheet } from "../src/xlsx"
 import { entry, unzip } from "./unzip"
@@ -14,6 +14,30 @@ function sheetXml(sheet: Sheet): string {
 }
 
 const one = (cell: Sheet["rows"][number][number], heading = "Value"): Sheet => ({ name: "Cases", columns: [{ heading }], rows: [[cell]] })
+
+// The elements of one kind in a part of styles.xml, in order, so an index in a cell format finds its element.
+function children(styles: string, parent: string, child: string): string[] {
+  const body = new RegExp(`<${parent}[^>]*>([\\s\\S]*?)</${parent}>`).exec(styles)?.[1] ?? ""
+  return [...body.matchAll(new RegExp(`<${child}(?:\\s[^>]*)?(?:/>|>[\\s\\S]*?</${child}>)`, "g"))].map((m) => m[0])
+}
+
+const attr = (element: string, name: string): string | undefined => new RegExp(`\\b${name}="([^"]*)"`).exec(element)?.[1]
+
+// The format a cell is shown in: its number format, font, fill, border and alignment, read through styles.xml.
+function formatOf(files: Map<string, Uint8Array>, ref: string) {
+  const cell = new RegExp(`<c r="${ref}"(?: s="(\\d+)")?[ >]`).exec(entry(files, "xl/worksheets/sheet1.xml"))
+  if (!cell) throw new Error(`No cell ${ref}.`)
+  const styles = entry(files, "xl/styles.xml")
+  const xf = children(styles, "cellXfs", "xf")[Number(cell[1] ?? 0)]
+  const pick = (parent: string, child: string, id: string) => children(styles, parent, child)[Number(attr(xf, id))]
+  return {
+    numFmt: Number(attr(xf, "numFmtId")),
+    font: pick("fonts", "font", "fontId"),
+    fill: pick("fills", "fill", "fillId"),
+    border: pick("borders", "border", "borderId"),
+    horizontal: attr(xf, "horizontal"),
+  }
+}
 
 describe("the package", () => {
   const sheets: Sheet[] = [
@@ -79,7 +103,7 @@ describe("the package", () => {
   it("defines a filter range only for a sheet with a filter", () => {
     const book = entry(files, "xl/workbook.xml")
     expect(book).toContain(`<definedName name="_xlnm._FilterDatabase" localSheetId="1" hidden="1">'Retest queue'!$A$1:$A$2</definedName>`)
-    expect(book).not.toContain('localSheetId="0"')
+    expect(book).not.toContain('_xlnm._FilterDatabase" localSheetId="0"')
     expect(entry(files, "xl/worksheets/sheet1.xml")).not.toContain("<autoFilter")
     expect(entry(files, "xl/worksheets/sheet2.xml")).toContain('<autoFilter ref="A1:A2"/>')
   })
@@ -97,6 +121,19 @@ describe("a sheet", () => {
     expect(xml).toContain('<row r="1"><c r="A1" s="1" t="inlineStr"><is><t xml:space="preserve">Case</t></is></c><c r="B1" s="1" t="inlineStr">')
   })
 
+  it("sets the headings in bold on a light gray fill over a rule, as the report does", () => {
+    const header = formatOf(parts([sheet]), "B1")
+    expect(header.font).toContain("<b/>")
+    expect(header.fill).toBe('<fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill>')
+    expect(header.border).toBe('<border><left/><right/><top/><bottom style="medium"><color rgb="FF404040"/></bottom><diagonal/></border>')
+  })
+
+  it("leaves the body unfilled and unruled", () => {
+    const body = formatOf(parts([sheet]), "B2")
+    expect(body.fill).toBe('<fill><patternFill patternType="none"/></fill>')
+    expect(body.border).toBe("<border><left/><right/><top/><bottom/><diagonal/></border>")
+  })
+
   it("freezes the heading row", () => {
     expect(xml).toContain('<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>')
   })
@@ -110,9 +147,26 @@ describe("a sheet", () => {
   })
 
   it("keeps the parts of a worksheet in the order Excel reads them", () => {
-    const order = ["<sheetViews>", "<cols>", "<sheetData>", "<autoFilter", "<pageMargins"].map((tag) => xml.indexOf(tag))
+    const order = ["<sheetPr>", "<sheetViews>", "<cols>", "<sheetData>", "<autoFilter", "<pageMargins", "<pageSetup"].map((tag) => xml.indexOf(tag))
     expect(order.every((at) => at >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
+  })
+
+  it("prints landscape, one page wide and as many pages tall as it needs", () => {
+    expect(xml).toContain('<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>')
+    expect(xml).toContain('<pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/>')
+  })
+
+  it("prints its heading row at the top of every page", () => {
+    const files = parts([{ ...sheet, name: "Retest queue" }, { ...sheet, name: "Summary", filter: false }])
+    const book = entry(files, "xl/workbook.xml")
+    expect(book).toContain(`<definedName name="_xlnm.Print_Titles" localSheetId="0">'Retest queue'!$1:$1</definedName>`)
+    expect(book).toContain(`<definedName name="_xlnm.Print_Titles" localSheetId="1">'Summary'!$1:$1</definedName>`)
+  })
+
+  it("shows its gridlines unless it turns them off", () => {
+    expect(xml).not.toContain("showGridLines")
+    expect(sheetXml({ ...sheet, gridlines: false })).toContain('<sheetView showGridLines="0" tabSelected="1" workbookViewId="0">')
   })
 
   it("names columns past Z the way Excel does", () => {
@@ -132,6 +186,12 @@ describe("a sheet", () => {
     expect(out).toContain('<col min="3" max="3" width="30" customWidth="1"/>')
   })
 
+  it("leaves room for the filter button beside a heading", () => {
+    const short: Sheet = { name: "Short", columns: [{ heading: "Configuration" }], rows: [["Chrome"]] }
+    expect(sheetXml(short)).toContain('<col min="1" max="1" width="17" customWidth="1"/>')
+    expect(sheetXml({ ...short, filter: false })).toContain('<col min="1" max="1" width="15" customWidth="1"/>')
+  })
+
   it("refuses a row longer than its headings", () => {
     expect(() => workbook([{ name: "Cases", columns: [{ heading: "Case" }], rows: [[1, 2]] }], { title: "t", created: CREATED })).toThrow(/row 1/)
   })
@@ -144,6 +204,24 @@ describe("a sheet", () => {
 describe("cells", () => {
   it("writes a number as a value", () => {
     expect(sheetXml(one(42.5))).toContain('<c r="A2"><v>42.5</v></c>')
+  })
+
+  it("sets a number, a percent, a day and a time at the left in a column aligned left, as text sits", () => {
+    const left: Sheet = {
+      name: "Summary",
+      columns: [{ heading: "Value", align: "left" }],
+      rows: [[42], [{ percent: 87 }], [{ day: "2026-12-10" }], [{ time: "2026-12-10T15:30" }], ["Go"], [{ text: "Plan 22", url: "https://example.test/p" }]],
+      filter: false,
+    }
+    const files = parts([left])
+    expect([2, 3, 4, 5].map((r) => formatOf(files, `A${r}`).horizontal)).toEqual(["left", "left", "left", "left"])
+    expect([2, 3, 4, 5].map((r) => formatOf(files, `A${r}`).numFmt)).toEqual([0, 9, 164, 165])
+    expect(formatOf(files, "A6").horizontal).toBeUndefined()
+    expect(formatOf(files, "A7").font).toContain('<color rgb="FF0563C1"/>')
+  })
+
+  it("leaves a number in a column not aligned to Excel's own alignment, at the right", () => {
+    expect(formatOf(parts([one(42)]), "A2").horizontal).toBeUndefined()
   })
 
   it("leaves out a number that is not finite", () => {
@@ -197,6 +275,20 @@ describe("cells", () => {
     expect(entry(files, "xl/worksheets/sheet1.xml")).not.toContain("<hyperlink")
     expect(entry(files, "xl/worksheets/sheet1.xml")).toContain('<c r="A2" t="inlineStr"><is><t xml:space="preserve">Bug 5</t></is></c>')
     expect(files.has("xl/worksheets/_rels/sheet1.xml.rels")).toBe(false)
+  })
+
+  it("links a number as a number, so an id stays one", () => {
+    const files = parts([one({ number: 303, url: "https://dev.azure.com/org/project/_workitems/edit/303" })])
+    const xml = entry(files, "xl/worksheets/sheet1.xml")
+    expect(xml).toContain('<c r="A2" s="5"><v>303</v></c>')
+    expect(xml).toContain('<hyperlinks><hyperlink ref="A2" r:id="rId1"/></hyperlinks>')
+    expect(entry(files, "xl/worksheets/_rels/sheet1.xml.rels")).toContain('Target="https://dev.azure.com/org/project/_workitems/edit/303"')
+  })
+
+  it("writes a number with any other address as a plain number with no link", () => {
+    const files = parts([one({ number: 303, url: "javascript:alert(1)" })])
+    expect(entry(files, "xl/worksheets/sheet1.xml")).toContain('<c r="A2"><v>303</v></c>')
+    expect(entry(files, "xl/worksheets/sheet1.xml")).not.toContain("<hyperlink")
   })
 })
 

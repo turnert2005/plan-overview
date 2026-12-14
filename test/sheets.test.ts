@@ -61,18 +61,18 @@ const item = (id: number, text: string) => ({ text, url: `${PROJECT}_workitems/e
 const allText = (all: readonly Sheet[]) => JSON.stringify(all.map(s => s.rows))
 
 describe("the layout", () => {
-  it("pins every sheet's name and headings to layout 1, since the document toolkit reads them", () => {
+  it("pins every sheet's name and headings to layout 2, since the document toolkit reads them", () => {
     const counts = ["Passed", "Failed", "Blocked", "Not run", "Not applicable"]
-    expect(LAYOUT).toBe(1)
+    expect(LAYOUT).toBe(2)
     expect(Object.fromEntries(sheets().map(s => [s.name, s.columns.map(c => c.heading)]))).toEqual({
       "Summary": ["Field", "Value", "Rule", "What the plan shows"],
-      "Suites": ["Suite id", "Suite", "Depth", "Requirement", ...counts, "Points", "Pass rate"],
-      "Cases": ["Case id", "Case", "Suite id", "Suite", "Worst outcome", ...counts, "Runs passed", "Runs counted", "Run pass rate"],
-      "Bugs": ["Group", "Id", "Type", "Title", "Severity", "State", "Assigned to", "Target date", "Go-live", "Cases failed or blocked", "Under", "Cases"],
-      "Retest queue": ["Case id", "Case", "Configuration", "Outcome", "Bugs", "Tester"],
-      "Blocked": ["Point id", "Case id", "Case", "Configuration", "Waits on", "Work item id", "Title or note", "Owner"],
-      "Linked work items": ["Id", "Type", "Title", "State", "Assigned to"],
-      "Since yesterday": ["Change", "Id", "Title", "Configuration", "Was", "Now", "When"],
+      "Suites": ["Suite ID", "Suite", "Depth", "Requirement", ...counts, "Points", "Pass rate"],
+      "Cases": ["Case ID", "Case", "Suite ID", "Suite", "Worst outcome", ...counts, "Runs passed", "Runs counted", "Run pass rate"],
+      "Bugs": ["Group", "ID", "Type", "Title", "Severity", "State", "Assigned to", "Target date", "Go-live", "Cases failed or blocked", "Parent ID", "Cases"],
+      "Retest queue": ["Case ID", "Case", "Configuration", "Outcome", "Bugs", "Tester"],
+      "Blocked": ["Point ID", "Case ID", "Case", "Configuration", "Waits on", "Work item ID", "Title or note", "Owner"],
+      "Linked work items": ["ID", "Type", "Title", "State", "Assigned to"],
+      "Since yesterday": ["Change", "ID", "Title", "Configuration", "Was", "Now", "When"],
       "Builds": ["Build", ...counts, "Points", "Earlier results", "Latest result"],
       "Configurations": ["Configuration", ...counts, "Points", "Pass rate"],
       "Trend": ["Day", ...counts, "Points", "Pass rate"],
@@ -114,10 +114,18 @@ describe("the layout", () => {
 })
 
 describe("the Summary", () => {
+  it("sets every value at the left and shows no gridlines, so it reads as a form, and every other sheet keeps its gridlines", () => {
+    const all = sheets()
+    const summary = sheet(all, "Summary")
+    expect(summary.columns.map(c => c.align ?? null)).toEqual([null, "left", null, null])
+    expect(summary.gridlines).toBe(false)
+    expect(all.filter(s => s.gridlines === false).map(s => s.name)).toEqual(["Summary"])
+  })
+
   it("names the plan, linked into its project, with its project, organization, dates and state", () => {
     const s = summaryOf(sheets())
     expect(s.get("Plan")).toEqual(inProject("Checkout release", "_testPlans/execute?planId=41"))
-    expect(s.get("Plan id")).toBe(41)
+    expect(s.get("Plan ID")).toBe(41)
     expect(s.get("Project")).toBe("Store")
     expect(s.get("Organization")).toBe("Example Org")
     expect(s.get("Iteration")).toBe("Store\\Release 4")
@@ -135,10 +143,10 @@ describe("the Summary", () => {
   })
 
   it("gives when the page read the plan and when yesterday began on the viewer's clock, and names the zone", () => {
-    expect(summaryOf(sheets()).get("Read")).toEqual({ time: "2026-12-03T14:05" })
+    expect(summaryOf(sheets()).get("As of")).toEqual({ time: "2026-12-03T14:05" })
     const chicago = summaryOf(sheets(over(), { timeZone: "America/Chicago" }))
-    expect(chicago.get("Read")).toEqual({ time: "2026-12-03T08:05" })
-    expect(chicago.get("Since")).toEqual({ time: "2026-12-02T09:00" })
+    expect(chicago.get("As of")).toEqual({ time: "2026-12-03T08:05" })
+    expect(chicago.get("Changes since")).toEqual({ time: "2026-12-02T09:00" })
     expect(chicago.get("Time zone")).toBe("America/Chicago")
   })
 
@@ -152,7 +160,7 @@ describe("the Summary", () => {
     expect([s.get("Passed"), s.get("Failed"), s.get("Blocked"), s.get("Not run"), s.get("Not applicable")]).toEqual([6, 3, 3, 1, 1])
     expect(s.get("Waiting for review")).toBe(o.review.waiting)
     expect(s.get("Extension version")).toBe("2.2.0")
-    expect(s.get("Layout")).toBe(1)
+    expect(s.get("Layout")).toBe(2)
   })
 
   it("lists each exit criterion with its rule and what the plan shows, the unmet ones first", () => {
@@ -199,7 +207,7 @@ describe("the Summary", () => {
 describe("the lists", () => {
   it("gives each suite with the suites under it, the most failed first, linked into the project, and its requirement linked", () => {
     const rows = records(sheet(sheets(), "Suites"))
-    expect(rows.map(r => r["Suite id"])).toEqual([1, 3, 4, 2])
+    expect(rows.map(r => r["Suite ID"])).toEqual([1, 3, 4, 2])
     expect(rows[0]).toMatchObject({ Suite: inProject("Checkout release", "_testPlans/execute?planId=41&suiteId=1"), Depth: 0, Requirement: null, Points: 14 })
     expect(rows[3]).toMatchObject({ Depth: 1, Requirement: item(7, "Requirement 7"), Passed: 3, Failed: 1, Points: 4, "Pass rate": { percent: 75 } })
     expect(rows[1]).toMatchObject({ Depth: 1, Passed: 3, Failed: 2, Blocked: 3, "Not run": 1, "Not applicable": 1, Points: 10 })
@@ -208,20 +216,20 @@ describe("the lists", () => {
   it("leaves the pass rate empty for a suite where no point applies", () => {
     const facts = samplePlan()
     const rows = records(sheet(sheets(over({ ...facts, points: facts.points.filter(p => p.suiteId !== 4) })), "Suites"))
-    expect(rows.find(r => r["Suite id"] === 4)).toMatchObject({ Points: 0, "Pass rate": null })
+    expect(rows.find(r => r["Suite ID"] === 4)).toMatchObject({ Points: 0, "Pass rate": null })
   })
 
   it("gives every case, failed, blocked, not run, passed, then not applicable, each in the plan's order, its title linked, with its worst outcome and its runs", () => {
     const o = over()
     const rows = records(sheet(sheets(o), "Cases"))
     expect(rows).toHaveLength(o.suites.reduce((n, s) => n + s.cases.length, 0))
-    expect(rows.map(r => r["Case id"])).toEqual([102, 103, 109, 104, 111, 105, 101, 107, 108, 110, 106])
-    const card = rows.find(r => r["Case id"] === 103)!
-    expect(card).toMatchObject({ Case: item(103, "Pay by card"), "Suite id": 3, Suite: inProject("Payment", "_testPlans/execute?planId=41&suiteId=3"), "Worst outcome": "Failed", Failed: 1, Blocked: 1 })
+    expect(rows.map(r => r["Case ID"])).toEqual([102, 103, 109, 104, 111, 105, 101, 107, 108, 110, 106])
+    const card = rows.find(r => r["Case ID"] === 103)!
+    expect(card).toMatchObject({ Case: item(103, "Pay by card"), "Suite ID": 3, Suite: inProject("Payment", "_testPlans/execute?planId=41&suiteId=3"), "Worst outcome": "Failed", Failed: 1, Blocked: 1 })
     expect(card["Runs counted"]).toBeGreaterThan(0)
-    const notRun = rows.find(r => r["Case id"] === 105)!
+    const notRun = rows.find(r => r["Case ID"] === 105)!
     expect(notRun).toMatchObject({ "Worst outcome": "Not run", "Runs passed": 0, "Runs counted": 0, "Run pass rate": null })
-    const runs = rows.find(r => r["Case id"] === 109)!
+    const runs = rows.find(r => r["Case ID"] === 109)!
     expect(runs["Run pass rate"]).toEqual({ percent: Math.floor(((runs["Runs passed"] as number) * 100) / (runs["Runs counted"] as number)) })
   })
 
@@ -234,13 +242,13 @@ describe("the lists", () => {
       ...o.underTest.map(() => "Under test"),
       "Outside the Bug category",
     ])
-    expect(rows.map(r => r.Id)).toEqual([...o.bugs, ...o.underTest].map(r => r.bug.id).concat(401))
-    const card = rows.find(r => r.Id === 201)!
+    expect(rows.map(r => r.ID)).toEqual([...o.bugs, ...o.underTest].map(r => r.bug.id).concat(401))
+    const card = rows.find(r => r.ID === 201)!
     expect(card).toMatchObject({ Type: "Bug", Title: item(201, "Card payment declined for a valid card"), Severity: 2, State: "Resolved", "Assigned to": "Developer A", "Target date": { day: "2026-12-08" }, "Go-live": "Holds" })
     expect(card.Cases).toBe("Case 103, Case 109")
-    expect(rows.find(r => r.Id === 204)).toMatchObject({ "Go-live": "No", "Target date": null })
-    expect(rows.find(r => r.Id === 205)).toMatchObject({ Severity: null, "Assigned to": null })
-    expect(rows.find(r => r.Id === 208)).toMatchObject({ Under: item(303, "User Story 303") })
+    expect(rows.find(r => r.ID === 204)).toMatchObject({ "Go-live": "No", "Target date": null })
+    expect(rows.find(r => r.ID === 205)).toMatchObject({ Severity: null, "Assigned to": null })
+    expect(rows.find(r => r.ID === 208)).toMatchObject({ "Parent ID": { number: 303, url: item(303, "").url } })
     expect(rows.filter(r => r.Group === "Under test").every(r => r["Go-live"] === "No")).toBe(true)
     expect(rows[rows.length - 1]).toMatchObject({ Type: "Defect", Title: item(401, "Coupon field accepts letters"), State: "Open", "Go-live": "No", Cases: null })
   })
@@ -252,7 +260,7 @@ describe("the lists", () => {
     expect(rows.length).toBeGreaterThan(0)
     const r = o.retest[0]
     expect(rows[0]).toEqual({
-      "Case id": r.caseId, Case: item(r.caseId, r.title), Configuration: r.configuration, Outcome: "Failed",
+      "Case ID": r.caseId, Case: item(r.caseId, r.title), Configuration: r.configuration, Outcome: "Failed",
       Bugs: r.bugs.map(b => `Bug ${b.id}`).join(", "), Tester: r.owner?.name ?? null,
     })
   })
@@ -261,15 +269,15 @@ describe("the lists", () => {
     const o = over()
     const rows = records(sheet(sheets(o), "Blocked"))
     expect(rows).toHaveLength(o.blocked.reduce((n, b) => n + b.waitsOn.length, 0))
-    expect(rows).toContainEqual(expect.objectContaining({ "Case id": 104, "Waits on": "Bug", "Work item id": 203, "Title or note": item(203, "Gift card service times out"), Owner: "Developer B" }))
-    expect(rows).toContainEqual(expect.objectContaining({ "Case id": 111, "Waits on": "Note", "Work item id": null, "Title or note": "Waiting for a test voucher from the payments team" }))
+    expect(rows).toContainEqual(expect.objectContaining({ "Case ID": 104, "Waits on": "Bug", "Work item ID": 203, "Title or note": item(203, "Gift card service times out"), Owner: "Developer B" }))
+    expect(rows).toContainEqual(expect.objectContaining({ "Case ID": 111, "Waits on": "Note", "Work item ID": null, "Title or note": "Waiting for a test voucher from the payments team" }))
   })
 
   it("gives each work item linked to the plan", () => {
     expect(records(sheet(sheets(), "Linked work items"))).toEqual([
-      { Id: 301, Type: "Task", Title: item(301, "Load test data for gift cards"), State: "Active", "Assigned to": "Developer B" },
-      { Id: 302, Type: "Task", Title: item(302, "Set up the Edge test machine"), State: "Closed", "Assigned to": "Tester B" },
-      { Id: 303, Type: "User Story", Title: item(303, "Pay with a saved card"), State: "Active", "Assigned to": "Developer B" },
+      { ID: 301, Type: "Task", Title: item(301, "Load test data for gift cards"), State: "Active", "Assigned to": "Developer B" },
+      { ID: 302, Type: "Task", Title: item(302, "Set up the Edge test machine"), State: "Closed", "Assigned to": "Tester B" },
+      { ID: 303, Type: "User Story", Title: item(303, "Pay with a saved card"), State: "Active", "Assigned to": "Developer B" },
     ])
   })
 
@@ -280,7 +288,7 @@ describe("the lists", () => {
     const rows = records(sheet(sheets({ ...o, outcomeChanges: many }), "Since yesterday"))
     expect(rows.filter(r => r.Change === "Outcome")).toHaveLength(SINCE_SHOWN + 50)
     const c = o.outcomeChanges[0]
-    expect(rows[0]).toMatchObject({ Change: "Outcome", Id: c.caseId, Title: item(c.caseId, c.title), Configuration: c.configuration, When: { time: c.at.slice(0, 16) } })
+    expect(rows[0]).toMatchObject({ Change: "Outcome", ID: c.caseId, Title: item(c.caseId, c.title), Configuration: c.configuration, When: { time: c.at.slice(0, 16) } })
   })
 
   it("gives each Bug that changed state, and a new one as not filed yet", () => {
@@ -288,7 +296,7 @@ describe("the lists", () => {
     const rows = records(sheet(sheets(o), "Since yesterday")).filter(r => r.Change === "Bug state")
     expect(rows).toHaveLength(o.bugChanges!.length)
     for (const c of o.bugChanges!) {
-      expect(rows).toContainEqual({ Change: "Bug state", Id: c.bug.id, Title: item(c.bug.id, c.bug.title), Configuration: null, Was: c.from ?? "Not filed yet", Now: c.to, When: null })
+      expect(rows).toContainEqual({ Change: "Bug state", ID: c.bug.id, Title: item(c.bug.id, c.bug.title), Configuration: null, Was: c.from ?? "Not filed yet", Now: c.to, When: null })
     }
   })
 
@@ -357,7 +365,7 @@ describe("text from Azure DevOps", () => {
     })
     const all = sheets(o)
     expect(summaryOf(all).get("Start date")).toBe("0001-01-01")
-    expect(records(sheet(all, "Bugs")).find(r => r.Id === 201)!["Target date"]).toBe("2026-02-30")
+    expect(records(sheet(all, "Bugs")).find(r => r.ID === 201)!["Target date"]).toBe("2026-02-30")
     expect(records(sheet(all, "Sign-offs"))[0].When).toBe("not a time")
     expect(() => workbook(all, { title: "Checkout release", created: new Date(0) })).not.toThrow()
   })

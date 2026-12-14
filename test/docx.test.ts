@@ -169,6 +169,14 @@ describe("the styles", () => {
     expect(v).toContain('<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:eastAsia="Consolas" w:cs="Consolas"/><w:sz w:val="16"/><w:szCs w:val="16"/>')
   })
 
+  it("sets text from Azure DevOps in a table at 9 point Consolas, as large as the table text beside it", () => {
+    const v = style("TableVerbatim")
+    expect(v).toContain('<w:name w:val="Table Verbatim"/>')
+    expect(v).toContain('<w:basedOn w:val="Normal"/>')
+    expect(v).toContain('<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/>')
+    expect(v).toContain('<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:eastAsia="Consolas" w:cs="Consolas"/><w:sz w:val="18"/><w:szCs w:val="18"/>')
+  })
+
   it("names the headings as Word's own, at outline levels 1 to 3, kept with the text after them", () => {
     for (const level of [1, 2, 3]) {
       const h = style(`Heading${level}`)
@@ -205,10 +213,10 @@ describe("the cover", () => {
     }
   })
 
-  it("puts a value from Azure DevOps in the Verbatim style", () => {
+  it("puts a value from Azure DevOps in the Table Verbatim style", () => {
     const [block] = cover.split("<w:tbl>").slice(1)
-    expect(cellsOf(rowsOf(block)[0])[1]).toContain('<w:pStyle w:val="Verbatim"/>')
-    expect(cellsOf(rowsOf(block)[2])[1]).not.toContain('<w:pStyle w:val="Verbatim"/>')
+    expect(cellsOf(rowsOf(block)[0])[1]).toContain('<w:pStyle w:val="TableVerbatim"/>')
+    expect(cellsOf(rowsOf(block)[2])[1]).toContain('<w:pStyle w:val="TableText"/>')
   })
 })
 
@@ -318,10 +326,10 @@ describe("a table", () => {
     expect(t).not.toContain("<w:shd")
   })
 
-  it("sets its header in bold and its text in the table style, with text from Azure DevOps in the Verbatim style", () => {
+  it("sets its header in bold and its text in the table style, with text from Azure DevOps in the Table Verbatim style", () => {
     expect(cellsOf(rows[0])[1]).toContain("<w:b/>")
     expect(cellsOf(rows[1])[0]).toContain('<w:pStyle w:val="TableText"/>')
-    expect(cellsOf(rows[1])[1]).toContain('<w:pStyle w:val="Verbatim"/>')
+    expect(cellsOf(rows[1])[1]).toContain('<w:pStyle w:val="TableVerbatim"/>')
   })
 
   it("aligns a column of numbers to the right, its heading too, and text to the left", () => {
@@ -350,7 +358,7 @@ describe("a table", () => {
   it("sizes each column to its longest line in the face it renders in, with room for a character and the gutter", () => {
     // "Case id" in Arial Bold at 9 point is the longest line of the first column, then one character, the left pad and a 120 twip gutter.
     expect(widthsOf(t)[0]).toBe(Math.ceil(textWidth("Case id", "bold", 18)) + 100 + 80 + 120)
-    expect(widthsOf(t)[1]).toBe(Math.ceil(textWidth("Pay by card", "consolas", 16)) + 100 + 80 + 120)
+    expect(widthsOf(t)[1]).toBe(Math.ceil(textWidth("Pay by card", "consolas", 18)) + 100 + 80 + 120)
   })
 
   it("uses a wider gutter for four or more columns", () => {
@@ -375,48 +383,90 @@ describe("measuring text", () => {
     expect(textWidth("é", "regular", 18)).toBeGreaterThanOrEqual(textWidth("e", "regular", 18))
     expect(textWidth("字", "regular", 18)).toBe(1000 * 0.18)
   })
+
+  it("measures a no-break space as a space", () => {
+    for (const face of ["regular", "bold", "consolas"] as const) {
+      expect(textWidth("Thu 12/3 CST", face, 18)).toBe(textWidth("Thu 12/3 CST", face, 18))
+    }
+  })
 })
+
+// What a column of four or more takes beyond its text: a character, the left pad and the gutter.
+const ROOM = 100 + 80 + 220
+const one = (heading: string) => Math.ceil(textWidth(heading, "bold", 18)) + ROOM
+const code = (text: string) => Math.ceil(textWidth(text, "consolas", 18)) + ROOM
+const words = (n: number) => Array(n).fill("word").join(" ")
 
 describe("a table wider than the page", () => {
   const long = "Pay by card with a saved card when the shopper has two cards and the first one has expired last month"
   const [t] = tables(body([table(["Case id", "Case", "Passed", "Failed"], [[103, { verbatim: long }, 2, 1], [104, { verbatim: "Short" }, 0, 0]])]))
 
-  it("fills the measure exactly, putting each heading on two lines before any text wraps, and never wraps a number", () => {
+  it("fills the measure exactly, wrapping the text before any heading goes onto two lines, and never wraps a number", () => {
     const widths = widthsOf(t)
     expect(widths.reduce((a, b) => a + b, 0)).toBe(MEASURE)
-    // "Case id" goes onto two lines, as wide as "Case"; "Passed" and "Failed" are one word each and keep their width.
-    expect(widths[0]).toBe(Math.ceil(textWidth("Case", "bold", 18)) + 100 + 80 + 220)
-    const [, narrow] = tables(body([table(["Case id", "Case", "Passed", "Failed"], [[103, { verbatim: "Short" }, 2, 1], [104, { verbatim: "Short" }, 0, 0]]), { heading: 2, text: "x" }, table(["Case id", "Case", "Passed", "Failed"], [[103, { verbatim: "Short" }, 2, 1]])]))
-    expect(widths[2]).toBe(widthsOf(narrow)[2])
-    expect(widths[3]).toBe(widthsOf(narrow)[3])
-    expect(widths[1]).toBeLessThan(Math.ceil(textWidth(long, "consolas", 16)))
+    expect(widths.slice(0, 1).concat(widths.slice(2))).toEqual([one("Case id"), one("Passed"), one("Failed")])
+    expect(widths[1]).toBeLessThan(code(long))
+    expect(widths[1]).toBe(MEASURE - one("Case id") - one("Passed") - one("Failed"))
   })
 })
 
-describe("a table a little wider than the page", () => {
-  const room = 100 + 80 + 220
-  const one = (heading: string) => Math.ceil(textWidth(heading, "bold", 18)) + room
-  const id = Math.ceil(textWidth("201", "regular", 18)) + room
+describe("a table whose long text gives way", () => {
+  const title = "Card payment declined for a valid card when the shopper pays with a saved card from the account page"
+  const owner = "Sandbox Owner"
+  const date = "Thu 12/3 CST"
+  const [t] = tables(body([table(["Id", "Bug", "Assigned to", "Target date"], [[201, { verbatim: title }, { verbatim: owner }, date]])]))
+
+  it("shrinks the widest text column first, so a short cell keeps its line while a longer one can wrap", () => {
+    const widths = widthsOf(t)
+    expect(widths.reduce((a, b) => a + b, 0)).toBe(MEASURE)
+    expect(widths[2]).toBe(code(owner))
+    expect(widths[3]).toBe(Math.ceil(textWidth(date, "regular", 18)) + ROOM)
+    expect(widths[1]).toBeLessThan(code(title))
+  })
+})
+
+describe("a table too wide with each line of text on two lines", () => {
+  const id = Math.ceil(textWidth("201", "regular", 18)) + ROOM
   // Each heading on two lines, cut where the longer part is shortest.
   const two = { na: one("applicable"), cases: one("Cases failed") }
-  const title = Array(14).fill("word").join(" ")
-  const bug = Math.ceil(textWidth(title, "consolas", 16)) + room
+  // Twenty-four words on two lines take twelve words a line.
+  const title = words(24)
+  const halfTitle = code(words(12))
   const [t] = tables(body([table(["Id", "Bug", "Not applicable", "Cases failed or blocked"], [[201, { verbatim: title }, 0, 2]])]))
 
   it("is too wide with every heading on one line, and has room to spare with each on two", () => {
-    expect(id + bug + one("Not applicable") + one("Cases failed or blocked")).toBeGreaterThan(MEASURE)
-    const spare = MEASURE - (id + bug + two.na + two.cases)
+    expect(id + halfTitle + one("Not applicable") + one("Cases failed or blocked")).toBeGreaterThan(MEASURE)
+    const spare = MEASURE - (id + halfTitle + two.na + two.cases)
     expect(spare).toBeGreaterThanOrEqual(one("Not applicable") - two.na)
     expect(spare).toBeLessThan(one("Not applicable") - two.na + one("Cases failed or blocked") - two.cases)
   })
 
-  it("keeps the text on one line and puts back on one line the headings the room allows, the cheapest first", () => {
+  it("keeps the text on two lines and puts back on one line the headings the room allows, the cheapest first", () => {
     const widths = widthsOf(t)
     expect(widths.reduce((a, b) => a + b, 0)).toBe(MEASURE)
     expect(widths[0]).toBe(id)
-    expect(widths[1]).toBeGreaterThanOrEqual(bug)
+    expect(widths[1]).toBeGreaterThanOrEqual(halfTitle)
     expect(widths[2]).toBe(one("Not applicable"))
     expect(widths[3]).toBe(two.cases)
+  })
+})
+
+describe("a table too wide even with every heading on two lines", () => {
+  const id = Math.ceil(textWidth("201", "regular", 18)) + ROOM
+  const two = { na: one("applicable"), cases: one("Cases failed") }
+  // Sixty words on two lines would take wider than the landscape measure.
+  const title = words(60)
+  const xml = body([LEAD, table(["Id", "Bug", "Not applicable", "Cases failed or blocked"], [[201, { verbatim: title }, 0, 2]])])
+  // The document's last table, since with a Heading 1 first the body opens with no page break to find it by.
+  const t = xml.slice(xml.lastIndexOf("<w:tbl>"))
+
+  it("turns landscape, keeps each heading on two lines and lets the text wrap further, down to its longest word", () => {
+    expect(xml).toContain('w:orient="landscape"')
+    expect(id + code(words(30)) + two.na + two.cases).toBeGreaterThan(WIDE_MEASURE)
+    const widths = widthsOf(t)
+    expect(widths.reduce((a, b) => a + b, 0)).toBe(WIDE_MEASURE)
+    expect([widths[0], widths[2], widths[3]]).toEqual([id, two.na, two.cases])
+    expect(widths[1]).toBe(WIDE_MEASURE - id - two.na - two.cases)
   })
 })
 
@@ -499,7 +549,7 @@ describe("a part too wide to read upright", () => {
   // Upright, ten columns leave the title a column so narrow that it wraps onto five lines.
   const BUGS = table(
     ["Id", "Bug", "Severity", "State", "Assigned to", "Target date", "Go-live", "Cases failed or blocked", "Case ids", "Parent id"],
-    [[201, { verbatim: title }, 2, { verbatim: "Resolved" }, { verbatim: "Developer A" }, "Tue 12/8 UTC", "Holds", 2, "103, 109", 303]],
+    [[201, { verbatim: title }, 2, { verbatim: "Resolved" }, { verbatim: "Developer A" }, "Tue 12/8 UTC", "Holds", 2, "103, 109", 303]],
   )
   const sectionsOf = (xml: string) => [...xml.matchAll(/<w:sectPr>(.*?)<\/w:sectPr>/g)].map(m => m[1])
   const turns = (xml: string) => sectionsOf(xml).map(s => (s.includes(SIDEWAYS) ? "landscape" : s.includes(UPRIGHT) ? "upright" : "neither"))
@@ -551,12 +601,15 @@ describe("a part too wide to read upright", () => {
     expect(doc.match(/<w:pageBreakBefore\/>/g)).toHaveLength(1)
   })
 
-  it("sizes the table to the landscape measure, with the title on one line", () => {
+  it("sizes the table to the landscape measure, the title on two lines at most and each short cell on one", () => {
     const widths = widthsOf(tables(doc)[0])
     const total = widths.reduce((a, b) => a + b, 0)
     expect(total).toBeGreaterThan(MEASURE)
     expect(total).toBeLessThanOrEqual(WIDE_MEASURE)
-    expect(widths[1]).toBeGreaterThanOrEqual(Math.ceil(textWidth(title, "consolas", 16)) + 100 + 80 + 220)
+    expect(widths[1]).toBeGreaterThanOrEqual(code("Card payment declined"))
+    expect(widths[1]).toBeLessThan(code(title))
+    expect(widths[4]).toBeGreaterThanOrEqual(code("Developer A"))
+    expect(widths[5]).toBeGreaterThanOrEqual(Math.ceil(textWidth("Tue 12/8 UTC", "regular", 18)) + ROOM)
   })
 
   it("puts a landscape first part straight after the cover", () => {

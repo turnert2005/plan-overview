@@ -12,7 +12,7 @@ import { overview, type Overview, type PlanFacts } from "../src/overview"
 import { reportOf, type Report } from "../src/report"
 import { PATHS, SECTIONS, SINCE_SHOWN, type PageView } from "../src/render"
 import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "../src/sample"
-import { dayWords, OUTCOME_WORDS, timeWords, zonedDayWords } from "../src/words"
+import { dayWords, OUTCOME_WORDS, timeWords, unbroken, zonedDayWords } from "../src/words"
 import { entry, unzip } from "./unzip"
 import { expectWellFormed } from "./xml"
 
@@ -45,7 +45,7 @@ const report = (o: Overview = over(), view: Partial<PageView> = {}, exporter = "
 
 const V = (verbatim: string, url?: string) => (url === undefined ? { verbatim } : { verbatim, url })
 const item = (id: number, title: string) => V(title, `${PROJECT}_workitems/edit/${id}`)
-const time = (iso: string) => timeWords(iso, "en-US", "UTC")
+const time = (iso: string) => unbroken(timeWords(iso, "en-US", "UTC"))
 
 // The blocks under a heading, up to the next heading of the same level or higher.
 function under(blocks: readonly Block[], level: 1 | 2 | 3, title: string): Block[] {
@@ -161,13 +161,13 @@ describe("the cover and header", () => {
     expect(r.cover.subtitle).toBe("Plan 41")
     expect(r.cover.fields).toEqual([
       ["Plan", V("Checkout release", `${PROJECT}${PATHS.plan(41)}`)],
-      ["Plan id", 41],
+      ["Plan ID", 41],
       ["Project", V("Store")],
       ["Organization", V("Example Org")],
       ["Iteration", V("Store\\Release 4")],
       ["Owner", V("Tester A")],
       ["Exported by", V("Reviewer B")],
-      ["Read", time("2026-12-03T14:05:09.000Z")],
+      ["As of", time("2026-12-03T14:05:09.000Z")],
       ["Extension version", VERSION],
     ])
     expect(r.header).toBe("Test plan report for plan 41")
@@ -180,8 +180,8 @@ describe("the cover and header", () => {
       projectUrl: undefined, project: undefined, organization: "", readAt: undefined,
     }, "")
     expect(Object.fromEntries(r.cover.fields)).toEqual({
-      Plan: V("Checkout release"), "Plan id": 41, Project: "Not known", Organization: "Not known", Iteration: "No iteration",
-      Owner: "No owner", "Exported by": "Not known", Read: "Not known", "Extension version": VERSION,
+      Plan: V("Checkout release"), "Plan ID": 41, Project: "Not known", Organization: "Not known", Iteration: "No iteration",
+      Owner: "No owner", "Exported by": "Not known", "As of": "Not known", "Extension version": VERSION,
     })
   })
 })
@@ -240,10 +240,10 @@ describe("the verdict", () => {
     expect(said).toContain("A result leaves this count when its comment says who decided it.")
     expect(said).toContain("The page could not read work item 999, which this plan names, so the verdict may leave out a Bug.")
     expect(said).toContain("1 Bug would hold the go-live and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out.")
-    expect(records(tableOf(blocks, "Id", "Bug", "Severity", "State"))).toEqual([
-      { Id: 206, Bug: item(206, m("Gift card balance rounds down")), Severity: 2, State: V(m("Resolved")) },
+    expect(records(tableOf(blocks, "ID", "Bug", "Severity", "State"))).toEqual([
+      { ID: 206, Bug: item(206, m("Gift card balance rounds down")), Severity: 2, State: V(m("Resolved")) },
     ])
-    const waiting = tableOf(blocks, "Case id", "Case", "Configuration", "Outcome")
+    const waiting = tableOf(blocks, "Case ID", "Case", "Configuration", "Outcome")
     expect(waiting.rows.length).toBeGreaterThan(0)
   })
 })
@@ -253,12 +253,12 @@ describe("what is needed", () => {
     const o = over()
     const blocks = section(report(o), "What is needed")
     expect(headings(blocks, 2)).toEqual(["Bugs that hold the go-live", "Blocked cases", "Retest queue"])
-    const holding = records(tableOf(blocks, "Id", "Bug", "Severity", "State", "Assigned to", "Target date", "Cases failed or blocked"))
-    expect(holding.map(r => r.Id)).toEqual(o.holding.map(r => r.bug.id))
-    expect(holding.map(r => r.Id)).toEqual([203, 208, 205, 201])
+    const holding = records(tableOf(blocks, "ID", "Bug", "Severity", "State", "Assigned to", "Target date", "Cases failed or blocked"))
+    expect(holding.map(r => r.ID)).toEqual(o.holding.map(r => r.bug.id))
+    expect(holding.map(r => r.ID)).toEqual([203, 208, 205, 201])
     expect(holding[3]).toEqual({
-      Id: 201, Bug: item(201, "Card payment declined for a valid card"), Severity: 2, State: V("Resolved"),
-      "Assigned to": V("Developer A"), "Target date": zonedDayWords("2026-12-08", "en-US", "UTC"), "Cases failed or blocked": o.holding[3].held,
+      ID: 201, Bug: item(201, "Card payment declined for a valid card"), Severity: 2, State: V("Resolved"),
+      "Assigned to": V("Developer A"), "Target date": unbroken(zonedDayWords("2026-12-08", "en-US", "UTC")), "Cases failed or blocked": o.holding[3].held,
     })
     expect(paragraphs(under(blocks, 2, "Blocked cases"))).toEqual([`${o.blocked.length} points are blocked, and the Blocked section says what each waits on.`])
     expect(paragraphs(under(blocks, 2, "Retest queue"))).toEqual([`${o.retest.length} points wait for a retest, and the Retest queue section lists them.`])
@@ -281,11 +281,11 @@ describe("the sections", () => {
     for (const { s, ids } of open) {
       const part = under(cases, 3, `Suite ${s.id}`)
       expect(part[0]).toEqual(V(s.name, `${PROJECT}${PATHS.suite(41, s.id)}`))
-      expect(tableOf(part, "Case id").rows.map(row => row[0])).toEqual(ids)
+      expect(tableOf(part, "Case ID").rows.map(row => row[0])).toEqual(ids)
     }
     expect(open.flatMap(x => x.ids)).toEqual([103, 104, 111, 105, 109, 102])
-    const payment = records(tableOf(under(cases, 3, "Suite 3"), "Case id"))
-    expect(payment[0]).toEqual({ "Case id": 103, Case: item(103, "Pay by card"), "Worst outcome": "Failed", Passed: 0, Failed: 1, Blocked: 1, "Not run": 0, "Not applicable": 0, Runs: "0 of 3 runs passed" })
+    const payment = records(tableOf(under(cases, 3, "Suite 3"), "Case ID"))
+    expect(payment[0]).toEqual({ "Case ID": 103, Case: item(103, "Pay by card"), "Worst outcome": "Failed", Passed: 0, Failed: 1, Blocked: 1, "Not run": 0, "Not applicable": 0, Runs: unbroken("0 of 3 runs passed") })
   })
 
   it("gives the trend as a table of days, with the forecast", () => {
@@ -294,7 +294,7 @@ describe("the sections", () => {
     expect(paragraphs(blocks)[0]).toMatch(/^At the pace of the last 7 days, .* Analytics counts each day in the organization's time zone\.$/)
     const days = records(tableOf(blocks, "Day"))
     expect(days).toHaveLength(o.facts.trend!.length)
-    expect(days[days.length - 1]).toEqual({ Day: dayWords("2026-12-03"), Passed: 6, Failed: 3, Blocked: 3, "Not run": 1, "Not applicable": 1, Points: 14, "Pass rate": { percent: 46 } })
+    expect(days[days.length - 1]).toEqual({ Day: unbroken(dayWords("2026-12-03")), Passed: 6, Failed: 3, Blocked: 3, "Not run": 1, "Not applicable": 1, Points: 14, "Pass rate": { percent: 46 } })
   })
 
   it("gives the Bugs found, those under test and the work items outside the Bug category", () => {
@@ -302,15 +302,15 @@ describe("the sections", () => {
     const o = over(x.facts, null, x.settings)
     const blocks = section(report(o, x.view, x.exporter), "Bugs")
     expect(headings(blocks, 2)).toEqual(["Found by this plan", "Under test", "Outside the Bug category"])
-    const found = records(tableOf(under(blocks, 2, "Found by this plan"), "Id"))
-    expect(found.map(r => r.Id)).toEqual(o.bugs.map(r => r.bug.id))
-    expect(found.map(r => r.Id)).toEqual([203, 202, 208, 205, 201, 204])
-    expect(paragraphs(under(blocks, 2, "Found by this plan"))[0]).toMatch(/^The Bugs a test of this plan found, open first, then ready for retest, then Closed, each by priority and then by most cases failed or blocked\. /)
-    expect(found.find(r => r.Id === 201)).toMatchObject({ Bug: item(201, m("Card payment declined for a valid card")), Type: V(m("Bug")), State: V(m("Resolved")), "Go-live": "Holds" })
-    expect(found.find(r => r.Id === 208)).toMatchObject({ "Parent id": { text: "303", url: `${PROJECT}_workitems/edit/303` } })
-    expect(records(tableOf(under(blocks, 2, "Under test"), "Id")).map(r => r.Id)).toEqual(o.underTest.map(r => r.bug.id))
-    expect(records(tableOf(under(blocks, 2, "Outside the Bug category"), "Id"))).toEqual([
-      { Id: 401, "Work item": item(401, m("Coupon field accepts letters")), Type: V(m("Defect")), State: V(m("Active")), "Assigned to": V(m("Developer C")), "Case ids": "105" },
+    const found = records(tableOf(under(blocks, 2, "Found by this plan"), "ID"))
+    expect(found.map(r => r.ID)).toEqual(o.bugs.map(r => r.bug.id))
+    expect(found.map(r => r.ID)).toEqual([203, 202, 208, 205, 201, 204])
+    expect(paragraphs(under(blocks, 2, "Found by this plan"))[0]).toMatch(/^A test of this plan found each Bug below, and the open ones come first, then those ready for retest, then the Closed ones, each by priority and then by the most cases failed or blocked\. /)
+    expect(found.find(r => r.ID === 201)).toMatchObject({ Bug: item(201, m("Card payment declined for a valid card")), Type: V(m("Bug")), State: V(m("Resolved")), "Go-live": "Holds" })
+    expect(found.find(r => r.ID === 208)).toMatchObject({ "Parent ID": { text: "303", url: `${PROJECT}_workitems/edit/303` } })
+    expect(records(tableOf(under(blocks, 2, "Under test"), "ID")).map(r => r.ID)).toEqual(o.underTest.map(r => r.bug.id))
+    expect(records(tableOf(under(blocks, 2, "Outside the Bug category"), "ID"))).toEqual([
+      { ID: 401, "Work item": item(401, m("Coupon field accepts letters")), Type: V(m("Defect")), State: V(m("Active")), "Assigned to": V(m("Developer C")), "Case IDs": "105" },
     ])
   })
 
@@ -320,8 +320,8 @@ describe("the sections", () => {
     expect(paragraphs([blocks[at - 1]])).toEqual(["A Bug is ready for a retest in this state:"])
     const by = blocks.findIndex(b => "verbatim" in b && b.verbatim === "Admin C")
     expect(paragraphs([blocks[by - 1]])[0]).toBe(`The plan has no exit criteria of its own, so the state is the project's retest default. It was set on ${time("2026-12-01T09:00:00.000Z")} by this person:`)
-    const rows = records(tableOf(blocks, "Case id", "Case", "Configuration", "Outcome", "Bug ids", "Tester"))
-    expect(rows).toContainEqual({ "Case id": 103, Case: item(103, "Pay by card"), Configuration: V("Chrome"), Outcome: "Failed", "Bug ids": "201", Tester: V("Tester A") })
+    const rows = records(tableOf(blocks, "Case ID", "Case", "Configuration", "Outcome", "Bug IDs", "Tester"))
+    expect(rows).toContainEqual({ "Case ID": 103, Case: item(103, "Pay by card"), Configuration: V("Chrome"), Outcome: "Failed", "Bug IDs": "201", Tester: V("Tester A") })
   })
 
   it("says why the retest queue stays empty when the project has no state of that name", () => {
@@ -333,17 +333,17 @@ describe("the sections", () => {
 
   it("gives a row for each thing a blocked point waits on", () => {
     const o = over()
-    const rows = records(tableOf(section(report(o), "Blocked"), "Case id", "Case", "Configuration", "Waits on"))
+    const rows = records(tableOf(section(report(o), "Blocked"), "Case ID", "Case", "Configuration", "Waits on"))
     expect(rows).toHaveLength(o.blocked.reduce((n, b) => n + Math.max(1, b.waitsOn.length), 0))
-    expect(rows).toContainEqual({ "Case id": 111, Case: item(111, "Pay with a voucher"), Configuration: V("Chrome"), "Waits on": "Note", Id: null, "Title or note": V("Waiting for a test voucher from the payments team"), Owner: V("Tester A") })
-    expect(rows).toContainEqual({ "Case id": 104, Case: item(104, "Apply a gift card"), Configuration: V("Chrome"), "Waits on": "Bug", Id: 203, "Title or note": item(203, "Gift card service times out"), Owner: V("Developer B") })
+    expect(rows).toContainEqual({ "Case ID": 111, Case: item(111, "Pay with a voucher"), Configuration: V("Chrome"), "Waits on": "Note", ID: null, "Title or note": V("Waiting for a test voucher from the payments team"), Owner: V("Tester A") })
+    expect(rows).toContainEqual({ "Case ID": 104, Case: item(104, "Apply a gift card"), Configuration: V("Chrome"), "Waits on": "Bug", ID: 203, "Title or note": item(203, "Gift card service times out"), Owner: V("Developer B") })
   })
 
   it("gives each linked work item, its type in the table and not in the words", () => {
     const blocks = section(report(), "Linked work items")
     expect(paragraphs(blocks)).toEqual(["3 work items are linked to the test plan."])
-    expect(records(tableOf(blocks, "Id", "Work item", "Type", "State", "Assigned to"))[2]).toEqual({
-      Id: 303, "Work item": item(303, "Pay with a saved card"), Type: V("User Story"), State: V("Active"), "Assigned to": V("Developer B"),
+    expect(records(tableOf(blocks, "ID", "Work item", "Type", "State", "Assigned to"))[2]).toEqual({
+      ID: 303, "Work item": item(303, "Pay with a saved card"), Type: V("User Story"), State: V("Active"), "Assigned to": V("Developer B"),
     })
   })
 
@@ -352,16 +352,16 @@ describe("the sections", () => {
     const many = Array.from({ length: SINCE_SHOWN + 50 }, (_, i) => ({ ...o.outcomeChanges[0], pointId: 1000 + i }))
     const blocks = section(report({ ...o, outcomeChanges: many }), "Since yesterday")
     expect(headings(blocks, 2)).toEqual(["Outcomes that changed", "Bugs that changed state"])
-    const rows = records(tableOf(blocks, "Case id", "Case", "Configuration", "Was", "Now", "When"))
+    const rows = records(tableOf(blocks, "Case ID", "Case", "Configuration", "Was", "Now", "When"))
     expect(rows).toHaveLength(SINCE_SHOWN + 50)
     const c = o.outcomeChanges[0]
     expect(rows[0]).toEqual({
-      "Case id": c.caseId, Case: item(c.caseId, c.title), Configuration: V(c.configuration), Was: OUTCOME_WORDS[c.from], Now: OUTCOME_WORDS[c.to],
+      "Case ID": c.caseId, Case: item(c.caseId, c.title), Configuration: V(c.configuration), Was: OUTCOME_WORDS[c.from], Now: OUTCOME_WORDS[c.to],
       When: { text: time(c.at), url: `${PROJECT}${PATHS.result(c.runId, c.resultId)}` },
     })
-    const bugs = records(tableOf(blocks, "Id", "Bug", "Was", "Now"))
+    const bugs = records(tableOf(blocks, "ID", "Bug", "Was", "Now"))
     expect(bugs).toHaveLength(o.bugChanges!.length)
-    for (const x of o.bugChanges!) expect(bugs).toContainEqual({ Id: x.bug.id, Bug: item(x.bug.id, x.bug.title), Was: x.from === null ? "Not filed yet" : V(x.from), Now: V(x.to) })
+    for (const x of o.bugChanges!) expect(bugs).toContainEqual({ ID: x.bug.id, Bug: item(x.bug.id, x.bug.title), Was: x.from === null ? "Not filed yet" : V(x.from), Now: V(x.to) })
   })
 
   it("gives each build and configuration, and a single configuration by its whole name in a paragraph of its own", () => {
@@ -432,7 +432,47 @@ describe("text from Azure DevOps", () => {
   })
 })
 
+describe("times, days and run counts", () => {
+  it("hold together, so a line of the report breaks inside one only after its comma", () => {
+    const r = report()
+    expect(Object.fromEntries(r.cover.fields)["As of"]).toBe("Thu\u00a012/3, 2:05\u00a0PM\u00a0UTC")
+    expect(records(tableOf(section(r, "What is needed"), "ID")).find(b => b.ID === 201)?.["Target date"]).toBe("Tue\u00a012/8\u00a0UTC")
+    expect(records(tableOf(section(r, "Trend"), "Day")).slice(-1)[0].Day).toBe("Thu\u00a012/3")
+    expect(paragraphs(section(r, "Trend"))[0]).toMatch(/ pass by (Mon|Tue|Wed|Thu|Fri|Sat|Sun)\u00a0\d+\/\d+\u00a0UTC\. /)
+  })
+
+  it("hold together in every cell that gives one, past the word that names what happened then", () => {
+    const r = markedReport()
+    const cells = [...r.cover.fields.map(([, value]) => value), ...tables(r.blocks).flatMap(t => t.rows.flat())]
+    const words = cells.flatMap(c => (typeof c === "string" ? [c] : c !== null && typeof c === "object" && "text" in c ? [c.text] : []))
+    const timed = words.filter(w => /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|\bpassed$/.test(w))
+    expect(timed.length).toBeGreaterThan(10)
+    for (const w of timed) expect(w.replace(/^(Withdrawn|Replaced) /, "")).not.toMatch(/[^,] /)
+  })
+
+  it("never change text from Azure DevOps", () => {
+    for (const v of texts(markedReport()).verbatim) expect(v).not.toContain("\u00a0")
+  })
+})
+
 describe("the report's own words", () => {
+  it("open each table with a complete sentence", () => {
+    const own = [report(), markedReport(), report(over(samplePlan(), WHY))].flatMap(r => paragraphs(r.blocks))
+    for (const sentence of [
+      "Each exit criterion sits beside what the plan shows, and the unmet ones come first.",
+      "Each suite counts its own points and those of the suites under it.",
+      "Each suite lists its cases whose worst outcome is failed, blocked or not run.",
+      "A test of this plan found each Bug below, and the open ones come first, then those ready for retest, then the Closed ones, each by priority and then by the most cases failed or blocked.",
+      "The cases test or relate to each Bug below, such as a fix delivered as a Bug or a defect found in use.",
+      "A result of this plan names each work item below, but its type is not one of the project's Bug types, such as a custom defect type.",
+      "Each case below failed or was blocked, and its Bug is in the state that is ready for a retest.",
+      "Each blocked point below shows what it waits on: the Bugs its latest result links, or else the first sentence of that result's comment.",
+      "This section covers the 24 hours since ",
+      "Each build counts the latest result of each point run in it, and the build with the latest result comes first.",
+      "Each row names who signed off on the plan, at what verdict and pass rate.",
+    ]) expect(own.filter(p => p.includes(sentence)), sentence).not.toEqual([])
+  })
+
   it("have no em or en dash and no contraction", () => {
     for (const r of [report(), markedReport(), report(over(samplePlan(), WHY))]) {
       const own = texts(r).own
