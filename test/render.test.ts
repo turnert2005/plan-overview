@@ -1459,3 +1459,65 @@ describe("each case's runs by round and its results", () => {
     expect(outcomes).toContain('<td class="po-num">1</td></tr>')
   })
 })
+
+describe("the reasons for points not run", () => {
+  const url = (id: number) => `https://example.test/items/${id}`
+  const rowOf = (html: string, caseId: number) => html.split('<tr class="po-row-').find(s => s.includes(`/items/${caseId}"`))?.split("</tr>")[0] ?? ""
+  // The sample plan with both points of case 101 and the point of case 110 not run, the case 110
+  // tagged as case 105 is and case 101 not tagged.
+  const moreNotRun = (): PlanFacts => {
+    const facts = samplePlan()
+    return {
+      ...facts,
+      points: facts.points.map(p => ([1, 2, 13].includes(p.id) ? { ...p, outcome: "notRun" as const } : p)),
+      notRunReasons: new Map([[105, "Waiting on test data"], [110, "Waiting on test data"]]),
+    }
+  }
+  const reasonRows = (html: string) => {
+    const box = html.slice(html.indexOf("po-reasons-table"), html.indexOf("</table>", html.indexOf("po-reasons-table")))
+    return [...box.matchAll(/<tr><th scope="row">([^<]*)<\/th><td class="po-num">(\d+)<\/td>/g)].map(m => [m[1], Number(m[2])])
+  }
+
+  it("splits the count of points not run by reason in the Summary", () => {
+    expect(sectionOf(page, "gonogo")).toContain('<p class="po-reasons">1 not run: 1 waiting on test data.</p>')
+    const summary = sectionOf(draw(moreNotRun()), "gonogo")
+    expect(summary).toContain('<p class="po-reasons">4 not run: 2 no reason recorded, 2 waiting on test data.</p>')
+    // The line follows the bar, before the note on the rate.
+    expect(summary.indexOf("po-reasons")).toBeGreaterThan(summary.indexOf("po-barbox"))
+    expect(summary.indexOf("po-reasons")).toBeLessThan(summary.indexOf("po-rate"))
+  })
+
+  it("leaves the line and the table out when every point has run", () => {
+    const facts = samplePlan()
+    const ran = draw({ ...facts, points: facts.points.filter(p => p.outcome !== "notRun") })
+    expect(ran).not.toContain("po-reasons")
+  })
+
+  it("lists the reasons in Outcomes, No reason recorded first, each with its points and its cases in the plan's order", () => {
+    const outcomes = sectionOf(draw(moreNotRun()), "outcomes")
+    expect(outcomes).toContain("<h3>Points not run, by reason</h3>")
+    expect(outcomes).toContain('<p class="po-intro">Each point not run, by the reason that a tag in the form &quot;Not run: &lt;reason&gt;&quot; on its case gives.</p>')
+    expect(reasonRows(outcomes)).toEqual([["No reason recorded", 2], ["Waiting on test data", 2]])
+    const waiting = outcomes.slice(outcomes.indexOf("Waiting on test data</th>"))
+    expect(waiting.indexOf("/items/105")).toBeLessThan(waiting.indexOf("/items/110"))
+    expect(outcomes).toContain(`${"Sign in with email"}</a> on Chrome and Edge</li>`)
+    // The table comes after the suites and before the list of cases.
+    expect(outcomes.indexOf("po-reasons-table")).toBeGreaterThan(outcomes.indexOf("<th scope=\"col\">Suite</th>"))
+    expect(outcomes.indexOf("po-reasons-table")).toBeLessThan(outcomes.indexOf("Show each case and its runs"))
+  })
+
+  it("makes a reason safe", () => {
+    const facts = { ...samplePlan(), notRunReasons: new Map([[105, "<b>Waiting</b>"]]) }
+    const html = draw(facts, { open: ["cases"] })
+    expect(html).not.toContain("<b>Waiting</b>")
+    expect(html).toContain("&lt;b&gt;Waiting&lt;/b&gt;")
+  })
+
+  it("shows the reason under each case whose worst outcome is not run, and none under the others", () => {
+    const html = caseTable(overview(moreNotRun(), DEFAULT_SETTINGS, SAMPLE_SINCE), ANY_CASE, url).html
+    expect(rowOf(html, 105)).toContain('<span class="po-id">105</span><div class="po-reason"><span class="po-hidden">Why not run: </span>Waiting on test data</div></th>')
+    expect(rowOf(html, 101)).toContain('<div class="po-reason"><span class="po-hidden">Why not run: </span>No reason recorded</div></th>')
+    expect(rowOf(html, 102)).not.toContain("po-reason")
+    expect(rowOf(html, 106)).not.toContain("po-reason")
+  })
+})

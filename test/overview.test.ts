@@ -48,6 +48,12 @@ describe("the overview of the sample plan", () => {
     expect(o.suites.map(s => s.name)).toEqual(["Checkout release", "Payment", "Saved cards", "Sign in"])
   })
 
+  it("groups the points not run by the reason on their case, and gives No reason recorded to a case with no tag", () => {
+    expect(o.reasons).toEqual([{ reason: "Waiting on test data", points: 1, cases: [{ caseId: 105, title: "Pay in two parts", configurations: ["Chrome"] }] }])
+    const untagged = overview({ ...samplePlan(), notRunReasons: undefined }, DEFAULT_SETTINGS, SAMPLE_SINCE)
+    expect(untagged.reasons.map(g => [g.reason, g.points])).toEqual([[null, 1]])
+  })
+
   it("gives the Bugs under test that a failing case tests, and the Bugs a blocked point waits on, in the order of their Bugs sections", () => {
     const facts = samplePlan()
     // Both Bugs under test hold at severity 2 and a case with a failed point tests them.

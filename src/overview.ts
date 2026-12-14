@@ -6,6 +6,7 @@ import { goNoGo, holdingRule, type GoNoGo, type PlanSettings } from "./gonogo"
 import { countOutcomes, passPercent, suiteRows, type Bug, type Counts, type LinkedItem, type OtherItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
 import { blockedList, linkedToFailing, otherRows, rankBugs, retestProblem, retestQueue, type BlockedRow, type BugRow, type OtherRow, type RetestRow } from "./needs"
 import { uncountedMentions, waitingForReview, waitingPoints, type Waiting, type WaitingPoint } from "./review"
+import { notRunReasons, type ReasonGroup } from "./reasons"
 import { planRounds, roundsCompared, type RoundDates, type Rounds } from "./rounds"
 import type { Signoff, Standing } from "./signoff"
 import { forecast, type Forecast, type TrendDay } from "./trend"
@@ -22,6 +23,9 @@ export interface PlanFacts {
   // Each work item the plan's cases link by Tests or Tested By, with those cases, or left out when the
   // page has no such links to give.
   testLinks?: ReadonlyMap<number, readonly number[]>
+  // The reason the tags of each Test Case give for its points not run, by case id, or left out when
+  // the page has none to give.
+  notRunReasons?: ReadonlyMap<number, string>
   // Each Bug's state when yesterday began, or null when Azure DevOps could not say.
   bugStatesBefore: Map<number, string> | null
   // The plan's outcomes by day, or null when Analytics could not be read.
@@ -83,6 +87,8 @@ export interface Overview {
   configurations: ConfigurationRow[]
   // The plan's rounds, by its run names or its owner's round dates.
   rounds: Rounds
+  // The points not run by the reason on their case, "No reason recorded" first.
+  reasons: ReasonGroup[]
   // Each case's results, those of roll-up runs among them, oldest first, by case id.
   caseResults: Map<number, Result[]>
 }
@@ -132,6 +138,7 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
     builds: buildRows(ran),
     configurations: configurationRows(facts.points),
     rounds,
+    reasons: notRunReasons(facts.points, facts.notRunReasons ?? new Map()),
     caseResults: resultsByCase(facts.results),
   }
 }

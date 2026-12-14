@@ -4,6 +4,7 @@
 
 import { severityOf } from "./gonogo"
 import { namedAsRollUp, outcomeNameOf, outcomeOf, type Bug, type LinkedItem, type OtherItem, type Person, type PlanChoice, type PlanInfo, type Point, type Result, type StateCategory, type Suite } from "./model"
+import { reasonOfTags } from "./reasons"
 import { dayIn } from "./words"
 
 type When = Date | string | null | undefined
@@ -276,6 +277,16 @@ export const caseLinksOf = (cases: readonly (WorkItemLike | null)[]) => linksOf(
 // Each work item the plan's cases link by Tests or Tested By, with the cases that link it. A case that
 // only relates to a work item does not say it tests it.
 export const testLinksOf = (cases: readonly (WorkItemLike | null)[]) => linksOf(cases, TEST_LINKS)
+
+// The reason the tags of each case give for its points not run, by case id, for each case with one.
+export function notRunReasonsOf(cases: readonly (WorkItemLike | null)[]): Map<number, string> {
+  const reasons = new Map<number, string>()
+  for (const item of cases) {
+    const reason = item?.id ? reasonOfTags(item.fields?.["System.Tags"]) : null
+    if (item?.id && reason !== null) reasons.set(item.id, reason)
+  }
+  return reasons
+}
 
 // The work items that may be the plan's Bugs: those its cases link, those its results are associated
 // with and the children of the work items linked to the plan, once each and in id order. bugsOf and

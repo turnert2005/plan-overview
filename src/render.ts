@@ -13,7 +13,7 @@ import { isPendingReview, judgeOf, REVIEW_RULE, reviewWords, uncountedWords } fr
 import { roundsCompared, runsByRound, type Movement, type RoundOutcome, type RoundRow } from "./rounds"
 import { madeBy, type Signoff, type Standing } from "./signoff"
 import { daysBetween } from "./trend"
-import { configurationName, countsWords, escapeHtml as esc, FOUND_ORDER_WORDS, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, wallClock, zonedDayWords, zonedSpanWords } from "./words"
+import { configurationName, countsWords, escapeHtml as esc, FOUND_ORDER_WORDS, HELD_WORDS, NO_REASON, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, reasonsWords, timeWords, wallClock, zonedDayWords, zonedSpanWords } from "./words"
 
 export const SECTIONS = [
   { id: "outcomes", title: "Outcomes" },
@@ -387,6 +387,13 @@ const notRunRateHtml = (o: Overview) => {
   return words ? `<p class="po-rate">${esc(words)}</p>` : ""
 }
 
+// Under the bar, the points not run split by the reason on their case, or nothing when every point
+// has run.
+const reasonsLineHtml = (o: Overview) => {
+  const words = reasonsWords(o.reasons)
+  return words ? `<p class="po-reasons">${esc(words)}</p>` : ""
+}
+
 function reviewHtml(o: Overview, className = "", rule = true): string {
   const words = reviewWords(o.review)
   return words ? `<p${className ? ` class="${className}"` : ""}>${esc(words)}${rule ? ` ${REVIEW_RULE}` : ""}</p>` : ""
@@ -482,7 +489,7 @@ function gonogoSection(d: Draw): string {
   const band = `<div class="po-band ${closed ? "po-closed" : withheld ? "po-withheld" : go ? "po-go" : "po-nogo"}">` +
     `<div class="po-decision"><h3 class="po-verdict">${verdict}${chip}</h3>` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p>${currentRoundHtml(d)}</div>` +
-    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${notRunRateHtml(o)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}${linkedHtml(d)}</div></div>`
+    `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reasonsLineHtml(o)}${notRunRateHtml(o)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}${linkedHtml(d)}</div></div>`
   const untested = o.gonogo.untested
     ? `<li class="po-unmet">${icon(false)}<div class="po-criterion"><div class="po-actual"><span class="po-hidden">Not met: </span>${esc(o.gonogo.untested)}</div>` +
       `<div class="po-rule">${UNTESTED_RULE}</div></div></li>`
@@ -614,7 +621,17 @@ function outcomesBody(d: Draw): string {
   })
   const suites = table(`<th scope="col">Suite</th>${COUNT_HEADS}<th scope="col"><span class="po-hidden">Outcomes as a bar</span></th>`, suiteRowsHtml)
   const cases = o.suites.some(s => s.cases.length) ? casesHtml(d) : ""
-  return `<p class="po-intro">Points by suite, each suite with the suites under it. A run counts when it passed, failed or was blocked.</p>${suites}${cases}`
+  return `<p class="po-intro">Points by suite, each suite with the suites under it. A run counts when it passed, failed or was blocked.</p>${suites}${reasonsTable(d)}${cases}`
+}
+
+// The points not run by the reason on their case, "No reason recorded" first, each with its cases in
+// the plan's order, or nothing when every point has run.
+function reasonsTable(d: Draw): string {
+  const groups = d.o.reasons
+  if (!groups.length) return ""
+  const rows = groups.map(g => `<tr><th scope="row">${esc(g.reason ?? NO_REASON)}</th>${numCell(g.points)}<td class="po-bugcases">${caseList(d, g.cases)}</td></tr>`)
+  return `<h3>Points not run, by reason</h3><p class="po-intro">${esc('Each point not run, by the reason that a tag in the form "Not run: <reason>" on its case gives.')}</p>` +
+    table(heads("Reason") + NUM_HEADS("Points") + heads("Cases"), rows, "po-reasons-table")
 }
 
 // A case's runs, in each round when the plan has rounds, and the button that opens the list of its
@@ -692,11 +709,15 @@ export function caseTable(o: Overview, filter: CaseFilter, url: (id: number) => 
   const head = sortedBy("worst", "Outcome") + sortedBy("title", "Case") + sortedBy("suite", "Suite") + COUNT_HEADS + heads("Runs")
   const open = new Set(runs.open ?? [])
   const types = open.size ? itemTypes(o) : new Map<number, string>()
+  const reasons = o.facts.notRunReasons ?? new Map<number, string>()
+  // Under a case whose worst outcome is not run, the reason on the case.
+  const reason = (caseId: number, worst: Outcome) => (worst === "notRun"
+    ? `<div class="po-reason"><span class="po-hidden">Why not run: </span>${esc(reasons.get(caseId) ?? NO_REASON)}</div>` : "")
   const rows = shown.length
     ? shown.map(({ c, suite, suiteId, worst }) => {
       const key = caseKey(suiteId, c.caseId)
       const opened = open.has(key) && (o.caseResults.get(c.caseId) ?? []).some(r => !o.rounds.aside.has(r.runId))
-      return `<tr class="po-row-${worst}"><td>${outcomeTag(worst)}</td><th scope="row">${link(url(c.caseId), c.title)} <span class="po-id">${c.caseId}</span></th>` +
+      return `<tr class="po-row-${worst}"><td>${outcomeTag(worst)}</td><th scope="row">${link(url(c.caseId), c.title)} <span class="po-id">${c.caseId}</span>${reason(c.caseId, worst)}</th>` +
         `<td>${projectLink(project, PATHS.suite(o.facts.plan.id, suiteId), suite)}</td>${countCells(c.counts)}${runsCell(o, c, key, opened)}</tr>` +
         (opened ? resultsRow(o, c.caseId, worst, key, url, project, runs, types) : "")
     }).join("")
@@ -745,9 +766,10 @@ function trendBody(d: Draw): string {
     `<div class="po-chart">${trendFigure(o, locale, v.timeZone)}</div>${trendTable(days, locale)}`
 }
 
-// A Bug's cases one to a line, and past three behind a count that opens, so a long list does not
-// stretch the row. When the plan has more than one configuration, a case names those it found the Bug on.
-function bugCases(d: Draw, cases: BugRow["cases"]): string {
+// A Bug's cases, or the cases of a reason not run, one to a line, and past three behind a count that
+// opens, so a long list does not stretch the row. When the plan has more than one configuration, a case
+// names those it found the Bug on, or those of its points not run.
+function caseList(d: Draw, cases: BugRow["cases"]): string {
   if (cases.length === 0) return `<span class="po-muted">No case</span>`
   const many = d.o.configurations.length > 1
   const on = (configs: readonly string[]) => (many && configs.length ? ` on ${listWords(configs.map(configuration))}` : "")
@@ -763,7 +785,7 @@ function bugRow(d: Draw, r: BugRow, goLive: boolean, earlier = false): string {
     `<td class="po-nowrap">${severityWords(b.severity)}</td><td class="po-nowrap">${priorityWords(b.priority)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
     `<td class="po-nowrap">${b.targetDate ? zonedDayWords(b.targetDate, d.locale, d.v.timeZone) : `<span class="po-muted">No target date</span>`}</td>` +
     (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
-    `${numCell(r.held)}${earlier ? numCell(r.earlierPassing) : ""}<td class="po-bugcases">${bugCases(d, r.cases)}</td></tr>`
+    `${numCell(r.held)}${earlier ? numCell(r.earlierPassing) : ""}<td class="po-bugcases">${caseList(d, r.cases)}</td></tr>`
 }
 
 // The Bugs under test were not found by a result of this plan, so their cases are the cases linked to
@@ -794,7 +816,7 @@ function bugsBody(d: Draw): string {
 function otherRow(d: Draw, r: OtherRow): string {
   const t = r.item
   return `<tr><td class="po-bugtitle">${link(d.url(t.id), t.title)} <span class="po-id">${t.id}</span></td><td>${esc(t.type)}</td><td>${esc(t.state)}</td>` +
-    `<td class="po-nowrap">${t.assignedTo ? esc(t.assignedTo.name) : `<span class="po-muted">No one</span>`}</td><td class="po-bugcases">${bugCases(d, r.cases)}</td></tr>`
+    `<td class="po-nowrap">${t.assignedTo ? esc(t.assignedTo.name) : `<span class="po-muted">No one</span>`}</td><td class="po-bugcases">${caseList(d, r.cases)}</td></tr>`
 }
 
 // The work items a result names whose type is not a Bug type, such as a custom defect type, which the

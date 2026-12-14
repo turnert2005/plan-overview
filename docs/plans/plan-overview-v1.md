@@ -236,8 +236,8 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 
 | # | Section | What it shows |
 | --- | --- | --- |
-| 1 | Go/no-go | The verdict, the plan's dates, the pass line and the bar, then each exit criterion with its result, the unmet first and each linked to its cause. |
-| 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, and each case with its worst outcome, its pass rate across its runs, its runs by round and each of its results, to find, filter and sort. |
+| 1 | Go/no-go | The verdict, the plan's dates, the pass line, the bar and the points not run by reason, then each exit criterion with its result, the unmet first and each linked to its cause. |
+| 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, the points not run by reason, and each case with its worst outcome, its reason when it has not run, its pass rate across its runs, its runs by round and each of its results, to find, filter and sort. |
 | 3 | Rounds | Each round with its dates and its cases run, passed, failed and blocked, then each case's last outcome in each round and its movement. |
 | 4 | Trend | Outcomes by day toward the end date, with a forecast. |
 | 5 | Bugs | Each Bug's severity, priority, state, target date, whether it holds the go-live and the cases it fails, with the configurations where a test found it when the plan has more than one, in the order the Orders section gives. |
@@ -250,8 +250,8 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 
 | # | Section | Source |
 | --- | --- | --- |
-| 1 | Go/no-go | The test plan, its points and its Bugs, with the criteria from the record of the plan's work item. |
-| 2 | Outcomes | The plan's suites and test points, the results of the plan's test runs and, when a case's row opens, the attachments of its results. |
+| 1 | Go/no-go | The test plan, its points, the tags of its test cases and its Bugs, with the criteria from the record of the plan's work item. |
+| 2 | Outcomes | The plan's suites and test points, the tags of its test cases, the results of the plan's test runs and, when a case's row opens, the attachments of its results. |
 | 3 | Rounds | The names of the plan's test runs, or the round dates on the record of the plan's work item, and the results of those runs. |
 | 4 | Trend | The Analytics entity set `TestPointHistorySnapshot`, filtered by plan and date and grouped by day and outcome. |
 | 5 | Bugs | The links of the plan's test cases, the Bugs associated with the plan's results and the children of the work items linked to the plan. |
@@ -424,6 +424,13 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 - A test point's outcome sorts into passed, failed, blocked, not run or not applicable.
 - A case's pass rate counts its results that passed out of its results that passed, failed or were blocked.
 - A point not applicable counts toward no criterion and no pass rate.
+- A point not run takes its reason from a tag on its Test Case that starts "Not run:" in any case, and the reason is the text after the colon with spaces trimmed.
+- A tag with nothing after its colon counts as no tag, and a point not run whose case has no such tag shows "No reason recorded".
+- A case with two or more such tags gives its points one reason, the reasons in alphabetical order joined with "and", and the same reason written twice shows once.
+- Only a point not run takes a reason, so a point with an outcome, or one not applicable, ignores its case's tag.
+- Reasons go "No reason recorded" first, then most points, then alphabetical order, with each reason's cases in the plan's order.
+- The Summary line lowers a reason's first letter only when its second letter is lower case, so "API down" keeps its capitals.
+- The Summary line and the table of reasons show only when a point has not run.
 - A plan with no test point, or with every point not applicable, is No go, with a criterion row that says why.
 - A point whose suite was deleted while the page read the plan counts under the top suite, so the suite rows add up to the plan.
 - A run is a roll-up when it has a result for every point the other runs ran, each with an outcome another run has for that point, on the same build or with no build.
@@ -649,7 +656,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
 | 79 | Plan priority and one order, a reason for each point not run and the gap on each Bug, as decisions 68 to 88 rule. | Done 2026-12-13 on branch feature/2.4.0. |
 | 80 | Read each Bug's priority, and order every list as the Orders section says, test-first, with the Rules and Sections it changes. | Done 2026-12-13 on branch feature/2.4.0. |
-| 81 | Read the `Not run:` tags of each Test Case, and show the reasons in the Summary, in Outcomes and under each case not run, test-first. | Open. |
+| 81 | Read the `Not run:` tags of each Test Case, and show the reasons in the Summary, in Outcomes and under each case not run, test-first. | Done 2026-12-14 on branch feature/2.4.0. |
 | 82 | Read each Bug's Acceptance Criteria, and open a Bug's row to show its gap, test-first. | Open. |
 | 83 | Say in the privacy statement, the listing and the README that the page reads Tags, Priority and Acceptance Criteria. | Open. |
 | 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Open, after the public 2.3.0. |
@@ -1215,3 +1222,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-13 | On my word, main at ce40e2a merged into feature/2.4.0, so 2.4.0 builds on layout 2, and 890 tests pass. |
 | 2026-12-13 | In the report, the line that opens the Bugs found states the new order as a complete sentence, as decision 94 rules, while the page keeps its own line. |
 | 2026-12-13 | On the same word, main's pushed tip at 4cf7273 merged in too, while the unpushed 2.3.0 version bump stays out. |
+| 2026-12-14 | Task 81 reads the `Not run:` tags of each Test Case and shows the reasons in the Summary, in Outcomes and under each case not run, and 904 tests pass. |
+| 2026-12-14 | The Summary shows the reasons on their own line under the bar, with "no reason recorded" first, as decision 84 orders. |
+| 2026-12-14 | The sample plan gives its one case not run the reason "Waiting on test data", so the preview shows each place a reason appears. |
+| 2026-12-14 | The report and the workbook leave the reasons out, as decision 88 rules. |

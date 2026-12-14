@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { configurationName, countsWords, dayWords, escapeHtml, notRunRateWords, passWords, percentWords, plural, shortDate, spanWords, startOfDayIn, timeWords, unbroken, wallClock, zonedDayWords, zonedSpanWords, zoneWords } from "../src/words"
+import { configurationName, countsWords, dayWords, escapeHtml, NO_REASON, notRunRateWords, passWords, reasonsWords, percentWords, plural, shortDate, spanWords, startOfDayIn, timeWords, unbroken, wallClock, zonedDayWords, zonedSpanWords, zoneWords } from "../src/words"
 
 describe("escaping", () => {
   it("escapes the five characters that can break out of text or an attribute", () => {
@@ -113,6 +113,13 @@ describe("counts", () => {
       "The rate counts the 1 point not run, while the Progress report in Test Plans counts only the points that ran, so the two rates can differ.")
     expect(notRunRateWords({ ...rest, notRun: 0, total: 12 })).toBe("")
     expect(notRunRateWords({ passed: 0, failed: 0, blocked: 0, notRun: 0, notApplicable: 2, total: 2 })).toBe("")
+  })
+
+  it("splits the points not run by reason, writing a reason that opens a word in lower case and keeping a capital that opens an acronym", () => {
+    expect(reasonsWords([{ reason: null, points: 3 }, { reason: "Waiting on test data", points: 9 }])).toBe("12 not run: 3 no reason recorded, 9 waiting on test data.")
+    expect(reasonsWords([{ reason: "API down", points: 1 }, { reason: "iOS device on loan", points: 1 }])).toBe("2 not run: 1 API down, 1 iOS device on loan.")
+    expect(reasonsWords([])).toBe("")
+    expect(NO_REASON).toBe("No reason recorded")
   })
 
   it("picks the word for one or many", () => {

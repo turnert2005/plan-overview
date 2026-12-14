@@ -167,3 +167,18 @@ export function notRunRateWords(counts: Counts): string {
   if (counts.notRun === 0 || counts.total === counts.notApplicable) return ""
   return `The rate counts the ${plural(counts.notRun, "point")} not run, while the Progress report in Test Plans counts only the points that ran, so the two rates can differ.`
 }
+
+// What the page shows for a point not run whose case has no tag "Not run: <reason>".
+export const NO_REASON = "No reason recorded"
+
+// A reason inside a sentence: its first letter in lower case when a lower-case letter follows it, so a
+// word such as "Waiting" reads as one while an acronym such as "API" keeps its capitals.
+const inSentence = (reason: string) => (/^\p{Lu}\p{Ll}/u.test(reason) ? reason.charAt(0).toLowerCase() + reason.slice(1) : reason)
+
+// "12 not run: 3 no reason recorded, 9 waiting on test data.", in the order of the groups given, or
+// nothing when every point has run.
+export function reasonsWords(groups: readonly { reason: string | null; points: number }[]): string {
+  const total = groups.reduce((n, g) => n + g.points, 0)
+  if (total === 0) return ""
+  return `${total} not run: ${groups.map(g => `${g.points} ${inSentence(g.reason ?? NO_REASON)}`).join(", ")}.`
+}

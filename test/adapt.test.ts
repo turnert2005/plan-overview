@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest"
 import {
   analyticsBase, bugIdsOf, bugStatesOf, bugsOf, caseLinksOf, childrenOf, chunks, dayOf, descriptionOf, isDarkBackground, isoOf, linkedIdsOf, localDay, mapLimit, othersOf,
   otherProjectTypesOf, personOf, planChoices, planIdOf, planInfoOf, planLinkProblemOf, pointsOf, priorityOf, readLayout, readyStateOf, resultsOf, stateCategoryOf, statesBeforeOf, suitesOf, tasksOf, trendUrl,
-  testLinksOf, underTestOf, unreadOf,
+  testLinksOf, notRunReasonsOf, underTestOf, unreadOf,
 } from "../src/adapt"
 import { safeHtml } from "../src/html"
 import type { Bug, Result } from "../src/model"
@@ -300,6 +300,19 @@ describe("Bugs", () => {
       null,
     ])
     expect([...links]).toEqual([[201, [101, 102]], [202, [102]]])
+  })
+
+  it("reads the reason each case's tags give for its points not run, and skips a case with none or one not read", () => {
+    const tagged = (id: number, tags?: unknown) => ({ id, fields: tags === undefined ? {} : { "System.Tags": tags } })
+    const reasons = notRunReasonsOf([
+      tagged(101, "Smoke; Not run: Waiting on test data"),
+      tagged(102, "Regression"),
+      tagged(103),
+      null,
+      { fields: { "System.Tags": "Not run: Device on loan" } },
+      tagged(104, "Not run: Waiting on test data; Not run: Device on loan"),
+    ])
+    expect([...reasons]).toEqual([[101, "Waiting on test data"], [104, "Device on loan and Waiting on test data"]])
   })
 
   it("asks for the Bugs the cases link, those the results are associated with and the children of the linked work items, once each", () => {

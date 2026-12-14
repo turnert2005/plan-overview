@@ -404,6 +404,7 @@ button[aria-disabled="true"] {
 
 .po-review,
 .po-rate,
+.po-reasons,
 .po-unread,
 .po-linked {
   margin: 8px 0 0;
@@ -732,12 +733,15 @@ button[aria-disabled="true"] {
   min-width: 12em;
 }
 
-.po-bugs-table .po-bugcases {
+.po-bugs-table .po-bugcases,
+.po-reasons-table .po-bugcases {
   min-width: 10em;
 }
 
-/* Which work item linked to the plan a Bug is a child of, on its own line under the title. */
-.po-under {
+/* Which work item linked to the plan a Bug is a child of, or why a case has not run, on its own line
+   under the title. */
+.po-under,
+.po-reason {
   margin-top: 2px;
   color: var(--po-muted);
 }
