@@ -78,8 +78,8 @@ export interface Rounds {
   neverRun: number
 }
 
-// "Round", a number and a colon, as live plans name their runs, or "UAT round" and a number, as Scott's
-// brief first named them.
+// "Round", a number and a colon, as live plans name their runs, or "UAT round" and a number, as my
+// first brief named them.
 const NAMED = /^\s*(?:round\s*(\d+)\s*:|UAT round\s*(\d+)\b)/i
 
 // The round a run's name carries at its start, in any case: the number between "Round" and a colon,
