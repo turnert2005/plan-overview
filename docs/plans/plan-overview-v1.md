@@ -86,6 +86,27 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 65 | Dates stored at midnight UTC | My ruling, 2026-12-12, choosing option A: a Bug or plan date stored at exactly midnight UTC is a date written with no time of day, so the page reads it as the calendar day it names in every zone, which narrows my 2026-12-08 ruling that kept every date in the viewer's zone. |
 | 66 | Round names | Correction of 2026-12-12 from the session that keeps the live plan's records: live runs now start "Round N: ", so that form names a round, and "UAT round N" still does. |
 | 67 | The next public release | My ruling, 2026-12-13: one public release, 2.3.0, from main carries the export, the rounds work and task 78, and it lifts my 2026-12-10 hold on the export, since the workbook's layout number lets the toolkit's later facts come in a later version. |
+| 68 | Priority and one order | My brief of 2026-12-13: each Bug shows its Priority beside its Severity, and every list on every tab and in the one-page view puts what needs action first. |
+| 69 | A reason for each point not run | My brief of 2026-12-13: a point with no outcome shows the reason that a tag `Not run: <reason>` on its Test Case gives, and the page groups such points by reason. |
+| 70 | The gap on each Bug | My brief of 2026-12-13: each Bug shows when it counts as fixed, from its Acceptance Criteria, and which tests pass once it is, and never a proposed fix. |
+| 71 | A blocked point with no linked Bug | My ruling, 2026-12-13, choosing "Comment, else none": it waits on the first sentence of its latest result's comment, as decision 48 rules, and shows "No reason recorded" only when that result has no comment. |
+| 72 | Where a reason lives | My ruling, 2026-12-13, choosing "One reason per case": one tag on a Test Case gives the reason for every point of that case not run, in every suite and configuration. |
+| 73 | Lists that keep their order | Default: the Trend, the outcomes of Since yesterday, Builds, Sign-off, the Rounds table and each case's results keep their order by date or by round, and each case by round keeps its order by movement, as my brief says. |
+| 74 | Rows of counts | Default: suites and configurations sort by failed points, most first, then blocked, then not run, then their order today, and each suite stays under its parent. |
+| 75 | Lists with no state category | Default: the work items linked to the plan keep their order by id, and the work items outside the Bug category sort by their cases, most first, then by id, since the page knows no state category for their types. |
+| 76 | A Bug ready for retest | Default: a Bug whose state is the plan's ready-for-retest state and that is not Closed is ready for retest, and every other Bug that is not Closed is open. |
+| 77 | The count that ranks Bugs | Default: inside each state group a Bug ranks by priority, then by the cases it holds failed or blocked as decision 47 counts them, then by id, so the order follows the count its row shows. |
+| 78 | Priority | Default: the number in Microsoft.VSTS.Common.Priority, with 1 first, and "No priority" when the field is empty or the Bug's type has none. |
+| 79 | Cases and points | Default: failed, blocked, not run, passed, then not applicable, each in the plan's order, in every list of cases or points that decision 73 does not keep. |
+| 80 | The tag's form | Default: a tag counts when it starts "Not run:" in any case, its reason is the text after the colon with spaces trimmed, and a tag with nothing after the colon counts as no tag. |
+| 81 | Two tags on one case | Default: a case with two or more such tags gives its points one reason, the reasons joined in alphabetical order with "and", so each point counts once and no reason hides. |
+| 82 | A point not applicable | Default: it is not a point not run, so it takes no reason from a tag and stays out of the groups, as it counts toward no criterion. |
+| 83 | Where reasons show | Default: the Summary splits its count of points not run by reason, Outcomes adds a table of the reasons with their cases, and a case whose worst outcome is not run shows its reason under its title. |
+| 84 | The order of reasons | Default: "No reason recorded" first, then the reason with the most points, then the rest in alphabetical order, with each reason's cases in the plan's order. |
+| 85 | What a Bug does today | Default: the comment of the newest failed result that links the Bug, word for word, with its case and day, and nothing when no failed result links it. |
+| 86 | Where the gap shows | Default: a Bug's row opens to show "Fixed when", "Tests" and what it does today, and "Tests" lists the cases decision 47 counts for it, so the list agrees with the count. |
+| 87 | The printed sheet | Default: its criteria go unmet first, then in the order of the settings, as the page shows them, and its Bugs take the new order. |
+| 88 | The export in 2.4.0 | Default: the report and the workbook take the new orders but no new column or wording, and keep their layout number, so my document toolkit needs no change until it asks for them. |
 
 Decisions 38 to 41 hold these parts, as I chose them on 2026-12-07.
 
@@ -159,6 +180,35 @@ Decision 48, what a blocked point waits on:
 - When that result links none, the point waits on the first sentence of that result's comment.
 - It never waits on its case's links, since they hold the Bugs of earlier rounds.
 
+Decisions 68 to 70 hold these parts, as my brief of 2026-12-13 gave them.
+
+Decision 68, priority and one order:
+
+- Each Bug shows its Priority beside its Severity, and a Bug with none shows "No priority".
+- Bugs go open first, then ready for retest, then Closed.
+- Inside each group a Bug ranks by priority, 1 first and none last, then by its cases, most first, then by id.
+- Cases and points go failed, blocked, not run, then passed, each in the plan's order.
+- The order of the Rounds section by movement already follows this rule and stays.
+- A list ordered by date or by round keeps that order, as decision 73 names them.
+- The Orders section lists each list with its order today and its order from 2.4.0, so the change shows what moved.
+
+Decision 69, a reason for each point not run:
+
+- A point with no outcome shows why it has not run, from a tag on its Test Case in the form `Not run: <reason>`.
+- The page groups the points not run by their reason.
+- A point not run whose case has no such tag shows "No reason recorded", and that group sorts first, since a missing reason is the gap to close.
+- The Summary splits the count of points not run by reason, as in "12 not run: 9 waiting on test data, 3 no reason recorded".
+- A point with an outcome ignores its case's tag.
+- The session that keeps the live plan's records writes these tags in this form, and writes none until I say so in its chat.
+
+Decision 70, the gap on each Bug:
+
+- "Fixed when" is the Bug's Acceptance Criteria, made safe as the plan's description is.
+- A Bug with empty Acceptance Criteria shows "No gap recorded".
+- "Tests" lists the cases whose latest result links the Bug, which decision 47 already finds.
+- What the system does today shows only where a record says it, as decision 85 rules, and the page never composes it.
+- The page never shows a proposed fix.
+
 ## Layout
 
 The viewer picks a plan, and the URL keeps it as the query value `planId`, so a link opens the same plan. A toggle switches between two views of the same sections. The page opens in the one-page view and remembers each viewer's choice.
@@ -205,6 +255,77 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | 9 | Since yesterday | The plan's results by completed date, and each Bug's state as of 24 hours ago. |
 | 10 | Builds and configurations | The build of each result and the configuration of each point. |
 | 11 | Sign-off | The sign-off entries on the record of the plan's work item. |
+
+## Orders
+
+My brief of 2026-12-13 asks for each list on each tab with its order today, read before any change, so the change shows what moved. The one-page view and the tabs draw the same lists in the same order, so each table below serves both. Each order today is read from the code at commit 54f3a52.
+
+### Summary
+
+| List | Order today | Order from 2.4.0 |
+| --- | --- | --- |
+| Exit criteria | Unmet first, then the order of the settings. | No change, since unmet criteria already come first. |
+| Bugs that hold the go-live | Most cases held first, then open before Closed, then severity, then id. | Open, then ready for retest, each by priority, then cases held, then id. |
+| Blocked cases | The plan's order. | No change, since every point in it is blocked. |
+| Retest queue | The plan's order. | Failed, then blocked, each in the plan's order. |
+| Outcomes waiting for review | The plan's order. | Failed, blocked, then passed, each in the plan's order. |
+| Bugs under test linked to failing cases | Id order. | Open, then ready for retest, each by priority, then cases held, then id. |
+| Points not run, by reason | Not shown today. | "No reason recorded" first, then most points, then alphabetical order. |
+
+### Outcomes
+
+| List | Order today | Order from 2.4.0 |
+| --- | --- | --- |
+| Suites | The plan's tree. | The suites under each suite by failed, blocked, then not run, most first, then the plan's tree. |
+| Cases | Failed, blocked, not run, passed, then not applicable, each in the plan's order, with Suite order and Title to choose. | No change, since it already follows my brief. |
+| A case's results | Oldest first. | No change, since it is ordered by date. |
+| Points not run, by reason | Not shown today. | "No reason recorded" first, then most points, then alphabetical order. |
+
+### Rounds and Trend
+
+| List | Order today | Order from 2.4.0 |
+| --- | --- | --- |
+| Rounds | Round 1 first. | No change, since it is ordered by round. |
+| Each case by round | Movement, then outcome, then case id. | No change, as my brief says. |
+| Days of the Trend | Oldest first. | No change, since it is ordered by date. |
+
+### Bugs
+
+| List | Order today | Order from 2.4.0 |
+| --- | --- | --- |
+| Found by this plan | Most cases held first, then open before Closed, then severity, then id. | Open, ready for retest, then Closed, each by priority, then cases held, then id. |
+| Under test | Most linked cases failed or blocked first, then open before Closed, then severity, then id. | Open, ready for retest, then Closed, each by priority, then linked cases failed or blocked, then id. |
+| Outside the Bug category | Id order. | Most cases first, then id. |
+| The cases of a Bug | Case id order. | Failed, blocked, not run, then passed, each in the plan's order. |
+
+### Retest queue and Blocked
+
+| List | Order today | Order from 2.4.0 |
+| --- | --- | --- |
+| Retest queue | The plan's order. | Failed, then blocked, each in the plan's order. |
+| Blocked | The plan's order. | No change, since every point in it is blocked. |
+| What a blocked point waits on | The order its latest result links its Bugs. | The order of the Bugs tab. |
+
+### Linked work items, Since yesterday and Builds
+
+| List | Order today | Order from 2.4.0 |
+| --- | --- | --- |
+| Linked work items | Id order. | No change, as decision 75 rules. |
+| Outcomes changed since yesterday | Latest change first. | No change, since it is ordered by date. |
+| Bug states changed since yesterday | New Bugs first, then id. | New Bugs first, then the order of the Bugs tab. |
+| Builds | Latest first, with no build last. | No change, since it is ordered by date. |
+| Configurations | The order a test first used them. | Failed, blocked, then not run, most first, then the order a test first used them. |
+
+### Sign-off and the exports
+
+| List | Order today | Order from 2.4.0 |
+| --- | --- | --- |
+| Sign-offs | Oldest first. | No change, since it is ordered by date. |
+| Criteria on the printed sheet | The order of the settings. | Unmet first, then the order of the settings. |
+| Bugs on the printed sheet | Most cases held first, then open before Closed, then severity, then id. | The order of the Bugs tab. |
+| Cases not yet passed, in the Word report | The plan's order. | Failed, blocked, then not run, each in the plan's order. |
+| Cases sheet of the workbook | The plan's order. | Failed, blocked, not run, passed, then not applicable, each in the plan's order. |
+| Every other list of both files | The page's order today. | The page's order from 2.4.0, as decision 88 rules. |
 
 ## Export
 
@@ -400,6 +521,7 @@ Microsoft's manifest reference says an organization that installed an earlier ve
 Microsoft's OAuth scopes table names Work items (read and write) `vso.work_write`, verified 2026-12-04.
 Decision 42 adds no scope, since its entry is written as a criteria entry is, and its search is a work item query, which `vso.work_write` already allows.
 Decisions 45 and 46 add no scope, since a round dates entry is written as a criteria entry is, and `vso.test` already reads a result's attachments.
+Decisions 68 to 70 add no scope and no read, since Tags, Priority and Acceptance Criteria are fields of the Test Cases and Bugs the page already reads with every field.
 
 ## Toolchain
 
@@ -508,6 +630,12 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 76 | Read what a blocked point waits on from its latest result, test-first. | Done 2026-12-12. |
 | 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Open, with its live check passed on dev copy 2.3.1 on 2026-12-13, and the public version waiting on my word. |
 | 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
+| 79 | Plan priority and one order, a reason for each point not run and the gap on each Bug, as decisions 68 to 88 rule. | Done 2026-12-13 on branch feature/2.4.0. |
+| 80 | Read each Bug's priority, and order every list as the Orders section says, test-first, with the Rules and Sections it changes. | Open. |
+| 81 | Read the `Not run:` tags of each Test Case, and show the reasons in the Summary, in Outcomes and under each case not run, test-first. | Open. |
+| 82 | Read each Bug's Acceptance Criteria, and open a Bug's row to show its gap, test-first. | Open. |
+| 83 | Say in the privacy statement, the listing and the README that the page reads Tags, Priority and Acceptance Criteria. | Open. |
+| 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Open, after the public 2.3.0. |
 
 ## After 1.0.0
 
@@ -1051,3 +1179,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-13 | The listing's Rounds screenshot came from plan 119 in that window, at 1,180 px in the dark theme, with the save of the view blocked. |
 | 2026-12-13 | Runs 28 and 108 keep their round names, since the listing's Rounds screenshot comes from plan 119. |
 | 2026-12-13 | A file read that fails and the view of a viewer who does not own the plan still rest on their unit tests. |
+| 2026-12-13 | On my word, the plan of 2.4.0 started on branch feature/2.4.0, from main at 54f3a52. |
+| 2026-12-13 | The Orders section gives each list's order today, read from the code at 54f3a52 before any change. |
+| 2026-12-13 | Decisions 68 to 72 are my brief of 2026-12-13 and my two rulings on it, and decisions 73 to 88 are defaults I can change before the build. |
+| 2026-12-13 | Test Cases and their Bugs are already read with every field, so Tags, Priority and Acceptance Criteria need no new read and no new scope. |
+| 2026-12-13 | The session that keeps the live plan's records has the tag form, and writes no tag until I say so in its chat. |
