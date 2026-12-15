@@ -1253,3 +1253,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | A read of the sandbox found that the Bug of its Scrum project already has Acceptance Criteria, so task 84's live check needs no change to any process. |
 | 2026-12-15 | On my word, the sandbox took six changes for that check on plan 45: Bug 61 went to priority 1, Bug 55 to priority 3, Bug 62 of the Scrum project took Acceptance Criteria, and Test Cases 36, 37 and 38 took `Not run:` tags. |
 | 2026-12-15 | Cases 32 and 43 of plan 45 keep no tag, so the check also shows "No reason recorded" first. |
+| 2026-12-15 | On my word, the live check of dev copy 2.4.0 ran on plan 45 in a throwaway window, with any save of the view blocked, and the page sent no write to the sandbox. |
+| 2026-12-15 | The Bugs found went 61 at priority 1, then 53, 62 and 58 at priority 2, then 55 at priority 3, then 54 ready for retest and 59 Closed, as the Orders section gives. |
+| 2026-12-15 | The Summary split the 6 points not run as 2 with no reason recorded, 3 waiting on test data and 1 with the environment down, in that order, and Outcomes listed the same reasons with their cases. |
+| 2026-12-15 | Bug 62 showed its Acceptance Criteria, and the Agile Bugs showed "No gap recorded", as their type has no such field. |
+| 2026-12-15 | The check found that the line under what a Bug does today named no configuration, since Azure DevOps names a result's configuration by its id alone. |
