@@ -1250,3 +1250,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | On my word, main's pushed tip at 4ab630c merged into feature/2.4.0, so 2.4.0 builds on the public 2.3.0 and its version, and 916 tests pass. |
 | 2026-12-15 | The plan commit f1c8dd7 on main, which marks tasks 70 and 77 done, stays out of this branch until it is pushed. |
 | 2026-12-15 | On my word, dev copy 2.4.0 went out from f107a0e to the sandbox only, after 916 tests passed, and read back Valid. |
+| 2026-12-15 | A read of the sandbox found that the Bug of its Scrum project already has Acceptance Criteria, so task 84's live check needs no change to any process. |
+| 2026-12-15 | On my word, the sandbox took six changes for that check on plan 45: Bug 61 went to priority 1, Bug 55 to priority 3, Bug 62 of the Scrum project took Acceptance Criteria, and Test Cases 36, 37 and 38 took `Not run:` tags. |
+| 2026-12-15 | Cases 32 and 43 of plan 45 keep no tag, so the check also shows "No reason recorded" first. |
