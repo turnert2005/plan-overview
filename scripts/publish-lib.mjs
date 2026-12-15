@@ -58,6 +58,13 @@ export function patFromEnv(env) {
   return { error: "No PLANOVERVIEW_PUBLISH_PAT or PLANOVERVIEW_DEV_PAT in .env (see .env.example). Or pass --entra to take a token from Azure CLI." }
 }
 
+// The environment Azure CLI runs in: the Azure CLI profile that .env names, such as one where a
+// service principal is signed in, or else the shell's own.
+export function azEnvironment(dotEnv, processEnv) {
+  const dir = dotEnv.PLANOVERVIEW_AZURE_CONFIG_DIR
+  return dir ? { ...processEnv, AZURE_CONFIG_DIR: dir } : { ...processEnv }
+}
+
 // Reads what `az account get-access-token` returned. An error never repeats Azure CLI's output, which
 // may hold a token.
 export function tokenFromAz(run) {
@@ -68,9 +75,11 @@ export function tokenFromAz(run) {
     return { error: "Azure CLI is not installed, so --entra has no token. Install it, sign in with az login, then run this again." }
   }
   if (run.status !== 0) {
-    if (/az login/i.test(stderr)) return { error: "Azure CLI is not signed in. Sign in with az login, then run this again." }
-    const first = stderr.split(/\r?\n/).find((line) => line.trim() !== "") ?? ""
-    return { error: `Azure CLI gave no token (exit ${run.status ?? "none"}): ${first.trim()}` }
+    const first = (stderr.split(/\r?\n/).find((line) => line.trim() !== "") ?? "").trim()
+    if (/az login/i.test(stderr)) {
+      return { error: `Azure CLI is not signed in, so it says: ${first} Sign in the account that publishes, in the profile PLANOVERVIEW_AZURE_CONFIG_DIR names if .env sets one, then run this again.` }
+    }
+    return { error: `Azure CLI gave no token (exit ${run.status ?? "none"}): ${first}` }
   }
   const token = (run.stdout ?? "").trim()
   if (token === "" || /\s/.test(token)) return { error: "Azure CLI did not print one token." }

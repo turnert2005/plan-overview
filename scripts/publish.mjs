@@ -10,8 +10,10 @@
 // fix while the listing keeps the version in vss-extension.json.
 //
 // The token comes from .env, or with --entra from Azure CLI: a Microsoft Entra token for the account
-// signed in with az login, which lasts about an hour, so each run takes a fresh one. --check reads the
-// Marketplace entry with that token in place of a publish, which proves the token and changes nothing.
+// signed in there, which lasts about an hour, so each run takes a fresh one. The Marketplace takes it
+// from a service principal that is a member of the publisher, signed in to its own Azure CLI profile,
+// which PLANOVERVIEW_AZURE_CONFIG_DIR in .env names. --check reads the Marketplace entry with that
+// token in place of a publish, which proves the token and changes nothing.
 //
 // The token is passed to a directly spawned node process (no shell), so it does not enter shell
 // history or cmd.exe parsing; like any CLI argument it remains visible to local process enumeration
@@ -22,7 +24,7 @@ import { spawnSync } from "node:child_process"
 import { createRequire } from "node:module"
 import { fileURLToPath } from "node:url"
 import { dirname, join } from "node:path"
-import { AZ_TOKEN_ARGS, DEV_ID, parseEnv, parsePublishArgs, patFromEnv, tfxArgs, tokenFromAz } from "./publish-lib.mjs"
+import { AZ_TOKEN_ARGS, azEnvironment, DEV_ID, parseEnv, parsePublishArgs, patFromEnv, tfxArgs, tokenFromAz } from "./publish-lib.mjs"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -34,14 +36,20 @@ function fail(message) {
 const options = parsePublishArgs(process.argv.slice(2))
 if (!options.ok) fail(options.error)
 
+const envPath = join(root, ".env")
+const dotEnv = existsSync(envPath) ? parseEnv(readFileSync(envPath, "utf8")) : {}
+
 let got
 if (options.entra) {
-  const run = spawnSync(["az", ...AZ_TOKEN_ARGS].join(" "), { shell: true, encoding: "utf8", windowsHide: true, timeout: 120000 })
+  const env = azEnvironment(dotEnv, process.env)
+  const run = spawnSync(["az", ...AZ_TOKEN_ARGS].join(" "), { shell: true, encoding: "utf8", windowsHide: true, timeout: 120000, env })
   got = tokenFromAz(run)
-  if (got.token) console.log("Using a Microsoft Entra token from Azure CLI, which lasts about an hour.")
+  if (got.token) {
+    const from = dotEnv.PLANOVERVIEW_AZURE_CONFIG_DIR ? "the Azure CLI profile .env names" : "Azure CLI"
+    console.log(`Using a Microsoft Entra token from ${from}, which lasts about an hour.`)
+  }
 } else {
-  const envPath = join(root, ".env")
-  got = existsSync(envPath) ? patFromEnv(parseEnv(readFileSync(envPath, "utf8"))) : patFromEnv({})
+  got = patFromEnv(dotEnv)
 }
 if (!got.token) fail(got.error)
 if (got.warning) console.warn(got.warning)

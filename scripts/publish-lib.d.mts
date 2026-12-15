@@ -15,6 +15,8 @@ export declare function parsePublishArgs(args: readonly string[]): PublishArgs
 export type TokenResult = { token: string; warning?: string; error?: undefined } | { error: string; token?: undefined; warning?: undefined }
 export declare function patFromEnv(env: Record<string, string>): TokenResult
 
+export declare function azEnvironment(dotEnv: Record<string, string>, processEnv: Record<string, string | undefined>): Record<string, string | undefined>
+
 export interface AzRun {
   status: number | null
   stdout?: string | null

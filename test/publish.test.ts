@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest"
 import {
   AZ_TOKEN_ARGS,
+  azEnvironment,
   DEV_ID,
   DEV_NAME,
   parseEnv,
@@ -106,10 +107,16 @@ describe("the token from Azure CLI", () => {
     }
   })
 
-  it("says to sign in when Azure CLI has no account", () => {
+  it("says to sign in when Azure CLI has no account, in Azure CLI's own words too", () => {
     const got = tokenFromAz({ status: 1, stdout: "", stderr: "ERROR: Please run 'az login' to setup account.\n" })
     expect(got.error).toMatch(/not signed in/)
-    expect(got.error).toMatch(/az login/)
+    expect(got.error).toContain("ERROR: Please run 'az login' to setup account.")
+    expect(got.error).toMatch(/PLANOVERVIEW_AZURE_CONFIG_DIR/)
+  })
+
+  it("keeps Azure CLI's words when it asks for a sign-in of another kind", () => {
+    const line = "ERROR: AADSTS50076: Run 'az login --tenant x --scope y' to sign in with MFA."
+    expect(tokenFromAz({ status: 1, stdout: "", stderr: `${line}\n` }).error).toContain(line)
   })
 
   it("gives Azure CLI's first error line for any other failure", () => {
@@ -126,6 +133,16 @@ describe("the token from Azure CLI", () => {
       expect(got.error).toMatch(/one token/)
       expect(got.error).not.toContain(token)
     }
+  })
+})
+
+describe("the Azure CLI profile", () => {
+  it("signs Azure CLI in from the profile that .env names, such as a service principal's", () => {
+    expect(azEnvironment({ PLANOVERVIEW_AZURE_CONFIG_DIR: "C:\\keys\\az" }, { PATH: "bin" })).toEqual({ PATH: "bin", AZURE_CONFIG_DIR: "C:\\keys\\az" })
+  })
+
+  it("keeps the shell's own profile when .env names none", () => {
+    expect(azEnvironment({}, { PATH: "bin", AZURE_CONFIG_DIR: "own" })).toEqual({ PATH: "bin", AZURE_CONFIG_DIR: "own" })
   })
 })
 

@@ -105,7 +105,9 @@ The private copy has its own id, `plan-overview-dev`, and name, Test Plan Overvi
 `--dev-version <x.y.z>` gives the private copy its own version, so it can be published again to recheck a fix while the listing keeps the version in `vss-extension.json`.
 It goes public only with `--public`.
 It reads the publish token from `.env`, as `.env.example` shows.
-With `--entra` it takes a Microsoft Entra token from Azure CLI in place of `.env`, for the account signed in with `az login`, and that token lasts about an hour.
+With `--entra` it takes a Microsoft Entra token from Azure CLI in place of the token in `.env`, and that token lasts about an hour.
+The token must belong to a member of the publisher, such as a service principal with the Contributor role, signed in to its own Azure CLI profile with `az login --service-principal`.
+`PLANOVERVIEW_AZURE_CONFIG_DIR` in `.env` names that profile.
 `--check` reads the Marketplace entry of the copy it names with the token in place of a publish, so it proves a token and changes nothing.
 
 GitHub runs the type check, the tests, the build and the package on each push to `main` and each pull request, as `.github/workflows/ci.yml` says.
