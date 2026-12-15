@@ -92,7 +92,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 92 | The workbook's look | My ruling, 2026-12-13: the workbook sets its headings as the report does, sets the Summary's values at the left and prints each sheet landscape, one page wide, with no name or heading changed. |
 | 93 | The report's type | My ruling, 2026-12-13: text from Azure DevOps in a table or the cover's block is 9 point Consolas, like the table text beside it, and a time, day or count in the report's own words holds together with no-break spaces. |
 | 94 | The lines that open tables | Default: each line that opens a table in the report is a complete sentence, and the page keeps its own lines, since the fixes I approved cover only the report's copy. |
-| 96 | The Entra route | Default: the publish script takes a Microsoft Entra token from Azure CLI under `--entra` and proves a token under `--check` with no publish, while the personal token stays until a publish proves the Entra route. |
+| 96 | The Entra route | My ruling, 2026-12-15: each publish under `--entra` takes a Microsoft Entra token for a service principal in my own tenant, a Contributor on the publisher, from its own Azure CLI profile, and the personal token stays until a publish proves that route. |
 
 Decisions 38 to 41 hold these parts, as I chose them on 2026-12-07.
 
@@ -504,7 +504,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Done 2026-12-09 in code, after the live check on dev copy 2.1.1 missed Defect 76 on plan 72, and checked live there on dev copy 2.1.2 the same day, with the second account's check waiting on me. |
 | 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | In progress: the warning for linked Bugs is done 2026-12-08 in code, and checked live on Bug B4 of plan 45 on dev copy 2.1.1 on 2026-12-09, while the lock waits on where an organization default lives and the waiver waits on me. |
 | 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | In progress: the workflow that type checks, tests, builds and packages each push to main and each pull request is done 2026-12-08 in code and first runs when I let the commits go up, while each version gets its tag at its release and branch protection waits on me. |
-| 59 | Propose to me how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Chosen by me on 2026-12-08: each publish uses a Microsoft Entra token for my own account from Azure CLI, which lasts one hour, with a service principal as a later step, while the install of Azure CLI, its sign-in and a dev copy publish to prove the route each wait on me. |
+| 59 | Propose to me how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Chosen by me on 2026-12-08 as a Microsoft Entra token for my own account from Azure CLI, and changed by me on 2026-12-15 to a service principal in my own tenant, as decision 96 rules. |
 | 60 | Fix each Low finding of the review of 2026-12-07, or put it to me. | In progress: since 2026-12-08, 22 of the 23 Lows it fixes are done in code, as the notes say, with the live checks on dev copy 2.1.1 in the notes of 2026-12-09 and the rest waiting on the next dev copy. |
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which I run. | Open. |
 | 62 | Let a project set one ready-for-retest state for each plan with no exit criteria of its own, as decision 42 rules. | Done 2026-12-08 in code and checked live on dev copy 2.1.0, while its release follows release 2. |
@@ -525,7 +525,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Done 2026-12-14: on my word public 2.3.0 was published from commit 4ab630c, read back Valid, passed checkpoints 3 and 4, and was tagged v2.3.0. |
 | 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
-| 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done in code 2026-12-15 in commit bc44d77, while the install of Azure CLI, its sign-in and the proof of the route wait on me. |
+| 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done in code 2026-12-15 in commits bc44d77 and 4feee4a, and checked against dev copy 2.4.0 with the service principal's token, while a publish by that route waits on me. |
 
 ## After 1.0.0
 
@@ -1086,3 +1086,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | Dev copy 2.4.0 in the sandbox came from the 2.4.0 branch, so a proof publish from main would replace it with a build that lacks that work. |
 | 2026-12-15 | Under `--check` the script read the Marketplace entry of dev copy 2.4.0 with the personal token from `.env`, so a token can be proved with no publish. |
 | 2026-12-15 | On Windows 11, cmd.exe exits 1 when it cannot find Azure CLI, so the script reads its words as well as its exit code. |
+| 2026-12-15 | Azure CLI 2.94.1 was installed on my word on the machine that publishes. |
+| 2026-12-15 | The Marketplace refused the Entra token of my personal account, signed in to its own tenant, as another identity than the account that owns the publisher. |
+| 2026-12-15 | I chose a service principal in my own tenant, with a certificate that stays on the machine that publishes and expires on 2027-12-15. |
+| 2026-12-15 | The service principal became a Contributor on the publisher by the ID of its Azure DevOps profile, as Microsoft's walkthrough on publisher members advises. |
+| 2026-12-15 | Under `--entra --check` the service principal's token read dev copy 2.4.0 from the Marketplace, and nothing was published. |
