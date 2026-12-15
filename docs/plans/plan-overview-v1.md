@@ -525,7 +525,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Done 2026-12-14: on my word public 2.3.0 was published from commit 4ab630c, read back Valid, passed checkpoints 3 and 4, and was tagged v2.3.0. |
 | 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
-| 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done in code 2026-12-15 in commits bc44d77 and 4feee4a, and checked against dev copy 2.4.0 with the service principal's token, while a publish by that route waits on me. |
+| 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done 2026-12-15 in commits bc44d77 and 4feee4a, and proved when dev copy 2.4.2 went out under `--entra` with the service principal's token and read back Valid. |
 
 ## After 1.0.0
 
@@ -1091,3 +1091,6 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | I chose a service principal in my own tenant, with a certificate that stays on the machine that publishes and expires on 2027-12-15. |
 | 2026-12-15 | The service principal became a Contributor on the publisher by the ID of its Azure DevOps profile, as Microsoft's walkthrough on publisher members advises. |
 | 2026-12-15 | Under `--entra --check` the service principal's token read dev copy 2.4.0 from the Marketplace, and nothing was published. |
+| 2026-12-15 | On my word dev copy 2.4.2 was published under `--entra` from 5a663dd, the merge of main into the 2.4.0 branch, in a copy that held no `.env`, so no personal token took part. |
+| 2026-12-15 | tfx stopped waiting before the Marketplace finished its check, so `--check` read the version back until it was Valid. |
+| 2026-12-15 | Dev copy 2.4.2 read back Valid, and the hub.js it serves matches the clean build at 5a663dd. |
