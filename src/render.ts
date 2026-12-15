@@ -809,7 +809,7 @@ function gapRow(d: Draw, r: BugRow, span: number): string {
   const day = t ? zonedDayWords(wallClock(t.completed, d.v.timeZone).slice(0, 10), d.locale, d.v.timeZone) : ""
   const today = t
     ? `<h4>What it does today</h4><blockquote class="po-today">${esc(t.comment)}</blockquote>` +
-      `<p class="po-meta">From a failed result of ${link(d.url(t.caseId), t.title)}${on([t.configuration])}, ${esc(day)}.</p>`
+      `<p class="po-meta">From a failed result of ${link(d.url(t.caseId), t.title)}${on(t.configuration ? [t.configuration] : [])}, ${esc(day)}.</p>`
     : ""
   return `<tr class="po-bug-gap" id="po-gap-${r.bug.id}"><td colspan="${span}"><div class="po-gap">` +
     `<h4>Fixed when</h4>${fixed ? `<div class="po-description">${fixed}</div>` : `<p class="po-muted">${NO_GAP}</p>`}` +

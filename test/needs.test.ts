@@ -488,7 +488,15 @@ describe("the gap on each Bug", () => {
       said(175, 3, 51, 121, "failed", DAY3, "Another Bug's words.", [62]),
     ]
     const [row] = rankBugs([bug(61, 2, "Active", "InProgress", [121, 122, 123])], points, holding, ran, { ran, testLinks: new Map() })
-    expect(row.today).toEqual({ comment: "The card form clears itself.\nThen it shows no message.", caseId: 122, title: "Case 122", configuration: "Chrome", completed: DAY2 })
+    expect(row.today).toEqual({ comment: "The card form clears itself.\nThen it shows no message.", caseId: 122, title: "Case 122", configuration: "Edge", completed: DAY2 })
+  })
+
+  // Azure DevOps names a result's configuration by its id alone, so a live result has no name for it.
+  it("names the configuration of the point a result ran, since a live result names none", () => {
+    const points = [point(51, 121, "failed", "Edge")]
+    const ran = [{ ...said(151, 1, 51, 121, "failed", DAY1, "The card is declined.", [61]), configuration: "" }]
+    const [row] = rankBugs([bug(61, 2, "Active", "InProgress", [121])], points, holding, ran, { ran, testLinks: new Map() })
+    expect(row.today?.configuration).toBe("Edge")
   })
 
   it("says nothing of what a Bug does today when no failed result that links it has a comment, and reads no roll-up run when given the runs to weigh", () => {

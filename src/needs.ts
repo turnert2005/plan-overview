@@ -105,7 +105,7 @@ export function rankBugs(
   const pinned = bugPoints(points, results)
   const held = by ? heldByLatest(points, by) : heldByLinks(bugs, points)
   const earlier = by?.rounds ? earlierPassing(points, by.ran, by.rounds) : new Map<number, Map<number, Point[]>>()
-  const said = newestSaid(by?.ran ?? results, title)
+  const said = newestSaid(by?.ran ?? results, title, points)
   const rows = bugs.map(bug => {
     const closed = isClosed(bug)
     const heldCases = closed ? [] : gapCases(held.get(bug.id), title, at)
@@ -158,8 +158,10 @@ function gapCases(cases: ReadonlyMap<number, readonly Point[]> | undefined, titl
 }
 
 // The comment of the newest failed result that links each work item and has one, by the item's id:
-// the latest completed, then the highest result id.
-function newestSaid(results: readonly Result[], title: ReadonlyMap<number, string>): Map<number, Today> {
+// the latest completed, then the highest result id. Its configuration is its point's, since Azure DevOps
+// names a result's configuration by id alone, and the result's own only when it has no point.
+function newestSaid(results: readonly Result[], title: ReadonlyMap<number, string>, points: readonly Point[]): Map<number, Today> {
+  const configOf = new Map(points.map(p => [p.id, p.configuration]))
   const newest = new Map<number, Result>()
   for (const r of results) {
     if (r.outcome !== "failed" || !r.comment.trim()) continue
@@ -168,7 +170,7 @@ function newestSaid(results: readonly Result[], title: ReadonlyMap<number, strin
       if (!was || r.completed > was.completed || (r.completed === was.completed && r.id > was.id)) newest.set(id, r)
     }
   }
-  return new Map([...newest].map(([id, r]) => [id, { comment: r.comment.trim(), caseId: r.caseId, title: title.get(r.caseId) ?? `Case ${r.caseId}`, configuration: r.configuration, completed: r.completed }]))
+  return new Map([...newest].map(([id, r]) => [id, { comment: r.comment.trim(), caseId: r.caseId, title: title.get(r.caseId) ?? `Case ${r.caseId}`, configuration: (r.pointId !== null ? configOf.get(r.pointId) : undefined) || r.configuration, completed: r.completed }]))
 }
 
 // The failed or blocked points of the cases linked to each Bug, by the Bug's id and then by case.

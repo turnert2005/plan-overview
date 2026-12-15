@@ -466,7 +466,7 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 - When the plan has more than one configuration, each case in "Tests" names the configurations where it is held or now passes.
 - A Closed Bug holds no case, so its gap lists only its earlier failures now passing and shows nothing of what it does today.
 - What a Bug does today is the comment of the newest failed result outside roll-up runs that links the Bug and has a comment, trimmed and otherwise word for word.
-- Under that comment the page names the result's case, its configuration when the plan has more than one, and its day in the viewer's own time zone.
+- Under that comment the page names the result's case, the configuration of its point when the plan has more than one, and its day in the viewer's own time zone.
 - The retest queue holds each failed or blocked point whose Bug is in the ready-for-retest state: a Bug a test found matches only the points whose results found it, and a Bug linked to a case matches every point of that case.
 - Until the record names criteria, the ready-for-retest state is the project's retest default when one stands.
 - With no default standing, it is the first state in the Resolved category of the project's Bug types, its default Bug type first, and a project with no such state has none until the criteria or a default name one.
@@ -1258,3 +1258,4 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | The Summary split the 6 points not run as 2 with no reason recorded, 3 waiting on test data and 1 with the environment down, in that order, and Outcomes listed the same reasons with their cases. |
 | 2026-12-15 | Bug 62 showed its Acceptance Criteria, and the Agile Bugs showed "No gap recorded", as their type has no such field. |
 | 2026-12-15 | The check found that the line under what a Bug does today named no configuration, since Azure DevOps names a result's configuration by its id alone. |
+| 2026-12-15 | That line now names the configuration of the result's point, and names none when neither the point nor the result gives one, and 918 tests pass. |

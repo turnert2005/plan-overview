@@ -1589,4 +1589,16 @@ describe("the gap on each Bug", () => {
     const marked = { ...facts, results: facts.results.map(r => (r.comment === SAID ? { ...r, comment: "<b>Declined</b>\nTwice." } : r)) }
     expect(gapOf(bugsOf(draw(marked, { bugsOpen: [201] })), 201)).toContain('<blockquote class="po-today">&lt;b&gt;Declined&lt;/b&gt;\nTwice.</blockquote>')
   })
+
+  // A live result names its configuration by id alone, as the check of dev copy 2.4.0 found.
+  it("names the configuration of the point that ran when the result names none, and names none when neither does", () => {
+    const facts = samplePlan()
+    const live = { ...facts, results: facts.results.map(r => ({ ...r, configuration: "" })) }
+    const gap = gapOf(bugsOf(draw(live, { bugsOpen: [201] })), 201)
+    expect(gap).toContain(`From a failed result of ${itemLink(109, "Pay by saved card")} on Chrome, Tue 12/1 UTC.</p>`)
+    const pointless = { ...facts, results: facts.results.map(r => (r.comment === SAID ? { ...r, pointId: null, configuration: "" } : r)) }
+    const bare = gapOf(bugsOf(draw(pointless, { bugsOpen: [201] })), 201)
+    expect(bare).toContain(`From a failed result of ${itemLink(109, "Pay by saved card")}, Tue 12/1 UTC.</p>`)
+    expect(bare).not.toContain(" on ,")
+  })
 })
