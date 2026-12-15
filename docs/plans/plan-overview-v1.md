@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-14
+lastUpdated: 2026-12-15
 owner: Scott Turner
 ---
 
@@ -1247,3 +1247,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-14 | The listing and the README now state the new orders, since the listing still ranked the Bugs by cases blocked. |
 | 2026-12-14 | The README's table of parts gains `src/reasons.ts`, which task 81 added. |
 | 2026-12-14 | A listing test checks the tag's form, the note on Acceptance Criteria and the new fields in the privacy statement, and 916 tests pass. |
+| 2026-12-15 | On my word, main's pushed tip at 4ab630c merged into feature/2.4.0, so 2.4.0 builds on the public 2.3.0 and its version, and 916 tests pass. |
+| 2026-12-15 | The plan commit f1c8dd7 on main, which marks tasks 70 and 77 done, stays out of this branch until it is pushed. |
