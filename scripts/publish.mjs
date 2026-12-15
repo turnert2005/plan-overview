@@ -9,81 +9,66 @@
 // --dev-version <x.y.z> gives the private copy its own version, so it can be republished to recheck a
 // fix while the listing keeps the version in vss-extension.json.
 //
-// The PAT is read from .env and passed to a directly spawned node process (no shell), so it does not
-// enter shell history or cmd.exe parsing; like any CLI argument it remains visible to local process
-// enumeration while tfx runs.
-import { existsSync, readFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
-import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
-import { dirname, join } from "node:path";
+// The token comes from .env, or with --entra from Azure CLI: a Microsoft Entra token for the account
+// signed in with az login, which lasts about an hour, so each run takes a fresh one. --check reads the
+// Marketplace entry with that token in place of a publish, which proves the token and changes nothing.
+//
+// The token is passed to a directly spawned node process (no shell), so it does not enter shell
+// history or cmd.exe parsing; like any CLI argument it remains visible to local process enumeration
+// while tfx runs. Azure CLI runs through the shell, which Windows needs for az.cmd, on a fixed command
+// that holds no token.
+import { existsSync, readFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { createRequire } from "node:module"
+import { fileURLToPath } from "node:url"
+import { dirname, join } from "node:path"
+import { AZ_TOKEN_ARGS, DEV_ID, parseEnv, parsePublishArgs, patFromEnv, tfxArgs, tokenFromAz } from "./publish-lib.mjs"
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 
-function parseEnv(text) {
-  const out = {};
-  for (const line of text.split(/\r?\n/)) {
-    const eq = line.indexOf("=");
-    if (eq < 1 || line.trimStart().startsWith("#")) continue;
-    let value = line.slice(eq + 1).trim();
-    // Strip one layer of surrounding quotes, the common .env convention.
-    if (value.length > 1 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))) {
-      value = value.slice(1, -1);
-    }
-    out[line.slice(0, eq).trim()] = value;
-  }
-  return out;
+function fail(message) {
+  console.error(message)
+  process.exit(1)
 }
 
-const env = parseEnv(readFileSync(join(root, ".env"), "utf8"));
-const token = env.PLANOVERVIEW_PUBLISH_PAT || env.PLANOVERVIEW_DEV_PAT;
-if (!token) {
-  console.error("No PLANOVERVIEW_PUBLISH_PAT or PLANOVERVIEW_DEV_PAT in .env (see .env.example)");
-  process.exit(1);
-}
-if (!env.PLANOVERVIEW_PUBLISH_PAT) {
-  console.warn("WARN: falling back to PLANOVERVIEW_DEV_PAT, which is broadly scoped. Mint a Marketplace-publish-only PAT as PLANOVERVIEW_PUBLISH_PAT.");
-}
+const options = parsePublishArgs(process.argv.slice(2))
+if (!options.ok) fail(options.error)
 
-const args = process.argv.slice(2);
-const wantsPublic = args.includes("--public");
-const at = args.indexOf("--dev-version");
-const devVersion = at < 0 ? null : args[at + 1];
-if (at >= 0 && !/^\d+\.\d+\.\d+$/.test(devVersion ?? "")) {
-  console.error("--dev-version needs a version such as 1.1.1");
-  process.exit(1);
-}
-const extra = args.filter((arg, i) => arg !== "--public" && (at < 0 || (i !== at && i !== at + 1)));
-if (wantsPublic) {
-  if (devVersion) {
-    console.error("--dev-version is for the private copy; the listing takes its version from vss-extension.json.");
-    process.exit(1);
-  }
-  console.warn("Publishing the PUBLIC listing.");
+let got
+if (options.entra) {
+  const run = spawnSync(["az", ...AZ_TOKEN_ARGS].join(" "), { shell: true, encoding: "utf8", windowsHide: true, timeout: 120000 })
+  got = tokenFromAz(run)
+  if (got.token) console.log("Using a Microsoft Entra token from Azure CLI, which lasts about an hour.")
 } else {
-  extra.push("--override", JSON.stringify({ public: false, id: "plan-overview-dev", name: "Test Plan Overview Dev", ...(devVersion ? { version: devVersion } : {}) }));
-  console.log(`Publishing the private copy plan-overview-dev${devVersion ? ` as ${devVersion}` : ""}. Pass --public for the public listing.`);
+  const envPath = join(root, ".env")
+  got = existsSync(envPath) ? patFromEnv(parseEnv(readFileSync(envPath, "utf8"))) : patFromEnv({})
+}
+if (!got.token) fail(got.error)
+if (got.warning) console.warn(got.warning)
+
+const manifest = JSON.parse(readFileSync(join(root, "vss-extension.json"), "utf8"))
+const target = `${manifest.publisher}.${options.wantsPublic ? manifest.id : DEV_ID}`
+if (options.check) {
+  console.log(`Reading ${target} from the Marketplace with this token. Nothing is published.`)
+} else if (options.wantsPublic) {
+  console.warn("Publishing the PUBLIC listing.")
+} else {
+  console.log(`Publishing the private copy ${DEV_ID}${options.devVersion ? ` as ${options.devVersion}` : ""}. Pass --public for the public listing.`)
 }
 
 // Resolve the tfx entry point robustly; fall back to the known internal path.
-let tfxEntry;
+let tfxEntry
 try {
-  const require = createRequire(import.meta.url);
-  const pkgPath = require.resolve("tfx-cli/package.json", { paths: [root] });
-  const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
-  const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.tfx;
-  tfxEntry = join(dirname(pkgPath), bin);
+  const require = createRequire(import.meta.url)
+  const pkgPath = require.resolve("tfx-cli/package.json", { paths: [root] })
+  const pkg = JSON.parse(readFileSync(pkgPath, "utf8"))
+  const bin = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.tfx
+  tfxEntry = join(dirname(pkgPath), bin)
 } catch {
-  tfxEntry = join(root, "node_modules", "tfx-cli", "_build", "tfx-cli.js");
+  tfxEntry = join(root, "node_modules", "tfx-cli", "_build", "tfx-cli.js")
 }
-if (!existsSync(tfxEntry)) {
-  console.error(`tfx entry not found at ${tfxEntry}; run npm install`);
-  process.exit(1);
-}
+if (!existsSync(tfxEntry)) fail(`tfx entry not found at ${tfxEntry}; run npm install`)
 
-const result = spawnSync(
-  process.execPath,
-  [tfxEntry, "extension", "publish", "--manifest-globs", "vss-extension.json", "--output-path", "out", "--no-prompt", "--auth-type", "pat", "--token", token, ...extra],
-  { cwd: root, stdio: ["ignore", "inherit", "inherit"], shell: false }
-);
-process.exit(result.status ?? 1);
+const args = tfxArgs({ ...options, publisher: manifest.publisher, listingId: manifest.id, token: got.token })
+const result = spawnSync(process.execPath, [tfxEntry, ...args], { cwd: root, stdio: ["ignore", "inherit", "inherit"], shell: false })
+process.exit(result.status ?? 1)
