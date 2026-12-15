@@ -92,6 +92,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 92 | The workbook's look | My ruling, 2026-12-13: the workbook sets its headings as the report does, sets the Summary's values at the left and prints each sheet landscape, one page wide, with no name or heading changed. |
 | 93 | The report's type | My ruling, 2026-12-13: text from Azure DevOps in a table or the cover's block is 9 point Consolas, like the table text beside it, and a time, day or count in the report's own words holds together with no-break spaces. |
 | 94 | The lines that open tables | Default: each line that opens a table in the report is a complete sentence, and the page keeps its own lines, since the fixes I approved cover only the report's copy. |
+| 96 | The Entra route | Default: the publish script takes a Microsoft Entra token from Azure CLI under `--entra` and proves a token under `--check` with no publish, while the personal token stays until a publish proves the Entra route. |
 
 Decisions 38 to 41 hold these parts, as I chose them on 2026-12-07.
 
@@ -428,7 +429,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | `test` | Runs the Vitest tests. |
 | `preview` | Builds, then screenshots the preview in light and dark, in both views. |
 | `package` | Checks, tests and builds, then writes a .vsix to `out/`. |
-| `publish:dev` | Checks, tests and builds, then publishes through tfx with the PAT from `.env`. |
+| `publish:dev` | Checks, tests and builds, then publishes through tfx with the PAT from `.env`, or under `--entra` with a Microsoft Entra token from Azure CLI. |
 
 ## Hard rules
 
@@ -524,6 +525,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Done 2026-12-14: on my word public 2.3.0 was published from commit 4ab630c, read back Valid, passed checkpoints 3 and 4, and was tagged v2.3.0. |
 | 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
+| 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done in code 2026-12-15 in commit bc44d77, while the install of Azure CLI, its sign-in and the proof of the route wait on me. |
 
 ## After 1.0.0
 
@@ -1077,3 +1079,10 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-14 | Checkpoint 4 passed, because the package on the Marketplace and the hub.js it serves both match the clean build at 4ab630c. |
 | 2026-12-14 | The date fix of task 78 reached the public listing in 2.3.0. |
 | 2026-12-15 | On my word the tag v2.3.0 was pushed at 4ab630c, and GitHub then held only main and the tags v2.1.0 and v2.3.0. |
+| 2026-12-15 | Decision 95 is in the 2.4.0 plan on its own branch, so the rows here go on from decision 96 and task 86, and that plan goes on from decision 97 and task 87. |
+| 2026-12-15 | Microsoft's page on Azure CLI tokens, updated 2026-11-03, gets a token for Azure DevOps with `az account get-access-token` and the resource 499b84ac-1321-427f-aa17-267ca6975798, and that token lasts one hour. |
+| 2026-12-15 | Microsoft's page on publishing from the command line, updated 2026-11-03, hands tfx a Microsoft Entra token under `--auth-type pat`, in the slot the personal token used. |
+| 2026-12-15 | Neither page speaks of a personal Microsoft account, so the first sign-in shows whether the publisher's account gets a token that the Marketplace takes. |
+| 2026-12-15 | Dev copy 2.4.0 in the sandbox came from the 2.4.0 branch, so a proof publish from main would replace it with a build that lacks that work. |
+| 2026-12-15 | Under `--check` the script read the Marketplace entry of dev copy 2.4.0 with the personal token from `.env`, so a token can be proved with no publish. |
+| 2026-12-15 | On Windows 11, cmd.exe exits 1 when it cannot find Azure CLI, so the script reads its words as well as its exit code. |
