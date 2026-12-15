@@ -114,6 +114,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 93 | The report's type | My ruling, 2026-12-13: text from Azure DevOps in a table or the cover's block is 9 point Consolas, like the table text beside it, and a time, day or count in the report's own words holds together with no-break spaces. |
 | 94 | The lines that open tables | Default: each line that opens a table in the report is a complete sentence, and the page keeps its own lines, since the fixes I approved cover only the report's copy. |
 | 95 | The gap as built | My ruling, 2026-12-14: what a Bug does today comes from the newest failed result that has a comment, a Closed Bug shows none, and "Tests" also lists the earlier failures now passing, which settles how task 82 reads decisions 85 and 86. |
+| 96 | The Entra route | My ruling, 2026-12-15: each publish under `--entra` takes a Microsoft Entra token for a service principal in my own tenant, a Contributor on the publisher, from its own Azure CLI profile, and the personal token stays until a publish proves that route. |
 
 Decisions 38 to 41 hold these parts, as I chose them on 2026-12-07.
 
@@ -568,7 +569,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | `test` | Runs the Vitest tests. |
 | `preview` | Builds, then screenshots the preview in light and dark, in both views. |
 | `package` | Checks, tests and builds, then writes a .vsix to `out/`. |
-| `publish:dev` | Checks, tests and builds, then publishes through tfx with the PAT from `.env`. |
+| `publish:dev` | Checks, tests and builds, then publishes through tfx with the PAT from `.env`, or under `--entra` with a Microsoft Entra token from Azure CLI. |
 
 ## Hard rules
 
@@ -643,7 +644,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 56 | Name each Bug a read asked for and did not get, and list associated work items outside the Bug category with a note, for P3-9 and P3-5. | Done 2026-12-09 in code, after the live check on dev copy 2.1.1 missed Defect 76 on plan 72, and checked live there on dev copy 2.1.2 the same day, with the second account's check waiting on me. |
 | 57 | Build the defaults with a lock, the waiver for a Bug closed without a fix and the warning for linked Bugs, as decision 40 rules, for P3-6, P3-8 and P5-4. | In progress: the warning for linked Bugs is done 2026-12-08 in code, and checked live on Bug B4 of plan 45 on dev copy 2.1.1 on 2026-12-09, while the lock waits on where an organization default lives and the waiver waits on me. |
 | 58 | Type check, test and build every commit on GitHub, and tag each version with a release, for P8-1. | In progress: the workflow that type checks, tests, builds and packages each push to main and each pull request is done 2026-12-08 in code and first runs when I let the commits go up, while each version gets its tag at its release and branch protection waits on me. |
-| 59 | Propose to me how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Chosen by me on 2026-12-08: each publish uses a Microsoft Entra token for my own account from Azure CLI, which lasts one hour, with a service principal as a later step, while the install of Azure CLI, its sign-in and a dev copy publish to prove the route each wait on me. |
+| 59 | Propose to me how to publish without the personal token, before it expires on 2027-01-03, for P8-2. | Chosen by me on 2026-12-08 as a Microsoft Entra token for my own account from Azure CLI, and changed by me on 2026-12-15 to a service principal in my own tenant, as decision 96 rules. |
 | 60 | Fix each Low finding of the review of 2026-12-07, or put it to me. | In progress: since 2026-12-08, 22 of the 23 Lows it fixes are done in code, as the notes say, with the live checks on dev copy 2.1.1 in the notes of 2026-12-09 and the rest waiting on the next dev copy. |
 | 61 | Release 2, with tasks 52 to 60, in the same steps as release 1, and then a brief for a fresh session to recheck both releases, which I run. | Open. |
 | 62 | Let a project set one ready-for-retest state for each plan with no exit criteria of its own, as decision 42 rules. | Done 2026-12-08 in code and checked live on dev copy 2.1.0, while its release follows release 2. |
@@ -654,14 +655,14 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 67 | Add the two buttons beside Refresh, with the downloads and their file names, test-first. | Done 2026-12-10 in commit 635023e. |
 | 68 | Describe the export in the listing and the README, with a screenshot from the sandbox. | Done 2026-12-10 in commits 2b9be38 and 512a77e. |
 | 69 | Give me a prompt for the session that keeps my document toolkit, to rebuild the report from the workbook in my organization's brand and run my gate. | Done 2026-12-10 in chat. |
-| 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, my check of the report in Word and of the workbook in Excel, then the public version, each publish on my word. | Open, and it ships in the public 2.3.0 with task 77, as decision 67 rules, once I check the report in Word and the workbook in Excel. |
+| 70 | Release 2.2.0 with tasks 64 to 68: a dev copy, a live check of both downloads in Chrome, Edge and Firefox, my check of the report in Word and of the workbook in Excel, then the public version, each publish on my word. | Done 2026-12-14 in public 2.3.0 with task 77, as decision 67 rules, after both files passed my check in Word and Excel. |
 | 71 | Plan rounds, each case's results, a Bug's cases and the blocked list, as decisions 45 to 64 rule. | Done 2026-12-12. |
 | 72 | Group runs into rounds by name or by the owner's round dates, and draw the Rounds section and the current round in the Summary, test-first. | Done 2026-12-12, and task 73 records the round dates it reads. |
 | 73 | Record round dates as an entry in the Discussion of the plan's work item, with a form only the plan's owner sees, test-first. | Done 2026-12-12. |
 | 74 | Split each case's runs by round, and open a case's row to list each of its results, test-first. | Done 2026-12-12. |
 | 75 | Count a Bug's cases by each point's latest result, with its earlier failures now passing, test-first. | Done 2026-12-12. |
 | 76 | Read what a blocked point waits on from its latest result, test-first. | Done 2026-12-12. |
-| 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Open, with its live check passed on dev copy 2.3.1 on 2026-12-13, and the public version waiting on my word. |
+| 77 | Release 2.3.0 with tasks 72 to 76: a dev copy on my word, a live check on a sandbox plan with two rounds, then the public version on my word. | Done 2026-12-14: on my word public 2.3.0 was published from commit 4ab630c, read back Valid, passed checkpoints 3 and 4, and was tagged v2.3.0. |
 | 78 | Read a Bug or plan date stored at exactly midnight UTC as the calendar day it names, as decision 65 rules, test-first. | Done 2026-12-13, with Bug 53 on plan 45 checked live on dev copy 2.3.1. |
 | 79 | Plan priority and one order, a reason for each point not run and the gap on each Bug, as decisions 68 to 88 rule. | Done 2026-12-13 on branch feature/2.4.0. |
 | 80 | Read each Bug's priority, and order every list as the Orders section says, test-first, with the Rules and Sections it changes. | Done 2026-12-13 on branch feature/2.4.0. |
@@ -670,6 +671,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 83 | Say in the privacy statement, the listing and the README that the page reads Tags, Priority and Acceptance Criteria. | Done 2026-12-14 on branch feature/2.4.0. |
 | 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Open, with its live check passed on dev copy 2.4.1 on 2026-12-15, and the public version waiting on my word. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
+| 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done in code 2026-12-15 in commits bc44d77 and 4feee4a, and checked against dev copy 2.4.0 with the service principal's token, while a publish by that route waits on me. |
 
 ## After 1.0.0
 
@@ -1247,6 +1249,11 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-14 | The listing and the README now state the new orders, since the listing still ranked the Bugs by cases blocked. |
 | 2026-12-14 | The README's table of parts gains `src/reasons.ts`, which task 81 added. |
 | 2026-12-14 | A listing test checks the tag's form, the note on Acceptance Criteria and the new fields in the privacy statement, and 916 tests pass. |
+| 2026-12-14 | Version 2.3.0 changes the code after 2.1.0, so checkpoint 3 takes the hash of hub.js from its own clean build at 4ab630c. |
+| 2026-12-14 | Checkpoint 3 passed in a fresh clone at 4ab630c, where all 873 tests passed, the packaged hub.js matched the clean build, the scopes and the page policy were those of e4fbcc7, and the other eleven files matched the tree. |
+| 2026-12-14 | I said to publish 2.3.0, and the public listing read back Valid at version 2.3.0. |
+| 2026-12-14 | Checkpoint 4 passed, because the package on the Marketplace and the hub.js it serves both match the clean build at 4ab630c. |
+| 2026-12-14 | The date fix of task 78 reached the public listing in 2.3.0. |
 | 2026-12-15 | On my word, main's pushed tip at 4ab630c merged into feature/2.4.0, so 2.4.0 builds on the public 2.3.0 and its version, and 916 tests pass. |
 | 2026-12-15 | The plan commit f1c8dd7 on main, which marks tasks 70 and 77 done, stays out of this branch until it is pushed. |
 | 2026-12-15 | On my word, dev copy 2.4.0 went out from f107a0e to the sandbox only, after 916 tests passed, and read back Valid. |
@@ -1261,3 +1268,17 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | That line now names the configuration of the result's point, and names none when neither the point nor the result gives one, and 918 tests pass. |
 | 2026-12-15 | On my word, dev copy 2.4.1 went out from 6299897 to the sandbox only, after 918 tests passed, and read back Valid. |
 | 2026-12-15 | A recheck on plan 45 found the line naming its configuration, on macOS 14 for Bug 53 and on Windows 10 for Bug 62, with the orders and the reasons unchanged and no write to the sandbox. |
+| 2026-12-15 | On my word the tag v2.3.0 was pushed at 4ab630c, and GitHub then held only main and the tags v2.1.0 and v2.3.0. |
+| 2026-12-15 | Decision 95 is in the 2.4.0 plan on its own branch, so the rows here go on from decision 96 and task 86, and that plan goes on from decision 97 and task 87. |
+| 2026-12-15 | Microsoft's page on Azure CLI tokens, updated 2026-11-03, gets a token for Azure DevOps with `az account get-access-token` and the resource 499b84ac-1321-427f-aa17-267ca6975798, and that token lasts one hour. |
+| 2026-12-15 | Microsoft's page on publishing from the command line, updated 2026-11-03, hands tfx a Microsoft Entra token under `--auth-type pat`, in the slot the personal token used. |
+| 2026-12-15 | Neither page speaks of a personal Microsoft account, so the first sign-in shows whether the publisher's account gets a token that the Marketplace takes. |
+| 2026-12-15 | Dev copy 2.4.0 in the sandbox came from the 2.4.0 branch, so a proof publish from main would replace it with a build that lacks that work. |
+| 2026-12-15 | Under `--check` the script read the Marketplace entry of dev copy 2.4.0 with the personal token from `.env`, so a token can be proved with no publish. |
+| 2026-12-15 | On Windows 11, cmd.exe exits 1 when it cannot find Azure CLI, so the script reads its words as well as its exit code. |
+| 2026-12-15 | Azure CLI 2.94.1 was installed on my word on the machine that publishes. |
+| 2026-12-15 | The Marketplace refused the Entra token of my personal account, signed in to its own tenant, as another identity than the account that owns the publisher. |
+| 2026-12-15 | I chose a service principal in my own tenant, with a certificate that stays on the machine that publishes and expires on 2027-12-15. |
+| 2026-12-15 | The service principal became a Contributor on the publisher by the ID of its Azure DevOps profile, as Microsoft's walkthrough on publisher members advises. |
+| 2026-12-15 | Under `--entra --check` the service principal's token read dev copy 2.4.0 from the Marketplace, and nothing was published. |
+| 2026-12-15 | On my word, main at dbcc914 merged into feature/2.4.0, bringing the plan rows of the public 2.3.0, the tag v2.3.0 and the Entra route of P8-2, as decision 96 and task 86, and 944 tests pass. |
