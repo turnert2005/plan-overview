@@ -668,7 +668,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 81 | Read the `Not run:` tags of each Test Case, and show the reasons in the Summary, in Outcomes and under each case not run, test-first. | Done 2026-12-14 on branch feature/2.4.0. |
 | 82 | Read each Bug's Acceptance Criteria, and open a Bug's row to show its gap, test-first. | Done 2026-12-14 on branch feature/2.4.0. |
 | 83 | Say in the privacy statement, the listing and the README that the page reads Tags, Priority and Acceptance Criteria. | Done 2026-12-14 on branch feature/2.4.0. |
-| 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Open, after the public 2.3.0. |
+| 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Open, with its live check passed on dev copy 2.4.1 on 2026-12-15, and the public version waiting on my word. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
 
 ## After 1.0.0
@@ -1259,3 +1259,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | Bug 62 showed its Acceptance Criteria, and the Agile Bugs showed "No gap recorded", as their type has no such field. |
 | 2026-12-15 | The check found that the line under what a Bug does today named no configuration, since Azure DevOps names a result's configuration by its id alone. |
 | 2026-12-15 | That line now names the configuration of the result's point, and names none when neither the point nor the result gives one, and 918 tests pass. |
+| 2026-12-15 | On my word, dev copy 2.4.1 went out from 6299897 to the sandbox only, after 918 tests passed, and read back Valid. |
+| 2026-12-15 | A recheck on plan 45 found the line naming its configuration, on macOS 14 for Bug 53 and on Windows 10 for Bug 62, with the orders and the reasons unchanged and no write to the sandbox. |
