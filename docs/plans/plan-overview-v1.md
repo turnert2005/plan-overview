@@ -119,6 +119,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 98 | Go and No go are a person's decision | My ruling, 2026-12-15: anyone who reads No go takes it as do not deploy, so the page reports the exit criteria and whoever signs off decides. Until then the headline says whether the exit criteria are met, a Go says how many are not met, and one person's No go holds the page at No go until they change or withdraw it. |
 | 99 | How a decision is recorded | Default: the entry keeps its opening, which now gives the person's decision, so a reader that looks for "sign-off: Go." finds one, and a line that opens "Decision:" marks it. An entry without that line gives no decision, and the page never guesses one. |
 | 100 | Layout 3 | Default: the workbook's Summary gives Decision, Exit criteria and Exit criteria not met in place of Verdict, the Sign-offs sheet does the same, and the layout number goes to 3, so the document toolkit must read it before the release. |
+| 101 | Bugs and the exit criteria | My ruling, 2026-12-16: a Bug does not hold the go-live, since a person decides that, so the page says "6 Bugs do not meet the exit criteria". Default: the Bugs table's Go-live column becomes Exit criteria, which reads Not met or Met, and Not counted in the workbook for a Bug under test or an item outside the Bug category. Layout 3 takes the new column, since it is not yet released. |
 
 Decisions 38 to 41 hold these parts, as I chose them on 2026-12-07.
 
@@ -232,7 +233,7 @@ The viewer picks a plan, and the URL keeps it as the query value `planId`, so a 
 
 The "What is needed" band lists three things, each with its owner.
 
-- The Bugs that hold the go-live, each owned by its assignee.
+- The Bugs that do not meet the exit criteria, each owned by its assignee.
 - The blocked cases, each owned by whoever owns what it waits on.
 - The retest queue, each case owned by its tester.
 
@@ -246,7 +247,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, the points not run by reason, and each case with its worst outcome, its reason when it has not run, its pass rate across its runs, its runs by round and each of its results, to find, filter and sort. |
 | 3 | Rounds | Each round with its dates and its cases run, passed, failed and blocked, then each case's last outcome in each round and its movement. |
 | 4 | Trend | Outcomes by day toward the end date, with a forecast. |
-| 5 | Bugs | Each Bug's severity, priority, state, target date, whether it holds the go-live, the cases it fails, with the configurations where a test found it when the plan has more than one, and its gap when its row opens, in the order the Orders section gives. |
+| 5 | Bugs | Each Bug's severity, priority, state, target date, whether it meets the exit criteria, the cases it fails, with the configurations where a test found it when the plan has more than one, and its gap when its row opens, in the order the Orders section gives. |
 | 6 | Retest queue | The cases whose Bug is in the state the team sets as ready for retest, on the configurations where a test found it. |
 | 7 | Blocked | Each blocked case, what it waits on and who owns that. |
 | 8 | Linked work items | The work items linked to the plan, of any type, with how many of each type. |
@@ -391,7 +392,7 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 | Summary | The plan, its project and organization, when the page read it, the decision, whether it meets its exit criteria, the pass rate, the counts, each exit criterion with its result, the extension's version and the workbook's layout number. |
 | Suites | A suite or requirement with its passed, failed, blocked, not run and not applicable points and its pass rate. |
 | Cases | A case with its suite, its counts and its pass rate across its runs. |
-| Bugs | A Bug with its severity, state, target date, assignee, whether it holds the go-live and the cases it fails. |
+| Bugs | A Bug with its severity, state, target date, assignee, whether it meets the exit criteria and the cases it fails. |
 | Retest queue | A point that waits for a retest, with its configuration, its Bugs and its owner. |
 | Blocked | A blocked point, with its configuration, what it waits on and who owns that. |
 | Linked work items | A work item linked to the plan, with its type, title and state. |
@@ -412,23 +413,23 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 - A date Excel cannot hold stays as the text Azure DevOps gave, so a bad date cannot stop the export.
 - The toolkit reads the sheet names and column headings, so the layout number on the Summary sheet changes whenever they do.
 - Layout 2, from 2.3.0, carries the names decision 91 gives.
-- Layout 3, not yet released, carries the names decision 100 gives.
+- Layout 3, not yet released, carries the names decisions 100 and 101 give.
 - The page writes the file itself with no library, and neither download needs a new scope.
 - A file that leaves Azure DevOps holds the names of testers and of those who signed off, and the listing says that its permissions no longer guard it.
 
 ## Rules
 
 - A Bug is a work item of a type in the Bug category of its project, so the rule fits any process.
-- A Bug is one the plan found when one of the plan's results is associated with it, or when its parent is a work item linked to the plan, and only such a Bug can hold the go-live.
-- A Bug that a case links by Tests, Tested By or Related, with no result of the plan associated with it and no parent among the work items linked to the plan, is listed under test and does not hold the go-live.
-- The verdict band, the check before a sign-off and the printed sheet warn of each Bug under test that would hold the go-live and that a case with a failed point links by Tests or Tested By, as decision 40 rules.
-- A Bug is Closed when its state is in the Completed or Removed category of its type, so a Resolved Bug still holds until it is Closed.
+- A Bug is one the plan found when one of the plan's results is associated with it, or when its parent is a work item linked to the plan, and only such a Bug counts toward the exit criteria.
+- A Bug that a case links by Tests, Tested By or Related, with no result of the plan associated with it and no parent among the work items linked to the plan, is listed under test and does not count toward the exit criteria.
+- The verdict band, the check before a sign-off and the printed sheet warn of each Bug under test that would not meet the exit criteria and that a case with a failed point links by Tests or Tested By, as decision 40 rules.
+- A Bug is Closed when its state is in the Completed or Removed category of its type, so a Resolved Bug does not meet the exit criteria until it is Closed.
 - Decision 40 keeps a Bug closed without a fix holding until a waiver is on the record, once built.
 - A Bug's severity is the number at the start of its Severity value, so `2 - High` is 2.
-- A Bug holds the go-live when it is not Closed and its severity is at or above the criterion's level.
-- A Bug with no Severity value holds the go-live at any level until it is Closed, so in a Basic project every open Issue holds, under the default criteria and under any Bug criterion added from 2.0.
-- A Bug criterion saved before 2.0 holds only Bugs with a severity, and the editor keeps that meaning on its row.
-- Of several Bug criteria, the widest level decides which Bugs hold, and with no Bug criterion no Bug holds.
+- A Bug does not meet the exit criteria when it is not Closed and its severity is at or above the criterion's level.
+- A Bug with no Severity value does not meet the exit criteria at any level until it is Closed, and neither does an open Issue in a Basic project, under the default criteria and under any Bug criterion added from 2.0.
+- A Bug criterion saved before 2.0 counts only Bugs with a severity, and the editor keeps that meaning on its row.
+- Of several Bug criteria, the widest level decides which Bugs do not meet them, and with no Bug criterion every Bug does.
 - A test point's outcome sorts into passed, failed, blocked, not run or not applicable.
 - A case's pass rate counts its results that passed out of its results that passed, failed or were blocked.
 - A point not applicable counts toward no criterion and no pass rate.
@@ -485,7 +486,7 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 - The band lists the outcomes waiting for review when there are ten or fewer, and past ten a button shows their cases under the Waiting for review filter.
 - Each list of What is needed shows its first 10 items and its whole count, and past 10 a button opens the section that lists them all.
 - Each table of Since yesterday shows its first 100 rows until the viewer asks for every change, so the outcomes shown are the latest.
-- The printed sheet lists the first 20 Bugs that hold the go-live and counts the rest.
+- The printed sheet lists the first 20 Bugs that do not meet the exit criteria and counts the rest.
 - A blocked point waits on each Bug its latest result links, an open one owned by the Bug's assignee and a Closed one by the point's tester.
 - A blocked point whose latest result links no Bug waits on the first sentence of that result's comment, owned by its tester.
 - A blocked point never waits on its case's links, since they hold the Bugs of earlier rounds.
@@ -508,7 +509,7 @@ A team sets its exit criteria once per plan, and everyone who opens the plan see
 
 | Kind | Met when |
 | --- | --- |
-| `openBugs` | No Bug of the plan at `maxSeverity` or above holds the go-live, nor one with no severity when `noSeverityHolds` is true. |
+| `openBugs` | Every Bug of the plan at `maxSeverity` or above is Closed, and every one with no severity when `noSeverityHolds` is true. |
 | `passRate` | At least `atLeast` percent of the plan's applicable points passed. |
 | `failed` | At most `atMost` points failed. |
 | `blocked` | At most `atMost` points are blocked. |
@@ -679,6 +680,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done 2026-12-15 in commits bc44d77 and 4feee4a, and proved when dev copy 2.4.2 went out under `--entra` with the service principal's token and read back Valid. |
 | 87 | Name the latest sign-off that stands under the verdict, as decision 97 rules, test-first. | Done 2026-12-15 in commit c072d92, and task 88 replaced it before any release. |
 | 88 | Ask each sign-off for Go or No go, and show that decision in place of the page's own verdict, as decisions 98 to 100 rule, for the page, the printed sheet, the report and the workbook. | Done 2026-12-15 in code, and not released: it waits on my word for a version and a dev copy, and on the toolkit for layout 3. |
+| 89 | Say that a Bug does not meet the exit criteria, not that it holds the go-live, as decision 101 rules, on the page, the printed sheet, the report, the workbook and the listing, test-first. | Done 2026-12-16 in code, and not released: it goes out with task 88. |
 
 ## After 1.0.0
 
@@ -1306,3 +1308,4 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | The band names the latest sign-off that stands under the verdict, for task 87, and 950 tests pass. |
 | 2026-12-15 | The sign-off form asks for Go or No go, and the page shows that decision with the exit criteria not met, for task 88, and 963 tests pass. |
 | 2026-12-15 | The criteria entry still says "The plan is a Go when every criterion is met:", because a reader outside this repository may match those words, so changing it waits on me. |
+| 2026-12-16 | No line of the page, the files or the listing's text says a Bug holds the go-live, for task 89, except the caption of a screenshot that still shows it, and 963 tests pass. |

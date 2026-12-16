@@ -240,7 +240,7 @@ describe("the verdict", () => {
     const said = paragraphs(blocks).join("\n")
     expect(said).toContain("A result leaves this count when its comment says who decided it.")
     expect(said).toContain("The page could not read work item 999, which this plan names, so the verdict may leave out a Bug.")
-    expect(said).toContain("1 Bug would hold the go-live and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out.")
+    expect(said).toContain("1 Bug would not meet the exit criteria and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out.")
     expect(records(tableOf(blocks, "ID", "Bug", "Severity", "State"))).toEqual([
       { ID: 206, Bug: item(206, m("Gift card balance rounds down")), Severity: 2, State: V(m("Resolved")) },
     ])
@@ -250,10 +250,10 @@ describe("the verdict", () => {
 })
 
 describe("what is needed", () => {
-  it("lists each Bug that holds the go-live, and says how many points are blocked and wait for a retest", () => {
+  it("lists each Bug that does not meet the exit criteria, and says how many points are blocked and wait for a retest", () => {
     const o = over()
     const blocks = section(report(o), "What is needed")
-    expect(headings(blocks, 2)).toEqual(["Bugs that hold the go-live", "Blocked cases", "Retest queue"])
+    expect(headings(blocks, 2)).toEqual(["Bugs that do not meet the exit criteria", "Blocked cases", "Retest queue"])
     const holding = records(tableOf(blocks, "ID", "Bug", "Severity", "State", "Assigned to", "Target date", "Cases failed or blocked"))
     expect(holding.map(r => r.ID)).toEqual(o.holding.map(r => r.bug.id))
     expect(holding.map(r => r.ID)).toEqual([203, 208, 205, 201])
@@ -307,7 +307,7 @@ describe("the sections", () => {
     expect(found.map(r => r.ID)).toEqual(o.bugs.map(r => r.bug.id))
     expect(found.map(r => r.ID)).toEqual([203, 202, 208, 205, 201, 204])
     expect(paragraphs(under(blocks, 2, "Found by this plan"))[0]).toMatch(/^A test of this plan found each Bug below, and the open ones come first, then those ready for retest, then the Closed ones, each by priority and then by the most cases failed or blocked\. /)
-    expect(found.find(r => r.ID === 201)).toMatchObject({ Bug: item(201, m("Card payment declined for a valid card")), Type: V(m("Bug")), State: V(m("Resolved")), "Go-live": "Holds" })
+    expect(found.find(r => r.ID === 201)).toMatchObject({ Bug: item(201, m("Card payment declined for a valid card")), Type: V(m("Bug")), State: V(m("Resolved")), "Exit criteria": "Not met" })
     expect(found.find(r => r.ID === 208)).toMatchObject({ "Parent ID": { text: "303", url: `${PROJECT}_workitems/edit/303` } })
     expect(records(tableOf(under(blocks, 2, "Under test"), "ID")).map(r => r.ID)).toEqual(o.underTest.map(r => r.bug.id))
     expect(records(tableOf(under(blocks, 2, "Outside the Bug category"), "ID"))).toEqual([
@@ -404,7 +404,7 @@ describe("the sections", () => {
     })
     const said = paragraphs(report(o).blocks)
     for (const words of [
-      "No Bug holds the go-live.", "No case is blocked.", "No case waits for a retest.", "The plan has no suites yet.",
+      "No Bug fails the exit criteria.", "No case is blocked.", "No case waits for a retest.", "The plan has no suites yet.",
       "Analytics could not be read, so the trend is not shown.", "No test of this plan has found a Bug.", "No case tests a Bug that this plan did not find.",
       "No work item is linked to the test plan.", "No point's outcome changed.",
       "Azure DevOps could not say what state each Bug was in yesterday, so Bug changes are not shown.", "No result is recorded yet.",

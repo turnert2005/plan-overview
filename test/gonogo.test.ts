@@ -1,4 +1,4 @@
-// The go/no-go (src/gonogo.ts): which Bugs hold the go-live, each exit criterion met or not, the
+// The go/no-go (src/gonogo.ts): which Bugs do not meet the exit criteria, each exit criterion met or not, the
 // verdict, and the reading of a team's saved settings. Every Bug here is invented.
 
 import { describe, expect, it } from "vitest"
@@ -52,7 +52,7 @@ describe("when a Bug is Closed", () => {
   })
 })
 
-describe("a Bug that holds the go-live", () => {
+describe("a Bug that does not meet the exit criteria", () => {
   const level = (maxSeverity: number, noSeverity = true) => ({ maxSeverity, noSeverity })
 
   it("holds when its severity is at or above the level and it is not Closed", () => {
@@ -98,7 +98,7 @@ describe("the go/no-go", () => {
     const result = goNoGo(DEFAULT_SETTINGS, counts({ passed: 10 }), open)
     expect(result.verdict).toBe("noGo")
     expect(result.criteria).toEqual([
-      { criterion: { kind: "openBugs", maxSeverity: 2, noSeverityHolds: true }, met: false, rule: "Every Bug of severity 1 to 2, or with no severity, is Closed.", actual: "1 Bug holds the go-live." },
+      { criterion: { kind: "openBugs", maxSeverity: 2, noSeverityHolds: true }, met: false, rule: "Every Bug of severity 1 to 2, or with no severity, is Closed.", actual: "1 Bug does not meet the exit criteria." },
       { criterion: { kind: "notRun", atMost: 0 }, met: true, rule: "Every point has run.", actual: "All 10 points have run." },
       { criterion: { kind: "failed", atMost: 0 }, met: true, rule: "No point fails.", actual: "None of the 10 points fails." },
       { criterion: { kind: "blocked", atMost: 0 }, met: true, rule: "No point is blocked.", actual: "None of the 10 points is blocked." },
@@ -125,7 +125,7 @@ describe("the go/no-go", () => {
     const result = goNoGo(DEFAULT_SETTINGS, counts({ failed: 2, blocked: 1 }), [])
     expect(result.verdict).toBe("noGo")
     expect(result.criteria.map(c => [c.rule, c.actual, c.met])).toEqual([
-      ["Every Bug of severity 1 to 2, or with no severity, is Closed.", "No Bug holds the go-live.", true],
+      ["Every Bug of severity 1 to 2, or with no severity, is Closed.", "No Bug fails the exit criteria.", true],
       ["Every point has run.", "All 3 points have run.", true],
       ["No point fails.", "2 points fail.", false],
       ["No point is blocked.", "1 point is blocked.", false],
@@ -137,7 +137,7 @@ describe("the go/no-go", () => {
     const issue = bug(68, null, "To Do", "Proposed")
     const result = goNoGo(DEFAULT_SETTINGS, counts({ passed: 3 }), [issue])
     expect(result.verdict).toBe("noGo")
-    expect(result.criteria[0]).toMatchObject({ met: false, actual: "1 Bug holds the go-live." })
+    expect(result.criteria[0]).toMatchObject({ met: false, actual: "1 Bug does not meet the exit criteria." })
     expect(goNoGo(DEFAULT_SETTINGS, counts({ passed: 3 }), [bug(68, null, "Done", "Completed")]).verdict).toBe("go")
   })
 
@@ -168,7 +168,7 @@ describe("the go/no-go", () => {
   it("is Go when every criterion is met", () => {
     const result = goNoGo(DEFAULT_SETTINGS, counts({ passed: 10 }), [bug(2, 3, "Active", "InProgress")])
     expect(result.verdict).toBe("go")
-    expect(result.criteria[0]).toMatchObject({ met: true, actual: "No Bug holds the go-live." })
+    expect(result.criteria[0]).toMatchObject({ met: true, actual: "No Bug fails the exit criteria." })
   })
 
   it("states each kind of criterion and what the plan shows against it", () => {
@@ -181,7 +181,7 @@ describe("the go/no-go", () => {
       { kind: "notRun", atMost: 0 },
     ]), plan, open)
     expect(result.criteria.map(c => [c.rule, c.actual, c.met])).toEqual([
-      ["Every Bug of severity 1, or with no severity, is Closed.", "No Bug holds the go-live.", true],
+      ["Every Bug of severity 1, or with no severity, is Closed.", "No Bug fails the exit criteria.", true],
       ["At least 60% of the points pass.", "63% of the points pass.", true],
       ["No point fails.", "2 points fail.", false],
       ["At most 1 point is blocked.", "1 point is blocked.", true],
@@ -233,7 +233,7 @@ describe("the go/no-go", () => {
 
   it("counts two Bugs that hold in the plural", () => {
     const two = [bug(1, 1, "Active", "InProgress"), bug(2, 2, "New", "Proposed")]
-    expect(goNoGo(DEFAULT_SETTINGS, counts({}), two).criteria[0].actual).toBe("2 Bugs hold the go-live.")
+    expect(goNoGo(DEFAULT_SETTINGS, counts({}), two).criteria[0].actual).toBe("2 Bugs do not meet the exit criteria.")
   })
 
   it("fails a pass rate when no point applies", () => {
@@ -295,7 +295,7 @@ describe("reading a team's saved settings", () => {
     const issue = bug(68, null, "To Do", "Proposed")
     const result = goNoGo(old, counts({ passed: 3 }), [issue])
     expect(result.verdict).toBe("go")
-    expect(result.criteria[0]).toMatchObject({ met: true, rule: "Every Bug of severity 1 to 2 is Closed.", actual: "No Bug holds the go-live." })
+    expect(result.criteria[0]).toMatchObject({ met: true, rule: "Every Bug of severity 1 to 2 is Closed.", actual: "No Bug fails the exit criteria." })
   })
 
   it("holds an open Bug with no severity under a saved Bug criterion that says so", () => {

@@ -120,8 +120,8 @@ function verdictBlocks(c: Context): Block[] {
   const linked = o.linkedToFailing
   if (linked.length) {
     blocks.push(paragraph(linked.length === 1
-      ? "1 Bug would hold the go-live and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out. Associate it with a failed result to count it."
-      : `${linked.length} Bugs would hold the go-live and are tested by a case that fails, but no result of this plan is associated with them, so the verdict leaves them out. Associate one with a failed result to count it.`))
+      ? "1 Bug would not meet the exit criteria and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out. Associate it with a failed result to count it."
+      : `${linked.length} Bugs would not meet the exit criteria and are tested by a case that fails, but no result of this plan is associated with them, so the verdict leaves them out. Associate one with a failed result to count it.`))
     blocks.push(table(["ID", "Bug", "Severity", "State"], linked.map(b => [b.id, item(c, b.id, b.title), severity(b), verbatim(b.state)])))
   }
   if (g.withheld) return [...blocks, paragraph(g.withheld)]
@@ -143,11 +143,11 @@ function neededBlocks(c: Context): Block[] {
   const blocked = o.blocked.length
   const retest = o.retest.length
   return [
-    heading(2, "Bugs that hold the go-live"),
+    heading(2, "Bugs that do not meet the exit criteria"),
     o.holding.length
       ? table(["ID", "Bug", "Severity", "State", "Assigned to", "Target date", "Cases failed or blocked"], o.holding.map(r =>
         [r.bug.id, item(c, r.bug.id, r.bug.title), severity(r.bug), verbatim(r.bug.state), person(r.bug.assignedTo), target(c, r.bug), r.held]))
-      : paragraph("No Bug holds the go-live."),
+      : paragraph("No Bug fails the exit criteria."),
     heading(2, "Blocked cases"),
     paragraph(blocked === 0 ? "No case is blocked."
       : blocked === 1 ? "1 point is blocked, and the Blocked section says what it waits on."
@@ -203,20 +203,20 @@ function trendBlocks(c: Context): Block[] {
   ]
 }
 
-// A table of Bugs. Those under test have no Go-live column, since none holds, and their cases are the
+// A table of Bugs. Those under test have no Exit criteria column, since none counts, and their cases are the
 // cases linked to them. A column a plan would leave empty, such as Type when every one is a Bug, is left out.
 function bugTable(c: Context, rows: readonly BugRow[], found: boolean): Block {
   const typed = rows.some(r => (r.bug.type || "Bug") !== "Bug")
   const parents = rows.some(r => r.bug.under !== null)
   const columns = [
-    "ID", "Bug", ...(typed ? ["Type"] : []), "Severity", "State", "Assigned to", "Target date", ...(found ? ["Go-live"] : []),
+    "ID", "Bug", ...(typed ? ["Type"] : []), "Severity", "State", "Assigned to", "Target date", ...(found ? ["Exit criteria"] : []),
     found ? "Cases failed or blocked" : "Linked cases failed or blocked", found ? "Case IDs" : "Linked case IDs", ...(parents ? ["Parent ID"] : []),
   ]
   return table(columns, rows.map(r => {
     const b = r.bug
     return [
       b.id, item(c, b.id, b.title), ...(typed ? [b.type ? verbatim(b.type) : "Bug"] : []), severity(b), verbatim(b.state), person(b.assignedTo), target(c, b),
-      ...(found ? [r.holds ? "Holds" : "No"] : []), r.held, caseIds(r.cases),
+      ...(found ? [r.holds ? "Not met" : "Met"] : []), r.held, caseIds(r.cases),
       ...(parents ? [b.under === null ? null : { text: String(b.under), url: c.v.workItemUrl(b.under) }] : []),
     ]
   }))
@@ -232,14 +232,14 @@ function bugsBlocks(c: Context): Block[] {
       : [paragraph("No test of this plan has found a Bug.")]),
     heading(2, "Under test"),
     ...(o.underTest.length
-      ? [paragraph("The cases test or relate to each Bug below, such as a fix delivered as a Bug or a defect found in use. No result of this plan names them. They do not hold the go-live."),
+      ? [paragraph("The cases test or relate to each Bug below, such as a fix delivered as a Bug or a defect found in use. No result of this plan names them. They do not count toward the exit criteria."),
         bugTable(c, o.underTest, false)]
       : [paragraph("No case tests a Bug that this plan did not find.")]),
   ]
   if (o.others.length) {
     blocks.push(
       heading(2, "Outside the Bug category"),
-      paragraph("A result of this plan names each work item below, but its type is not one of the project's Bug types, such as a custom defect type. They do not hold the go-live."),
+      paragraph("A result of this plan names each work item below, but its type is not one of the project's Bug types, such as a custom defect type. They do not count toward the exit criteria."),
       table(["ID", "Work item", "Type", "State", "Assigned to", "Case IDs"], o.others.map(r =>
         [r.item.id, item(c, r.item.id, r.item.title), verbatim(r.item.type), verbatim(r.item.state), person(r.item.assignedTo), caseIds(r.cases)])),
     )

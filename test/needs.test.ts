@@ -54,7 +54,7 @@ describe("the Bugs, ranked by the cases they hold", () => {
     expect(rows[4].cases.map(c => c.caseId)).toEqual([101, 102, 103])
   })
 
-  it("marks which Bugs hold the go-live at the plan's level", () => {
+  it("marks which Bugs do not meet the exit criteria at the plan's level", () => {
     expect(rows.map(r => [r.bug.id, r.holds])).toEqual([[12, true], [11, false], [13, true], [15, true], [14, false]])
     expect(rankBugs(bugs, POINTS, null).every(r => !r.holds)).toBe(true)
     expect(rankBugs(bugs, POINTS, { maxSeverity: 2, noSeverity: false }).find(r => r.bug.id === 15)?.holds).toBe(false)

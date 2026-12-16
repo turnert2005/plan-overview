@@ -1,7 +1,7 @@
 # Test Plan Overview
 
 An Azure DevOps extension that adds a **Test Plan Overview** page to the Test Plans group.
-It shows one test plan at a time: whether it can go live, and what it still needs before it can.
+It shows one test plan at a time: whether it meets its exit criteria, and what it still needs before it does.
 
 ## Status
 
@@ -15,7 +15,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Part | File | What it does |
 |---|---|---|
 | Facts and counts | `src/model.ts` | Sorts outcomes, counts each suite's points and counts each case's runs. |
-| Go/no-go | `src/gonogo.ts` | Finds the Bugs that hold the go-live, checks each exit criterion, counts those not met and reads a team's saved settings. |
+| Go/no-go | `src/gonogo.ts` | Finds the Bugs that do not meet the exit criteria, checks each exit criterion, counts those not met and reads a team's saved settings. |
 | What is needed | `src/needs.ts` | Ranks the Bugs by state, priority and cases held, lists the retest queue and the blocked cases, reads a Bug's cases and what a blocked case waits on from each point's latest result, and gathers each Bug's gap. |
 | Review | `src/review.ts` | Finds and counts the outcomes whose latest result's comment says they wait for review, by outcome. |
 | Reasons | `src/reasons.ts` | Groups the points not run by the reason a tag on each Test Case gives. |
@@ -57,11 +57,11 @@ A viewer who cannot read the plan that holds the latest entry gets the latest en
 An entry edited so that it drops the words "project retest default", or deleted, gives way on other plans to the latest entry the search still finds, while its own plan reads it as first written.
 With nothing saved, the plan needs every Bug it found of severity 1 or 2, or with no severity, to be Closed, every point to have run with none failed or blocked, and no outcome waiting for review.
 A plan whose criteria were saved before 2.0 keeps them as saved.
-A Resolved Bug still holds the go-live until it is Closed.
+A Resolved Bug does not meet the exit criteria until it is Closed.
 The plan found a Bug when one of its test results is associated with it, or when its parent is a work item linked to the plan.
 A Bug that its cases only test or relate to is listed under test, apart.
-When a case that fails tests such a Bug and the Bug would hold the go-live, the band warns of it.
-A work item of another type that a test result names, such as a custom defect type, is listed apart too and does not hold the go-live.
+When a case that fails tests such a Bug and the Bug would not meet the exit criteria, the band warns of it.
+A work item of another type that a test result names, such as a custom defect type, is listed apart too and does not count toward the exit criteria.
 The band names each work item the plan names that the page could not read, since it may hide a Bug.
 
 An outcome waits for review when the comment of its point's latest result says so in one of three sentence forms.

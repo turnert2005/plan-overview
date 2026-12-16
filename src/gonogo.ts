@@ -104,7 +104,8 @@ export function isClosed(bug: Bug): boolean {
 export type Holding = { maxSeverity: number; noSeverity: boolean } | null
 
 // A Bug holds the go-live when it is not Closed and its severity is at or above the level, or it has
-// no severity and the rule holds those, since a Bug nobody rated may be the worst.
+// no severity and the rule holds those, since a Bug nobody rated may be the worst. The page says such a
+// Bug does not meet the exit criteria, since a person may still decide Go.
 export function holdsGoLive(bug: Bug, holding: Holding): boolean {
   if (holding === null || isClosed(bug)) return false
   return bug.severity === null ? holding.noSeverity : bug.severity <= holding.maxSeverity
@@ -147,7 +148,7 @@ function evaluate(criterion: Criterion, counts: Counts, bugs: readonly Bug[], re
         criterion,
         met: holding === 0,
         rule: `Every Bug of severity ${levels}${criterion.noSeverityHolds ? ", or with no severity," : ""} is Closed.`,
-        actual: holding === 0 ? "No Bug holds the go-live." : `${holding} ${holding === 1 ? "Bug holds" : "Bugs hold"} the go-live.`,
+        actual: holding === 0 ? "No Bug fails the exit criteria." : `${holding} ${holding === 1 ? "Bug does" : "Bugs do"} not meet the exit criteria.`,
       }
     }
     case "passRate": {

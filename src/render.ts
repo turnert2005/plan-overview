@@ -466,17 +466,17 @@ export function unreadWords(ids: readonly number[] | undefined, drawId: (id: num
     `${idsWords(ids, drawId)}. They may have been deleted, or your account may not have permission to read them.`
 }
 
-// The Bugs under test that would hold the go-live and that a failing case tests, each drawn by the
+// The Bugs under test that would not meet the exit criteria and that a failing case tests, each drawn by the
 // function given, as two sentences, or nothing when there are none. No result of this plan is
 // associated with them, so the verdict leaves them out.
 function linkedWords(bugs: readonly Bug[], drawId: (id: number) => string): string {
   const ids = bugs.map(b => b.id)
   if (!ids.length) return ""
   if (ids.length === 1) {
-    return `${esc(bugs[0].type || "Bug")} ${drawId(ids[0])} would hold the go-live and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out. ` +
+    return `${esc(bugs[0].type || "Bug")} ${drawId(ids[0])} would not meet the exit criteria and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out. ` +
       "Associate it with a failed result to count it."
   }
-  return `${ids.length} Bugs would hold the go-live and are tested by a case that fails, but no result of this plan is associated with them, so the verdict leaves them out: ` +
+  return `${ids.length} Bugs would not meet the exit criteria and are tested by a case that fails, but no result of this plan is associated with them, so the verdict leaves them out: ` +
     `${idsWords(ids, drawId)}. Associate one with a failed result to count it.`
 }
 
@@ -627,7 +627,7 @@ function needsGroup<T>(d: Draw, title: string, rows: readonly T[], drawItem: (ro
 function needsSection(d: Draw): string {
   const { o } = d
   const body = `<div class="po-needs">` +
-    needsGroup(d, "Bugs that hold the go-live", o.holding, holdingItem, empty("No Bug holds the go-live."), "bugs") +
+    needsGroup(d, "Bugs that do not meet the exit criteria", o.holding, holdingItem, empty("No Bug fails the exit criteria."), "bugs") +
     needsGroup(d, "Blocked cases", o.blocked, blockedItem, empty("No case is blocked."), "blocked") +
     needsGroup(d, "Retest queue", o.retest, retestItem, noRetest(o), "retest") +
     "</div>"
@@ -824,9 +824,9 @@ function caseList(d: Draw, cases: BugRow["cases"]): string {
   return cases.length > 3 ? `<details class="po-more"><summary>${plural(cases.length, "case")}</summary>${list}</details>` : list
 }
 
-// One Bug's row, with the button that opens its gap. The Go-live column is left out of the Bugs under
-// test, since none of them holds.
-function bugRow(d: Draw, r: BugRow, goLive: boolean, earlier: boolean, open: boolean): string {
+// One Bug's row, with the button that opens its gap. The Exit criteria column is left out of the
+// Bugs under test, since none of them counts toward the criteria.
+function bugRow(d: Draw, r: BugRow, counted: boolean, earlier: boolean, open: boolean): string {
   const b = r.bug
   const under = b.under === null ? "" : `<div class="po-under">Under ${link(d.url(b.under), parentWords(d, b.under))}</div>`
   const button = `<div><button type="button" class="po-linkish" data-action="bug-gap" data-bug="${b.id}" aria-expanded="${open}"${open ? ` aria-controls="po-gap-${b.id}"` : ""}>` +
@@ -834,7 +834,7 @@ function bugRow(d: Draw, r: BugRow, goLive: boolean, earlier: boolean, open: boo
   return `<tr><td class="po-bugtitle">${link(d.url(b.id), b.title)} <span class="po-id">${b.id}</span>${under}${button}</td>` +
     `<td class="po-nowrap">${severityWords(b.severity)}</td><td class="po-nowrap">${priorityWords(b.priority)}</td><td>${esc(b.state)}</td><td class="po-nowrap">${b.assignedTo ? esc(b.assignedTo.name) : `<span class="po-muted">No one</span>`}</td>` +
     `<td class="po-nowrap">${b.targetDate ? zonedDayWords(b.targetDate, d.locale, d.v.timeZone) : `<span class="po-muted">No target date</span>`}</td>` +
-    (goLive ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Holds</span></span>` : `<span class="po-muted">No</span>`}</td>` : "") +
+    (counted ? `<td class="po-nowrap">${r.holds ? `<span class="po-holds">${icon(false)}<span>Not met</span></span>` : `<span class="po-muted">Met</span>`}</td>` : "") +
     `${numCell(r.held)}${earlier ? numCell(r.earlierPassing) : ""}<td class="po-bugcases">${caseList(d, r.cases)}</td></tr>`
 }
 
@@ -868,7 +868,7 @@ function gapRow(d: Draw, r: BugRow, span: number): string {
 // rounds have results.
 function bugTable(d: Draw, rows: readonly BugRow[], found: boolean): string {
   const earlier = found && roundsCompared(d.o.rounds)
-  const head = heads("Bug", "Severity", "Priority", "State", "Assigned to", "Target date", ...(found ? ["Go-live"] : [])) +
+  const head = heads("Bug", "Severity", "Priority", "State", "Assigned to", "Target date", ...(found ? ["Exit criteria"] : [])) +
     `<th scope="col" class="po-num">${found ? "Cases failed or blocked" : "Linked cases failed or blocked"}</th>` +
     (earlier ? `<th scope="col" class="po-num">Failed in an earlier round, pass now</th>` : "") + heads(found ? "Cases" : "Linked cases")
   const span = head.match(/<th /g)?.length ?? 1
@@ -885,7 +885,7 @@ function bugsBody(d: Draw): string {
       bugTable(d, o.bugs, true)
     : empty("No test of this plan has found a Bug.")
   const underTest = o.underTest.length
-    ? `<p class="po-intro">Bugs the cases test or relate to, such as a fix delivered as a Bug or a defect found in use. No result of this plan names them. They do not hold the go-live.</p>` +
+    ? `<p class="po-intro">Bugs the cases test or relate to, such as a fix delivered as a Bug or a defect found in use. No result of this plan names them. They do not count toward the exit criteria.</p>` +
       bugTable(d, o.underTest, false)
     : empty("No case tests a Bug that this plan did not find.")
   return `<h3>Found by this plan</h3>${found}<h3>Under test</h3>${underTest}${othersHtml(d)}`
@@ -903,7 +903,7 @@ function othersHtml(d: Draw): string {
   const { o } = d
   if (!o.others.length) return ""
   return `<h3>Outside the Bug category</h3><p class="po-intro">Work items a result of this plan names whose type is not one of the project's Bug types, ` +
-    `such as a custom defect type. They do not hold the go-live.</p>` +
+    `such as a custom defect type. They do not count toward the exit criteria.</p>` +
     table(heads("Work item", "Type", "State", "Assigned to", "Cases"), o.others.map(r => otherRow(d, r)), "po-bugs-table")
 }
 
@@ -1219,8 +1219,8 @@ const badgeHtml = (n: number, words: string, alert = false) =>
 // The Bugs tab counts the Bugs that hold the go-live when any does, since its warning sign says so,
 // and names the open Bugs found beside them.
 function holdingBadgeWords(holding: number, open: number): string {
-  if (holding < open) return `${holding} of the ${open} open Bugs found by this plan ${holding === 1 ? "holds" : "hold"} the go-live.`
-  return holding === 1 ? "The 1 open Bug found by this plan holds the go-live." : `All ${holding} open Bugs found by this plan hold the go-live.`
+  if (holding < open) return `${holding} of the ${open} open Bugs found by this plan ${holding === 1 ? "does" : "do"} not meet the exit criteria.`
+  return holding === 1 ? "The 1 open Bug found by this plan does not meet the exit criteria." : `None of the ${holding} open Bugs found by this plan meets the exit criteria.`
 }
 
 function tabsHtml(d: Draw): string {
@@ -1230,7 +1230,7 @@ function tabsHtml(d: Draw): string {
   const retest = o.retest.length
   const blocked = o.blocked.length
   const badges: Partial<Record<TabId, string>> = {
-    bugs: holding ? badgeHtml(holding, holdingBadgeWords(holding, open), true) : badgeHtml(open, `${plural(open, "open Bug")} found by this plan. None holds the go-live.`),
+    bugs: holding ? badgeHtml(holding, holdingBadgeWords(holding, open), true) : badgeHtml(open, `${plural(open, "open Bug")} found by this plan. None fails the exit criteria.`),
     retest: badgeHtml(retest, `${plural(retest, "point")} ${retest === 1 ? "waits" : "wait"} for a retest.`),
     blocked: badgeHtml(blocked, `${blocked === 1 ? "1 point is" : `${blocked} points are`} blocked.`),
   }
@@ -1268,9 +1268,9 @@ function printHtml(d: Draw): string {
     ? `<ul>${o.holding.slice(0, PRINT_SHOWN).map(r => `<li>${esc(bugName(r.bug))}, ${esc(r.bug.title)}. ${severityWords(r.bug.severity)}, ${priorityWords(r.bug.priority).toLowerCase()}, ${esc(r.bug.state)}.` +
       `${r.bug.under === null ? "" : ` Under ${esc(parentWords(d, r.bug.under))}.`} ${r.bug.assignedTo ? `Assigned to ${esc(r.bug.assignedTo.name)}.` : "Not assigned."}</li>`).join("")}</ul>` +
       (unlisted <= 0 ? ""
-        : unlisted === 1 ? "<p>1 more Bug holds the go-live, and the Bugs section of the page lists it.</p>"
-          : `<p>${unlisted} more Bugs hold the go-live, and the Bugs section of the page lists them.</p>`)
-    : "<p>No Bug holds the go-live.</p>"
+        : unlisted === 1 ? "<p>1 more Bug does not meet the exit criteria, and the Bugs section of the page lists it.</p>"
+          : `<p>${unlisted} more Bugs do not meet the exit criteria, and the Bugs section of the page lists them.</p>`)
+    : "<p>No Bug fails the exit criteria.</p>"
   // The sheet lists the sign-offs that stand and counts the rest, which the page lists.
   const standing = o.facts.signoffs.filter(stands)
   const gone = o.facts.signoffs.length - standing.length
@@ -1286,7 +1286,7 @@ function printHtml(d: Draw): string {
     `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(whereWords(plan.id, v))}</p><p>${esc(metaWords(plan, v.today, locale, v.timeZone))}</p><p>Printed ${zonedDayWords(v.today, locale, v.timeZone)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
     `<h2>${verdictLine(o, v)}</h2>${decided ? `<p>${esc(decided)}</p>` : ""}${criteria}${unread ? `<p>${unread}</p>` : ""}${linked ? `<p>${linked}</p>` : ""}` +
     `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}${uncountedHtml(o)}` +
-    `<h2>Bugs that hold the go-live</h2>${holding}` +
+    `<h2>Bugs that do not meet the exit criteria</h2>${holding}` +
     `<h2>Sign-offs recorded</h2>${signoffs}` +
     `<h2>Signatures</h2><table class="po-table po-sign"><thead><tr>${heads("Name", "Role", "Go or No go", "Signature", "Date")}</tr></thead><tbody>${lines}</tbody></table></div>`
 }

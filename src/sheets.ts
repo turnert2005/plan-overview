@@ -153,24 +153,25 @@ function cases(c: Context): Sheet {
 }
 
 // The Bugs the plan found, then those under test, then the work items outside the Bug category, each
-// group in the page's order. Only a Bug the plan found can hold the go-live.
+// group in the page's order. Only a Bug the plan found counts toward the exit
+// criteria, so the others read Not counted.
 function bugs(c: Context): Sheet {
   const { o } = c
   const caseList = (list: BugRow["cases"]) => list.map(k => `Case ${k.caseId}`).join(", ") || null
   const parent = (id: number | null): Cell => (id === null ? null : { number: id, url: c.v.workItemUrl(id) })
-  const bugRow = (group: string, r: BugRow, holds: boolean): Cell[] => {
+  const bugRow = (group: string, r: BugRow, criteria: string): Cell[] => {
     const b = r.bug
-    return [group, b.id, b.type || "Bug", item(c, b.id, b.title), b.severity, b.state, name(b.assignedTo), day(b.targetDate), holds ? "Holds" : "No", r.held, parent(b.under), caseList(r.cases)]
+    return [group, b.id, b.type || "Bug", item(c, b.id, b.title), b.severity, b.state, name(b.assignedTo), day(b.targetDate), criteria, r.held, parent(b.under), caseList(r.cases)]
   }
   return {
     name: "Bugs",
-    columns: columns("Group", "ID", "Type", "Title", "Severity", "State", "Assigned to", "Target date", "Go-live", "Cases failed or blocked", "Parent ID", "Cases"),
+    columns: columns("Group", "ID", "Type", "Title", "Severity", "State", "Assigned to", "Target date", "Exit criteria", "Cases failed or blocked", "Parent ID", "Cases"),
     rows: [
-      ...o.bugs.map(r => bugRow("Found by this plan", r, r.holds)),
-      ...o.underTest.map(r => bugRow("Under test", r, false)),
+      ...o.bugs.map(r => bugRow("Found by this plan", r, r.holds ? "Not met" : "Met")),
+      ...o.underTest.map(r => bugRow("Under test", r, "Not counted")),
       ...o.others.map(r => {
         const t = r.item
-        return ["Outside the Bug category", t.id, t.type, item(c, t.id, t.title), null, t.state, name(t.assignedTo), null, "No", null, null, caseList(r.cases)]
+        return ["Outside the Bug category", t.id, t.type, item(c, t.id, t.title), null, t.state, name(t.assignedTo), null, "Not counted", null, null, caseList(r.cases)]
       }),
     ],
   }

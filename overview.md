@@ -1,7 +1,7 @@
 # Test Plan Overview
 
 A test plan's Progress report says how many points passed.
-It does not say whether the plan can go live, or what it still needs before it can.
+It does not say whether the plan meets its exit criteria, or what it still needs before it does.
 Test Plan Overview adds a **Test Plan Overview** page to the Test Plans group that answers both for one plan at a time.
 It runs on Azure DevOps Services only, not on Azure DevOps Server.
 
@@ -22,7 +22,7 @@ A sentence that denies or clears review marks nothing.
 It lists those cases when there are ten or fewer, and past ten a button shows them in the list of cases under a filter of their own.
 When a comment uses the phrase in a form that does not count, the band says how many do, so you can read them.
 Under it each exit criterion shows its result, the unmet ones first, each linked to its cause.
-Then a **What is needed** band lists the Bugs that hold the go-live, the blocked cases and the retest queue, each with its owner.
+Then a **What is needed** band lists the Bugs that do not meet the exit criteria, the blocked cases and the retest queue, each with its owner.
 Each list shows its first 10 and its count, with a button to the section that has the rest.
 
 - **Outcomes**, such as "9 of 10 applicable points pass (90%)", for the plan and for each suite, the suites with the most failed points first, and the points not run grouped by their reason.
@@ -35,7 +35,7 @@ Each list shows its first 10 and its count, with a button to the section that ha
 - **Linked work items**, the work items linked to the plan, of any type, with how many of each.
 - **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours, 100 rows to a table until you ask for every change.
 - **Builds and configurations**, when a plan has more than one build or configuration, each point's latest outcome in each build and on each configuration, where a roll-up run that records results again for a sign-off does not count them twice.
-- **Sign-off**, who signed off, when, whether they decided Go or No go, with how many exit criteria not met, on what counts, with how many outcomes waiting for review and whether each still stands, with a sheet to print that names the plan's id, project and organization, lists the sign-offs that stand and up to 20 Bugs that hold the go-live, counting the rest.
+- **Sign-off**, who signed off, when, whether they decided Go or No go, with how many exit criteria not met, on what counts, with how many outcomes waiting for review and whether each still stands, with a sheet to print that names the plan's id, project and organization, lists the sign-offs that stand and up to 20 Bugs that do not meet the exit criteria, counting the rest.
 - **About this plan**, the plan's description with its headings, lists, tables and links, collapsed.
 
 ![The two rounds of a sample plan with their cases run, passed and failed, and each case's outcome in each round, with one failed case fixed](images/screenshot-rounds-dark.png)
@@ -64,7 +64,7 @@ The line beside **Refresh** says when the plan was read.
 Refresh keeps the page on screen, where it was, while it reads the plan again.
 
 Select **Tabs** for a Summary tab with the headline and what is needed, and one tab per section.
-The Bugs tab counts the Bugs that hold the go-live, with a warning sign, and counts the open Bugs found when none holds.
+The Bugs tab counts the Bugs that do not meet the exit criteria, with a warning sign, and counts the open Bugs found when there are none.
 The page remembers each viewer's choice of view.
 The link keeps the plan and the tab, so a shared link opens the same plan on the same tab.
 Back and forward in the browser step through the tabs a viewer picked.
@@ -88,7 +88,7 @@ Each file is named for the plan and the day the page read it, as `test-plan-41-r
 
 ## Set the exit criteria
 
-Select **Exit criteria** to set what the plan needs to go live.
+Select **Exit criteria** to set what the plan must meet.
 Everyone who opens the plan sees the same criteria.
 
 - Every Bug of severity 1 to N, or with no severity, is Closed.
@@ -104,17 +104,17 @@ So a plan that has not been tested never reads Go, and neither does a plan with 
 A point left out by decision, marked Not applicable in Azure DevOps, counts toward no criterion and no pass rate.
 An Inconclusive, Timeout, Aborted, Error or Warning result counts as failed, and the retest queue, the outcomes waiting for review and Since yesterday show it by its own name.
 The pass rate counts each point not run, so it can differ from the Progress report in Test Plans, which counts only the points that ran, and the page says so under the bar.
-A Resolved Bug still holds the go-live until it is Closed.
-An Issue in a Basic project has no severity, so an open Issue holds it too.
-A plan whose criteria were saved before 2.0 keeps them as saved, so its Bug criterion holds only a Bug with a severity.
+A Resolved Bug does not meet the exit criteria until it is Closed.
+An Issue in a Basic project has no severity, so an open Issue does not meet them either.
+A plan whose criteria were saved before 2.0 keeps them as saved, so its Bug criterion counts only a Bug with a severity.
 A Bug is a work item whose type is in the project's Bug category.
 The page names each by its own type, so an Issue in a Basic project reads as Issue 68.
 It counts as Closed when its state is in the Completed or Removed category of its type.
 A Bug from another project takes the category its own project gives its state.
-A Bug holds the go-live only when a test result of this plan is associated with it, or when its parent is a work item linked to the plan.
-A Bug that the cases test or relate to, such as a fix delivered as a Bug or a defect found in production, is listed under test and does not hold it.
-When a case that fails tests such a Bug and the Bug would hold the go-live, the verdict band warns of it.
-The Bugs section also lists any other work item a test result names, such as a custom defect type, which does not hold it either.
+A Bug counts toward the exit criteria only when a test result of this plan is associated with it, or when its parent is a work item linked to the plan.
+A Bug that the cases test or relate to, such as a fix delivered as a Bug or a defect found in production, is listed under test and does not count toward them.
+When a case that fails tests such a Bug and the Bug would not meet the exit criteria, the verdict band warns of it.
+The Bugs section also lists any other work item a test result names, such as a custom defect type, which does not count toward them either.
 The Bug state that puts a case in the retest queue is a setting, chosen from the states of the project's Bug types.
 By default it is their state in the Resolved category, and a Scrum or Basic project, which has none, sets one in the exit criteria.
 When the setting names no state the project has, the retest queue says why it stays empty.

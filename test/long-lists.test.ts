@@ -72,7 +72,7 @@ describe("the long lists of a large plan", () => {
   it(`shows the first ${NEEDS_SHOWN} of each list in the band, counts them all, and opens the section with the rest`, () => {
     const html = band(draw())
     const lists: [string, string, number][] = [
-      ["Bugs that hold the go-live", "bugs", o.holding.length],
+      ["Bugs that do not meet the exit criteria", "bugs", o.holding.length],
       ["Blocked cases", "blocked", o.blocked.length],
       ["Retest queue", "retest", o.retest.length],
     ]
@@ -117,9 +117,9 @@ describe("the long lists of a large plan", () => {
     expect(all).not.toContain("since-all")
   })
 
-  it(`prints the first ${PRINT_SHOWN} Bugs that hold the go-live and says how many more do`, () => {
-    const list = between(draw(), "<h2>Bugs that hold the go-live</h2>", "<h2>Sign-offs recorded</h2>")
+  it(`prints the first ${PRINT_SHOWN} Bugs that do not meet the exit criteria and says how many more do`, () => {
+    const list = between(draw(), "<h2>Bugs that do not meet the exit criteria</h2>", "<h2>Sign-offs recorded</h2>")
     expect(count(list, /<li>/g)).toBe(PRINT_SHOWN)
-    expect(list).toContain(`<p>${o.holding.length - PRINT_SHOWN} more Bugs hold the go-live, and the Bugs section of the page lists them.</p>`)
+    expect(list).toContain(`<p>${o.holding.length - PRINT_SHOWN} more Bugs do not meet the exit criteria, and the Bugs section of the page lists them.</p>`)
   })
 })

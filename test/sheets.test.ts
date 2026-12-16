@@ -68,7 +68,7 @@ describe("the layout", () => {
       "Summary": ["Field", "Value", "Rule", "What the plan shows"],
       "Suites": ["Suite ID", "Suite", "Depth", "Requirement", ...counts, "Points", "Pass rate"],
       "Cases": ["Case ID", "Case", "Suite ID", "Suite", "Worst outcome", ...counts, "Runs passed", "Runs counted", "Run pass rate"],
-      "Bugs": ["Group", "ID", "Type", "Title", "Severity", "State", "Assigned to", "Target date", "Go-live", "Cases failed or blocked", "Parent ID", "Cases"],
+      "Bugs": ["Group", "ID", "Type", "Title", "Severity", "State", "Assigned to", "Target date", "Exit criteria", "Cases failed or blocked", "Parent ID", "Cases"],
       "Retest queue": ["Case ID", "Case", "Configuration", "Outcome", "Bugs", "Tester"],
       "Blocked": ["Point ID", "Case ID", "Case", "Configuration", "Waits on", "Work item ID", "Title or note", "Owner"],
       "Linked work items": ["ID", "Type", "Title", "State", "Assigned to"],
@@ -245,13 +245,13 @@ describe("the lists", () => {
     ])
     expect(rows.map(r => r.ID)).toEqual([...o.bugs, ...o.underTest].map(r => r.bug.id).concat(401))
     const card = rows.find(r => r.ID === 201)!
-    expect(card).toMatchObject({ Type: "Bug", Title: item(201, "Card payment declined for a valid card"), Severity: 2, State: "Resolved", "Assigned to": "Developer A", "Target date": { day: "2026-12-08" }, "Go-live": "Holds" })
+    expect(card).toMatchObject({ Type: "Bug", Title: item(201, "Card payment declined for a valid card"), Severity: 2, State: "Resolved", "Assigned to": "Developer A", "Target date": { day: "2026-12-08" }, "Exit criteria": "Not met" })
     expect(card.Cases).toBe("Case 103, Case 109")
-    expect(rows.find(r => r.ID === 204)).toMatchObject({ "Go-live": "No", "Target date": null })
+    expect(rows.find(r => r.ID === 204)).toMatchObject({ "Exit criteria": "Met", "Target date": null })
     expect(rows.find(r => r.ID === 205)).toMatchObject({ Severity: null, "Assigned to": null })
     expect(rows.find(r => r.ID === 208)).toMatchObject({ "Parent ID": { number: 303, url: item(303, "").url } })
-    expect(rows.filter(r => r.Group === "Under test").every(r => r["Go-live"] === "No")).toBe(true)
-    expect(rows[rows.length - 1]).toMatchObject({ Type: "Defect", Title: item(401, "Coupon field accepts letters"), State: "Open", "Go-live": "No", Cases: null })
+    expect(rows.filter(r => r.Group === "Under test").every(r => r["Exit criteria"] === "Not counted")).toBe(true)
+    expect(rows[rows.length - 1]).toMatchObject({ Type: "Defect", Title: item(401, "Coupon field accepts letters"), State: "Open", "Exit criteria": "Not counted", Cases: null })
   })
 
   it("gives each point that waits for a retest, with its Bugs by type and id", () => {
