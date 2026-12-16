@@ -1305,6 +1305,11 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | With no other flag, `--check` read dev copy 2.4.2 from the Marketplace, `--pat --check` read it too, and nothing was published. |
 | 2026-12-15 | The six sandbox changes of task 84's live check stay in place, so plan 45 still shows the 2.4.0 orders, reasons and gap for a recheck or a new screenshot. |
 | 2026-12-15 | The listing's screenshots were all taken before 2.4.0, so none shows its orders, the reasons not run or the gap, and whether to retake them from a dev copy waits on my word. |
+| 2026-12-15 | I ruled that the 2.4.0 listing screenshots come from dev copy 2.4.2, the same code as the public 2.4.0, with the Summary and the Bugs from plan 22 for its sample data. |
+| 2026-12-15 | On my word the sandbox took five changes for them: the Acceptance Criteria field on the Bug type of project sandbox's process, `Not run:` tags on cases 16 and 11, and priority 1 and two lines of criteria on Bug 21. |
+| 2026-12-15 | The five listing screenshots were retaken in a throwaway window at a 1,180 px frame in the dark theme, with the view's save blocked, and the criteria screenshot came out unchanged. |
+| 2026-12-15 | The changes to plan 22 stay in place, since the listing's Summary and Bugs show them. |
+| 2026-12-15 | A reason that starts with a name, such as Edge, loses its capital inside the Summary's sentence, so case 11's tag reads `Not run: Waiting on the Edge test machine`. |
 | 2026-12-15 | The band names the latest sign-off that stands under the verdict, for task 87, and 950 tests pass. |
 | 2026-12-15 | The sign-off form asks for Go or No go, and the page shows that decision with the exit criteria not met, for task 88, and 963 tests pass. |
 | 2026-12-15 | The criteria entry still says "The plan is a Go when every criterion is met:", because a reader outside this repository may match those words, so changing it waits on me. |
