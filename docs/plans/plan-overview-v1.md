@@ -569,7 +569,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | `test` | Runs the Vitest tests. |
 | `preview` | Builds, then screenshots the preview in light and dark, in both views. |
 | `package` | Checks, tests and builds, then writes a .vsix to `out/`. |
-| `publish:dev` | Checks, tests and builds, then publishes through tfx with the PAT from `.env`, or under `--entra` with a Microsoft Entra token from Azure CLI. |
+| `publish:dev` | Checks, tests and builds, then publishes through tfx with a Microsoft Entra token from Azure CLI, or under `--pat` with the PAT from `.env`. |
 
 ## Hard rules
 
@@ -1292,3 +1292,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | On my word public 2.4.0 was published under `--entra` with the service principal's token, so no personal token took part, and the listing read back Valid at version 2.4.0. |
 | 2026-12-15 | Checkpoint 4 passed, because the package on the Marketplace and the hub.js it serves both match the clean build at bad3c5e. |
 | 2026-12-15 | On my word the tag v2.4.0 was pushed at bad3c5e, and GitHub then held only main and the tags v2.1.0, v2.3.0 and v2.4.0. |
+| 2026-12-15 | On my word the publish script takes the service principal's token from Azure CLI by default and the personal token only under `--pat`, in commit 78737bd. |
+| 2026-12-15 | With no other flag, `--check` read dev copy 2.4.2 from the Marketplace, `--pat --check` read it too, and nothing was published. |
