@@ -1,5 +1,6 @@
-// The go/no-go: which Bugs hold the go-live, each exit criterion met or not, the verdict, and the
-// reading of the settings a team saves per plan. Pure: no SDK, no DOM, no clock.
+// The exit criteria: which Bugs hold the go-live, each criterion met or not, whether the plan meets them
+// all, and the reading of the settings a team saves per plan. Whether the release goes ahead is a
+// person's decision, which src/signoff.ts reads. Pure: no SDK, no DOM, no clock.
 
 import { passPercent, type Bug, type Counts } from "./model"
 import type { Waiting } from "./review"
@@ -33,6 +34,8 @@ export interface CriterionResult {
 }
 
 export interface GoNoGo {
+  // Whether the plan meets its exit criteria: "go" when it meets every one. The page never shows this as
+  // Go or No go, since those words are a person's decision.
   verdict: "go" | "noGo"
   criteria: CriterionResult[]
   // Why the plan cannot be Go whatever its criteria say, because no point of it applies; or null.
@@ -42,8 +45,20 @@ export interface GoNoGo {
   withheld?: string
 }
 
-// The rule every plan must meet before its own criteria can make it Go.
-export const UNTESTED_RULE = "A plan is Go only when it has a point that applies."
+// The rule every plan must meet before its own criteria count as met.
+export const UNTESTED_RULE = "A plan meets its exit criteria only when it has a point that applies."
+
+// How many exit criteria a plan does not meet, of how many. The rule that a point applies counts as one
+// more when the plan breaks it, since the page then lists it with the others.
+export interface CriteriaCount {
+  unmet: number
+  of: number
+}
+
+export function criteriaCount(g: GoNoGo): CriteriaCount {
+  const untested = g.untested ? 1 : 0
+  return { unmet: g.criteria.filter(c => !c.met).length + untested, of: g.criteria.length + untested }
+}
 
 // Why a plan with no point that applies cannot be Go, or null when a point applies.
 function untestedWords(counts: Counts): string | null {

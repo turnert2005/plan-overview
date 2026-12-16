@@ -4,12 +4,12 @@
 // sign-offs. Extension storage decides nothing: a stored document that no entry backs is named as not
 // on the record. Pure: no SDK, no DOM, no clock.
 
-import { DEFAULT_SETTINGS, readCriterion, readPlanSettings, ruleWords, type Criterion, type PlanSettings } from "./gonogo"
+import { DEFAULT_SETTINGS, readCriterion, readPlanSettings, ruleWords, type CriteriaCount, type Criterion, type PlanSettings } from "./gonogo"
 import { passPercent, type Counts } from "./model"
 import { reviewWords, type Waiting } from "./review"
 import { realDay, type RoundDates, type RoundWindow } from "./rounds"
-import { readSignoffs, type EntryChange, type Signoff, type Standing } from "./signoff"
-import { countsWords, passWords } from "./words"
+import { readSignoffs, type Decision, type EntryChange, type Signoff, type Standing } from "./signoff"
+import { countsWords, criteriaWords, DECISION_WORDS, passWords } from "./words"
 
 // One comment in the Discussion of the plan's work item, as first written.
 export interface RecordEntry {
@@ -28,7 +28,12 @@ export interface RecordEntry {
 
 // What a sign-off entry says. The name is the one typed in it, which the page does not trust.
 export interface SignoffEntry {
+  // Whether the plan met its exit criteria then.
   verdict: Signoff["verdict"]
+  // What the person decided and the criteria not met then, or left out of an entry made before the page
+  // asked for a decision.
+  decision?: Decision
+  criteria?: CriteriaCount
   typedName: string
   role: string
   counts: Counts
@@ -158,7 +163,20 @@ function reviewOf(text: string): Waiting | null {
   return w.waiting > 0 && w.waiting <= w.of && w.waiting === w.passed + w.failed + w.blocked && (text === now || text === then) ? w : null
 }
 
-// What a sign-off entry says, or null when it is not one or the page cannot read it.
+const DECISION = /^Decision: (?:Go|No go), with (?:(\d+) of (\d+) exit criteri(?:a|on) not met|(?:all|the) (\d+) exit criteri(?:a|on) met)\.$/
+
+// The criteria not met that a decision line gives, only when the page words it the same way and it
+// repeats the decision the entry opens with.
+function criteriaOf(text: string, decision: Decision): CriteriaCount | null {
+  const m = DECISION.exec(text)
+  if (!m) return null
+  const c: CriteriaCount = m[3] === undefined ? { unmet: Number(m[1]), of: Number(m[2]) } : { unmet: 0, of: Number(m[3]) }
+  return c.unmet <= c.of && text === `Decision: ${DECISION_WORDS[decision]}, with ${criteriaWords(c)}.` ? c : null
+}
+
+// What a sign-off entry says, or null when it is not one or the page cannot read it. The opening of an
+// entry with a decision line is what the person decided, and that of one without is the page's own
+// verdict on the criteria, which is no decision.
 export function readSignoffEntry(blocks: readonly string[]): SignoffEntry | null {
   const opening = SIGNOFF_OPENING.exec(blocks[0] ?? "")
   const signer = /^(.+?) signed off as (.+)\.$/s.exec(blocks[1] ?? "")
@@ -173,12 +191,15 @@ export function readSignoffEntry(blocks: readonly string[]): SignoffEntry | null
   if (blocks[2] !== line && blocks[2] !== line.replace("(<1%)", "(0%)")) return null
 
   const rest = blocks.slice(3)
+  const opened: Decision = opening[1] === "Go" ? "go" : "noGo"
+  const criteria = rest.length ? criteriaOf(rest[0], opened) : null
+  if (criteria) rest.shift()
   const review = rest.length ? reviewOf(rest[0]) : null
   if (review) rest.shift()
   const note = rest.length && rest[0].startsWith("Note: ") ? rest.shift()!.slice("Note: ".length) : ""
   if (rest.length) return null
   return {
-    verdict: opening[1] === "Go" ? "go" : "noGo", typedName: signer[1], role: signer[2], counts, passPercent: percent,
+    verdict: criteria ? (criteria.unmet === 0 ? "go" : "noGo") : opened, ...(criteria ? { decision: opened, criteria } : {}), typedName: signer[1], role: signer[2], counts, passPercent: percent,
     ...(review ? { review } : {}), note,
   }
 }
@@ -284,7 +305,8 @@ export function readRecord(entries: readonly RecordEntry[], defaults: PlanSettin
       for (const earlier of standingOf(signoffs, e.byId)) earlier.replaced = { id: e.id, at: e.at }
       const review = reviewAt(s, e.at)
       signoffs.push({
-        name: e.by, role: s.role, at: e.at, verdict: s.verdict, counts: s.counts, passPercent: s.passPercent,
+        name: e.by, role: s.role, at: e.at, verdict: s.verdict, ...(s.decision && s.criteria ? { decision: s.decision, criteria: s.criteria } : {}),
+        counts: s.counts, passPercent: s.passPercent,
         ...(review ? { review } : {}), note: s.note, id: e.id, typedName: s.typedName,
         byId: e.byId, ...(e.byLogin ? { byLogin: e.byLogin } : {}), ...(e.changed ? { changed: e.changed } : {}),
       })

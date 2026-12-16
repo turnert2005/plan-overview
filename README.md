@@ -15,14 +15,14 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 | Part | File | What it does |
 |---|---|---|
 | Facts and counts | `src/model.ts` | Sorts outcomes, counts each suite's points and counts each case's runs. |
-| Go/no-go | `src/gonogo.ts` | Finds the Bugs that hold the go-live, checks each exit criterion and reads a team's saved settings. |
+| Go/no-go | `src/gonogo.ts` | Finds the Bugs that hold the go-live, checks each exit criterion, counts those not met and reads a team's saved settings. |
 | What is needed | `src/needs.ts` | Ranks the Bugs by state, priority and cases held, lists the retest queue and the blocked cases, reads a Bug's cases and what a blocked case waits on from each point's latest result, and gathers each Bug's gap. |
 | Review | `src/review.ts` | Finds and counts the outcomes whose latest result's comment says they wait for review, by outcome. |
 | Reasons | `src/reasons.ts` | Groups the points not run by the reason a tag on each Test Case gives. |
 | Trend | `src/trend.ts` | Reads the Analytics trend and forecasts the points that pass by the end date. |
 | Rounds | `src/rounds.ts` | Puts runs in rounds by name or by the owner's round dates, compares each case round to round and counts each case's runs by round. |
 | Changes | `src/changes.ts` | Finds what changed since yesterday and counts each point's latest outcome by build and by configuration. |
-| Sign-off | `src/signoff.ts` | Makes sign-offs, each with the outcomes waiting for review when it was made. |
+| Sign-off | `src/signoff.ts` | Makes sign-offs, each with its Go or No go, the exit criteria not met and the outcomes waiting for review when it was made, and works out what the people who signed off decided. |
 | Entries | `src/audit.ts` | Writes the entries the page adds to the Discussion of the plan's work item. |
 | Record | `src/record.ts` | Reads the criteria, sign-offs and round dates back from those entries, and names any stored document they do not back. |
 | Retest default | `src/retestDefault.ts` | Finds the latest entry that set the project's retest default, and applies it to a plan with no exit criteria of its own. |
@@ -103,7 +103,7 @@ npm run package    # tests, build, then a .vsix in out/
 npm run plan-check -- https://dev.azure.com/<organization> <project> <plan id>
 ```
 
-`npm run plan-check` reads one or more plans by REST, with GET requests only, and prints what the page counts for each: the Bugs found and under test, the work items outside the Bug category, those it could not read, the Bugs under test that a failing case tests, the go/no-go, the runs it sets aside as roll-ups and the Builds table.
+`npm run plan-check` reads one or more plans by REST, with GET requests only, and prints what the page counts for each: the Bugs found and under test, the work items outside the Bug category, those it could not read, the Bugs under test that a failing case tests, whether the plan meets its exit criteria, the runs it sets aside as roll-ups and the Builds table.
 It prints ids and counts, never titles or names.
 It reads a bearer token from `ADO_TOKEN`, or a personal access token from `ADO_PAT`, with read access to test plans and work items.
 

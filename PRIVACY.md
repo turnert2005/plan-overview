@@ -21,7 +21,7 @@ The publisher runs no server, and no data from the extension reaches the publish
 ## What it stores
 
 - It adds an entry to the Discussion of the plan's work item each time you sign off, withdraw a sign-off, change the exit criteria, set the plan's round dates or change the project's retest default.
-- A sign-off entry holds your name, the role and note you give, the verdict, the counts it signed off on and how many outcomes waited for review.
+- A sign-off entry holds your name, the role and note you give, your decision of Go or No go, how many exit criteria were not met, the counts it signed off on and how many outcomes waited for review.
 - A withdrawal entry holds your name and the reason you give.
 - An exit criteria entry holds the criteria and the Bug state that puts a case in the retest queue.
 - A retest default entry holds the Bug state that puts a case in the retest queue for each plan of the project with no exit criteria of its own.

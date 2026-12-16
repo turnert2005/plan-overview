@@ -323,6 +323,11 @@ button[aria-disabled="true"] {
   border-left-color: var(--po-passed);
 }
 
+/* A Go with exit criteria not met, in the amber of a warning. */
+.po-band.po-excepted {
+  border-left-color: var(--po-warn);
+}
+
 .po-band.po-closed,
 .po-band.po-withheld {
   border-left-color: var(--po-notrun);
@@ -343,6 +348,11 @@ button[aria-disabled="true"] {
   font-size: var(--po-type-big);
   font-weight: 600;
   line-height: 1.2;
+}
+
+/* A long headline wraps beside its icon, not under it: the icon's 28 pixels and the gap of 10. */
+.po-verdict > .po-icon + span {
+  max-width: calc(100% - 38px);
 }
 
 .po-icon {
@@ -387,7 +397,7 @@ button[aria-disabled="true"] {
   white-space: nowrap;
 }
 
-/* Who signed off, under the verdict, in the text color so it reads before the plan's dates. */
+/* Who decided, under the headline, in the text color so it reads before the plan's dates. */
 .po-signed {
   margin: 0 0 6px;
 }
@@ -1079,6 +1089,32 @@ button[aria-disabled="true"] {
 .po-field > span {
   font-size: var(--po-type);
   font-weight: 600;
+}
+
+/* The two decisions of a sign-off, one to a line. */
+.po-choice {
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.po-choice legend {
+  padding: 0;
+  font-size: var(--po-type);
+  font-weight: 600;
+}
+
+.po-choice label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.po-choice input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
 }
 
 .po-rows {

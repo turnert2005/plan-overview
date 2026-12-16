@@ -6,8 +6,8 @@
 import { ruleWords, type PlanSettings } from "./gonogo"
 import { reviewWords } from "./review"
 import type { RoundDates } from "./rounds"
-import type { Signoff, Withdrawal } from "./signoff"
-import { countsWords, escapeHtml as esc, passWords } from "./words"
+import type { DecidedSignoff, Withdrawal } from "./signoff"
+import { countsWords, criteriaWords, DECISION_WORDS, escapeHtml as esc, passWords } from "./words"
 
 // The numbers of the REST client's Operation.Add, which the service took live in place of "add", and
 // Operation.Test.
@@ -17,12 +17,17 @@ const PATCH_TEST = 5
 // Text a person typed, safe in HTML, with each line break kept.
 const typed = (text: string) => esc(text).replace(/\r?\n/g, "<br>")
 
-export function signoffEntry(s: Signoff): string {
+// The entry for a sign-off. It opens with what the person decided, in the words every version has
+// opened with, so a reader that looks for "Test Plan Overview sign-off: Go." finds a decision to go
+// ahead. Before the page asked for a decision the opening gave its own verdict on the criteria, so the
+// line that opens "Decision:" marks an entry whose opening is the person's.
+export function signoffEntry(s: DecidedSignoff): string {
   const note = s.note ? `<p>Note: ${typed(s.note)}</p>` : ""
   const review = s.review ? reviewWords(s.review) : ""
-  return `<p><b>Test Plan Overview sign-off: ${s.verdict === "go" ? "Go" : "No go"}.</b></p>` +
+  return `<p><b>Test Plan Overview sign-off: ${DECISION_WORDS[s.decision]}.</b></p>` +
     `<p>${typed(s.name)} signed off as ${typed(s.role)}.</p>` +
     `<p>${passWords(s.counts, s.passPercent)} Points: ${countsWords(s.counts)}.</p>` +
+    `<p>Decision: ${DECISION_WORDS[s.decision]}, with ${criteriaWords(s.criteria)}.</p>` +
     (review ? `<p>${review}</p>` : "") +
     note
 }

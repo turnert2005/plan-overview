@@ -6,20 +6,22 @@ import { describe, expect, it } from "vitest"
 import { criteriaEntry, historyPatch, retestDefaultEntry, roundDatesEntry, signoffEntry, withdrawalEntry } from "../src/audit"
 import { DEFAULT_SETTINGS, type PlanSettings } from "../src/gonogo"
 import type { Counts } from "../src/model"
-import type { Signoff } from "../src/signoff"
+import type { DecidedSignoff } from "../src/signoff"
 
 const COUNTS: Counts = { passed: 9, failed: 1, blocked: 0, notRun: 0, notApplicable: 0, total: 10 }
 
-const SIGNOFF: Signoff = {
+const SIGNOFF: DecidedSignoff = {
   name: "Reviewer A", role: "Test lead", at: "2026-12-04T16:00:00.000Z", verdict: "go", counts: COUNTS, passPercent: 90, note: "Ship after the fix.",
+  decision: "go", criteria: { unmet: 2, of: 5 },
 }
 
 describe("the entry for a sign-off", () => {
-  it("names the verdict, the signer and role, the counts and the note", () => {
+  it("names the decision, the signer and role, the counts, the exit criteria not met and the note", () => {
     expect(signoffEntry(SIGNOFF)).toBe(
       "<p><b>Test Plan Overview sign-off: Go.</b></p>" +
       "<p>Reviewer A signed off as Test lead.</p>" +
       "<p>9 of 10 applicable points pass (90%). Points: 9 passed, 1 failed, 0 blocked, 0 not run.</p>" +
+      "<p>Decision: Go, with 2 of 5 exit criteria not met.</p>" +
       "<p>Note: Ship after the fix.</p>",
     )
   })
@@ -27,6 +29,7 @@ describe("the entry for a sign-off", () => {
   it("says how many outcomes were waiting for review, only when some were", () => {
     expect(signoffEntry({ ...SIGNOFF, review: { waiting: 1, of: 10, passed: 0, failed: 1, blocked: 0 } })).toContain(
       "<p>9 of 10 applicable points pass (90%). Points: 9 passed, 1 failed, 0 blocked, 0 not run.</p>" +
+      "<p>Decision: Go, with 2 of 5 exit criteria not met.</p>" +
       "<p>1 of 10 outcomes is provisional until someone reviews it: 1 failed.</p>" +
       "<p>Note: Ship after the fix.</p>",
     )
@@ -34,7 +37,7 @@ describe("the entry for a sign-off", () => {
   })
 
   it("says No go, and leaves out an empty note", () => {
-    const entry = signoffEntry({ ...SIGNOFF, verdict: "noGo", note: "" })
+    const entry = signoffEntry({ ...SIGNOFF, decision: "noGo", note: "" })
     expect(entry).toContain("<b>Test Plan Overview sign-off: No go.</b>")
     expect(entry).not.toContain("Note:")
   })

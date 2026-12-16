@@ -61,9 +61,9 @@ const item = (id: number, text: string) => ({ text, url: `${PROJECT}_workitems/e
 const allText = (all: readonly Sheet[]) => JSON.stringify(all.map(s => s.rows))
 
 describe("the layout", () => {
-  it("pins every sheet's name and headings to layout 2, since the document toolkit reads them", () => {
+  it("pins every sheet's name and headings to layout 3, since the document toolkit reads them", () => {
     const counts = ["Passed", "Failed", "Blocked", "Not run", "Not applicable"]
-    expect(LAYOUT).toBe(2)
+    expect(LAYOUT).toBe(3)
     expect(Object.fromEntries(sheets().map(s => [s.name, s.columns.map(c => c.heading)]))).toEqual({
       "Summary": ["Field", "Value", "Rule", "What the plan shows"],
       "Suites": ["Suite ID", "Suite", "Depth", "Requirement", ...counts, "Points", "Pass rate"],
@@ -76,7 +76,7 @@ describe("the layout", () => {
       "Builds": ["Build", ...counts, "Points", "Earlier results", "Latest result"],
       "Configurations": ["Configuration", ...counts, "Points", "Pass rate"],
       "Trend": ["Day", ...counts, "Points", "Pass rate"],
-      "Sign-offs": ["Name", "Role", "When", "Verdict", "Pass rate", ...counts, "Waiting for review", "Note", "Status", "Status since", "Reason", "Changed later", "Changed by", "Changed at"],
+      "Sign-offs": ["Name", "Role", "When", "Decision", "Exit criteria", "Exit criteria not met", "Pass rate", ...counts, "Waiting for review", "Note", "Status", "Status since", "Reason", "Changed later", "Changed by", "Changed at"],
     })
   })
 
@@ -153,14 +153,14 @@ describe("the Summary", () => {
   it("gives the verdict, the pass rate and the counts as the page does", () => {
     const o = over()
     const s = summaryOf(sheets(o))
-    expect(s.get("Verdict")).toBe("No go")
+    expect([s.get("Decision"), s.get("Exit criteria"), s.get("Exit criteria not met")]).toEqual(["No go", "Not met", 5])
     expect(s.get("Pass rate")).toEqual({ percent: o.passPercent })
     expect(s.get("Points")).toBe(14)
     expect(s.get("Applicable points")).toBe(13)
     expect([s.get("Passed"), s.get("Failed"), s.get("Blocked"), s.get("Not run"), s.get("Not applicable")]).toEqual([6, 3, 3, 1, 1])
     expect(s.get("Waiting for review")).toBe(o.review.waiting)
     expect(s.get("Extension version")).toBe("2.2.0")
-    expect(s.get("Layout")).toBe(2)
+    expect(s.get("Layout")).toBe(3)
   })
 
   it("lists each exit criterion with its rule and what the plan shows, the unmet ones first", () => {
@@ -182,18 +182,19 @@ describe("the Summary", () => {
   it("says why there is no verdict, and judges no criterion, when the page cannot read the criteria", () => {
     const all = sheets(over(samplePlan(), WHY))
     const s = summaryOf(all)
-    expect(s.get("Verdict")).toBe("No verdict")
+    expect(s.get("Exit criteria")).toBe("No verdict")
+    expect(s.has("Exit criteria not met")).toBe(false)
     expect(s.get("Why no verdict")).toBe(WHY)
     expect(sheet(all, "Summary").rows.some(r => r[0] === "Exit criterion")).toBe(false)
   })
 
-  it("says Closed for a plan its team has closed, and Go for a plan that meets its criteria", () => {
+  it("says Inactive for a plan its team has closed, None until someone decides, and Met for a plan that meets its criteria", () => {
     const facts = samplePlan()
-    expect(summaryOf(sheets(over({ ...facts, plan: { ...facts.plan, active: false } }))).get("Verdict")).toBe("Closed")
+    expect(summaryOf(sheets(over({ ...facts, signoffs: [] }))).get("Decision")).toBe("None")
     expect(summaryOf(sheets(over({ ...facts, plan: { ...facts.plan, active: false } }))).get("Plan state")).toBe("Inactive")
     const go = overview(facts, { ...DEFAULT_SETTINGS, criteria: [] }, SAMPLE_SINCE)
     expect(go.gonogo.verdict).toBe("go")
-    expect(summaryOf(sheets(go)).get("Verdict")).toBe("Go")
+    expect(summaryOf(sheets(go)).get("Exit criteria")).toBe("Met")
   })
 
   it("says the Bug changes are missing when Azure DevOps could not give yesterday's states", () => {
@@ -325,17 +326,17 @@ describe("the lists", () => {
     const signoffs = [
       { ...base, id: 1, byId: "a1", byLogin: "signer@example.test", replaced: { id: 2, at: "2026-12-02T18:00:00.000Z" } },
       { ...base, id: 2, byId: "a1", byLogin: "signer@example.test", review: undefined, withdrawn: { id: 3, at: "2026-12-02T19:30:00.000Z", reason: "Signed\r\nin error" }, changed: { deleted: false, by: "Admin C", at: "2026-12-02T20:00:00.000Z" } },
-      { ...base, id: 4, verdict: "go" as const, changed: { deleted: true, by: "", at: "2026-12-02T21:00:00.000Z" } },
+      { ...base, id: 4, verdict: "go" as const, decision: "go" as const, criteria: { unmet: 0, of: 5 }, changed: { deleted: true, by: "", at: "2026-12-02T21:00:00.000Z" } },
     ]
     const all = sheets(over({ ...facts, signoffs }))
     const rows = records(sheet(all, "Sign-offs"))
     expect(rows[0]).toEqual({
-      Name: "Reviewer A", Role: "Product owner", When: { time: "2026-12-02T17:00" }, Verdict: "No go", "Pass rate": { percent: 38 },
+      Name: "Reviewer A", Role: "Product owner", When: { time: "2026-12-02T17:00" }, Decision: "No go", "Exit criteria": "Not met", "Exit criteria not met": 5, "Pass rate": { percent: 38 },
       Passed: 5, Failed: 2, Blocked: 2, "Not run": 4, "Not applicable": 1, "Waiting for review": 2, Note: "Waiting on the card payment fix.",
       Status: "Replaced", "Status since": { time: "2026-12-02T18:00" }, Reason: null, "Changed later": null, "Changed by": null, "Changed at": null,
     })
     expect(rows[1]).toMatchObject({ "Waiting for review": null, Status: "Withdrawn", "Status since": { time: "2026-12-02T19:30" }, Reason: "Signed\r\nin error", "Changed later": "Edited", "Changed by": "Admin C", "Changed at": { time: "2026-12-02T20:00" } })
-    expect(rows[2]).toMatchObject({ Verdict: "Go", Status: "Stands", "Changed later": "Deleted from the Discussion", "Changed by": null })
+    expect(rows[2]).toMatchObject({ Decision: "Go", "Exit criteria": "Met", "Exit criteria not met": 0, Status: "Stands", "Changed later": "Deleted from the Discussion", "Changed by": null })
     expect(allText(all)).not.toContain("signer@example.test")
   })
 })

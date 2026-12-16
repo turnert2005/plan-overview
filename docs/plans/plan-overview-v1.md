@@ -115,7 +115,10 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 94 | The lines that open tables | Default: each line that opens a table in the report is a complete sentence, and the page keeps its own lines, since the fixes I approved cover only the report's copy. |
 | 95 | The gap as built | My ruling, 2026-12-14: what a Bug does today comes from the newest failed result that has a comment, a Closed Bug shows none, and "Tests" also lists the earlier failures now passing, which settles how task 82 reads decisions 85 and 86. |
 | 96 | The Entra route | My ruling, 2026-12-15: each publish under `--entra` takes a Microsoft Entra token for a service principal in my own tenant, a Contributor on the publisher, from its own Azure CLI profile, and the personal token stays until a publish proves that route. |
-| 97 | The sign-off under the verdict | My ruling, 2026-12-15: the band names the latest sign-off that stands, with the verdict it recorded and when, since a team can release at No go, and the verdict itself still reads only the criteria. Default: it counts the others that stand, links to the Sign-off section, and shows on a closed plan and on one with no verdict. |
+| 97 | The sign-off under the verdict | My ruling, 2026-12-15: the band names the latest sign-off that stands, with the verdict it recorded and when, since a team can release at No go, and the verdict itself still reads only the criteria. Default: it counts the others that stand, links to the Sign-off section, and shows on a closed plan and on one with no verdict. Decision 98 replaces it before any release. |
+| 98 | Go and No go are a person's decision | My ruling, 2026-12-15: anyone who reads No go takes it as do not deploy, so the page reports the exit criteria and whoever signs off decides. Until then the headline says whether the exit criteria are met, a Go says how many are not met, and one person's No go holds the page at No go until they change or withdraw it. |
+| 99 | How a decision is recorded | Default: the entry keeps its opening, which now gives the person's decision, so a reader that looks for "sign-off: Go." finds one, and a line that opens "Decision:" marks it. An entry without that line gives no decision, and the page never guesses one. |
+| 100 | Layout 3 | Default: the workbook's Summary gives Decision, Exit criteria and Exit criteria not met in place of Verdict, the Sign-offs sheet does the same, and the layout number goes to 3, so the document toolkit must read it before the release. |
 
 Decisions 38 to 41 hold these parts, as I chose them on 2026-12-07.
 
@@ -239,7 +242,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 
 | # | Section | What it shows |
 | --- | --- | --- |
-| 1 | Go/no-go | The verdict, the plan's dates, the pass line, the bar and the points not run by reason, then each exit criterion with its result, the unmet first and each linked to its cause. |
+| 1 | Go/no-go | The headline, who decided Go or No go, the plan's dates, the pass line, the bar and the points not run by reason, then each exit criterion with its result, the unmet first and each linked to its cause. |
 | 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, the points not run by reason, and each case with its worst outcome, its reason when it has not run, its pass rate across its runs, its runs by round and each of its results, to find, filter and sort. |
 | 3 | Rounds | Each round with its dates and its cases run, passed, failed and blocked, then each case's last outcome in each round and its movement. |
 | 4 | Trend | Outcomes by day toward the end date, with a forecast. |
@@ -360,7 +363,7 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 - The cover holds the plan's name, a rule and a block that names the plan, its project and organization, its iteration and owner, who exported it, when the page read it and the extension's version.
 - The cover has no running header and no page number.
 - Each later page has the report's title in its running header and its page number in the footer.
-- The report opens with the verdict, each exit criterion and what is needed, then gives the sections in the page's order.
+- The report opens with the headline and who decided it, each exit criterion and what is needed, then gives the sections in the page's order.
 - Each heading keeps with the text after it, and Heading 1 to 3 give Word's navigation pane and the PDF's bookmarks.
 - Each table has horizontal rules only, a header row that repeats, right aligned numbers and columns sized to their content.
 - A table wider than the page first wraps its widest text onto two lines, never inside a word, before any heading goes onto two lines, as decision 89 rules.
@@ -385,7 +388,7 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 
 | Sheet | What each row holds |
 | --- | --- |
-| Summary | The plan, its project and organization, when the page read it, the verdict, the pass rate, the counts, each exit criterion with its result, the extension's version and the workbook's layout number. |
+| Summary | The plan, its project and organization, when the page read it, the decision, whether it meets its exit criteria, the pass rate, the counts, each exit criterion with its result, the extension's version and the workbook's layout number. |
 | Suites | A suite or requirement with its passed, failed, blocked, not run and not applicable points and its pass rate. |
 | Cases | A case with its suite, its counts and its pass rate across its runs. |
 | Bugs | A Bug with its severity, state, target date, assignee, whether it holds the go-live and the cases it fails. |
@@ -396,7 +399,7 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 | Builds | A build with the counts of its latest results, when the plan has more than one build. |
 | Configurations | A configuration with its counts, when the plan has more than one configuration. |
 | Trend | A day's counts by outcome, when Analytics could be read. |
-| Sign-offs | A sign-off with its role, verdict, pass rate and time, and whether it stands. |
+| Sign-offs | A sign-off with its role, decision, exit criteria not met, pass rate and time, and whether it stands. |
 
 - Each cell holds text, a number or a date and never a formula, so a title that starts with an equals sign stays text.
 - Text from Azure DevOps goes in exactly as Azure DevOps gives it, with each run of carriage returns made one line break, so the toolkit can prove the report's verbatim text against it.
@@ -409,6 +412,7 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 - A date Excel cannot hold stays as the text Azure DevOps gave, so a bad date cannot stop the export.
 - The toolkit reads the sheet names and column headings, so the layout number on the Summary sheet changes whenever they do.
 - Layout 2, from 2.3.0, carries the names decision 91 gives.
+- Layout 3, not yet released, carries the names decision 100 gives.
 - The page writes the file itself with no library, and neither download needs a new scope.
 - A file that leaves Azure DevOps holds the names of testers and of those who signed off, and the listing says that its permissions no longer guard it.
 
@@ -435,7 +439,7 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 - Reasons go "No reason recorded" first, then most points, then alphabetical order, with each reason's cases in the plan's order.
 - The Summary line lowers a reason's first letter only when its second letter is lower case, so "API down" keeps its capitals.
 - The Summary line and the table of reasons show only when a point has not run.
-- A plan with no test point, or with every point not applicable, is No go, with a criterion row that says why.
+- A plan with no test point, or with every point not applicable, does not meet its exit criteria, with a criterion row that says why.
 - A point whose suite was deleted while the page read the plan counts under the top suite, so the suite rows add up to the plan.
 - A run is a roll-up when it has a result for every point the other runs ran, each with an outcome another run has for that point, on the same build or with no build.
 - A roll-up run is left out of the Builds table, each case's runs and since yesterday, while the Bugs found still come from every result.
@@ -500,7 +504,7 @@ My document toolkit rebuilds the report from the workbook in my organization's o
 
 ## Exit criteria
 
-A team sets its exit criteria once per plan, and everyone who opens the plan sees the same criteria. The verdict is Go when every criterion is met, and No go otherwise. A plan with no criteria saved, or with an empty list, gets the default criteria.
+A team sets its exit criteria once per plan, and everyone who opens the plan sees the same criteria. The plan meets its exit criteria when it meets every one, and Go or No go is the decision of whoever signs off, as decision 98 rules. A plan with no criteria saved, or with an empty list, gets the default criteria.
 
 | Kind | Met when |
 | --- | --- |
@@ -511,7 +515,7 @@ A team sets its exit criteria once per plan, and everyone who opens the plan see
 | `notRun` | At most `atMost` points are not run. |
 | `waiting` | At most `atMost` outcomes wait for review, counted as the review line counts them. |
 
-The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: true }`, `{ kind: "notRun", atMost: 0 }`, `{ kind: "failed", atMost: 0 }`, `{ kind: "blocked", atMost: 0 }` and `{ kind: "waiting", atMost: 0 }`, so a plan that fails or blocks any point, or has an outcome waiting for review, is No go.
+The default criteria are `{ kind: "openBugs", maxSeverity: 2, noSeverityHolds: true }`, `{ kind: "notRun", atMost: 0 }`, `{ kind: "failed", atMost: 0 }`, `{ kind: "blocked", atMost: 0 }` and `{ kind: "waiting", atMost: 0 }`, so a plan that fails or blocks any point, or has an outcome waiting for review, does not meet them.
 
 ## Storage
 
@@ -673,7 +677,8 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Done 2026-12-15: on my word public 2.4.0 was published from commit bad3c5e under `--entra`, read back Valid, passed checkpoints 3 and 4, and was tagged v2.4.0. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
 | 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done 2026-12-15 in commits bc44d77 and 4feee4a, and proved when dev copy 2.4.2 went out under `--entra` with the service principal's token and read back Valid. |
-| 87 | Name the latest sign-off that stands under the verdict, as decision 97 rules, test-first. | Done 2026-12-15 in code, and not released: it waits on my word for a version and a dev copy. |
+| 87 | Name the latest sign-off that stands under the verdict, as decision 97 rules, test-first. | Done 2026-12-15 in commit c072d92, and task 88 replaced it before any release. |
+| 88 | Ask each sign-off for Go or No go, and show that decision in place of the page's own verdict, as decisions 98 to 100 rule, for the page, the printed sheet, the report and the workbook. | Done 2026-12-15 in code, and not released: it waits on my word for a version and a dev copy, and on the toolkit for layout 3. |
 
 ## After 1.0.0
 
@@ -1299,3 +1304,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | The six sandbox changes of task 84's live check stay in place, so plan 45 still shows the 2.4.0 orders, reasons and gap for a recheck or a new screenshot. |
 | 2026-12-15 | The listing's screenshots were all taken before 2.4.0, so none shows its orders, the reasons not run or the gap, and whether to retake them from a dev copy waits on my word. |
 | 2026-12-15 | The band names the latest sign-off that stands under the verdict, for task 87, and 950 tests pass. |
+| 2026-12-15 | The sign-off form asks for Go or No go, and the page shows that decision with the exit criteria not met, for task 88, and 963 tests pass. |
+| 2026-12-15 | The criteria entry still says "The plan is a Go when every criterion is met:", because a reader outside this repository may match those words, so changing it waits on me. |

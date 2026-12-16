@@ -10,10 +10,13 @@ It runs on Azure DevOps Services only, not on Azure DevOps Server.
 ## What it shows
 
 The page opens on one view of the whole plan.
-Its top holds a verdict band: the go/no-go, the plan's dates, the pass line, the outcome bar and the points not run by their reason.
+Its top holds a band with the headline, the plan's dates, the pass line, the outcome bar and the points not run by their reason.
 When the plan's runs fall into rounds, the band also names the current round and its days.
-Under the verdict, the band names the latest sign-off that stands, with the verdict it recorded and when, and a sign-off never changes the verdict.
-When the team sets the plan Inactive, the band says Closed and the end date in place of the go/no-go, and keeps the criteria as they stood.
+The headline says whether the plan meets its exit criteria until someone signs off, since Go and No go are a person's decision.
+Once someone decides Go, it says Go and how many exit criteria are not met, which stay listed under it.
+While anyone's No go stands, it says No go, whoever else decided Go, until that person changes or withdraws it.
+Under the headline, the band names who decided and when.
+When the team sets the plan Inactive, the band says Closed and the end date in place of the headline, and keeps the criteria as they stood.
 When a result's comment says "pending my review" in one of the sentence forms the README lists, the band also says how many outcomes are provisional until someone reviews them, by outcome, while the pass line still counts them as Azure DevOps does.
 A sentence that denies or clears review marks nothing.
 It lists those cases when there are ten or fewer, and past ten a button shows them in the list of cases under a filter of their own.
@@ -32,7 +35,7 @@ Each list shows its first 10 and its count, with a button to the section that ha
 - **Linked work items**, the work items linked to the plan, of any type, with how many of each.
 - **Since yesterday**, the outcomes and Bug states that changed in the last 24 hours, 100 rows to a table until you ask for every change.
 - **Builds and configurations**, when a plan has more than one build or configuration, each point's latest outcome in each build and on each configuration, where a roll-up run that records results again for a sign-off does not count them twice.
-- **Sign-off**, who signed off, when, on what counts, with how many outcomes waiting for review and whether each still stands, with a sheet to print that names the plan's id, project and organization, lists the sign-offs that stand and up to 20 Bugs that hold the go-live, counting the rest.
+- **Sign-off**, who signed off, when, whether they decided Go or No go, with how many exit criteria not met, on what counts, with how many outcomes waiting for review and whether each still stands, with a sheet to print that names the plan's id, project and organization, lists the sign-offs that stand and up to 20 Bugs that hold the go-live, counting the rest.
 - **About this plan**, the plan's description with its headings, lists, tables and links, collapsed.
 
 ![The two rounds of a sample plan with their cases run, passed and failed, and each case's outcome in each round, with one failed case fixed](images/screenshot-rounds-dark.png)
@@ -60,7 +63,7 @@ Every date and time is in your own time zone and names it, while the trend's day
 The line beside **Refresh** says when the plan was read.
 Refresh keeps the page on screen, where it was, while it reads the plan again.
 
-Select **Tabs** for a Summary tab with the verdict and what is needed, and one tab per section.
+Select **Tabs** for a Summary tab with the headline and what is needed, and one tab per section.
 The Bugs tab counts the Bugs that hold the go-live, with a warning sign, and counts the open Bugs found when none holds.
 The page remembers each viewer's choice of view.
 The link keeps the plan and the tab, so a shared link opens the same plan on the same tab.
@@ -72,7 +75,7 @@ The plan picker lists active plans first, and in a project with many plans a box
 Select **Word report** or **Excel workbook** beside **Refresh** to download the plan as the page last read it.
 The page writes each file in your browser, with no other service.
 
-- The **Word report** gives the verdict, each exit criterion and what is needed, then every section in the page's order, ready to share or to save as PDF from Word.
+- The **Word report** gives the headline and who decided it, each exit criterion and what is needed, then every section in the page's order, ready to share or to save as PDF from Word.
 - It lists every row of each list the page shortens, and the cases not yet passed.
 - Each table holds together on one page, a list too long for a page splits into tables that each have a header row, and a part whose table is too wide turns landscape.
 - The **Excel workbook** has one sheet for each table the page shows, with every case, a frozen header row and a filter on each sheet but Summary.
@@ -127,7 +130,7 @@ The page follows your Azure DevOps theme.
 - Every control works from the keyboard and shows where the focus is.
 - The tabs move with the arrow keys, Home and End.
 - The plan picker opens the plan its arrow keys reach once you pause or press Enter, so stepping past plans does not read each one.
-- The verdict is a heading, and a screen reader says the new verdict when Refresh changes it.
+- The headline is a heading, and a screen reader says the new headline when Refresh changes it.
 - Each chart comes with words or a table, and no outcome is told by color alone.
 - The page fits a narrow window, and a wide table scrolls in its own box.
 
@@ -142,6 +145,8 @@ The page follows your Azure DevOps theme.
 - It records each sign-off, each change to the exit criteria and each change to the round dates in the Discussion of the plan's work item, so Azure DevOps keeps who made it and when.
 - It reads each plan's exit criteria, sign-offs and round dates back from those entries, and stores none of them anywhere else.
 - Signing off, changing the exit criteria and setting round dates need permission to edit the plan's work item.
+- Each sign-off asks you for Go or No go, with neither chosen for you, and anyone who can edit the plan's work item can sign off.
+- A sign-off made before the page asked for a decision shows none, so sign off again to record one.
 - Before it records a sign-off, it shows you what the entry will say.
 - Your later sign-off replaces your earlier one, and you can withdraw your own with a reason, which the Discussion also keeps.
 - It stores your choice of view for you alone.

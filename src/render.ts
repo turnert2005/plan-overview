@@ -11,9 +11,9 @@ import type { BlockedRow, BugRow, OtherRow, RetestRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import { isPendingReview, judgeOf, REVIEW_RULE, reviewWords, uncountedWords } from "./review"
 import { roundsCompared, runsByRound, type Movement, type RoundOutcome, type RoundRow } from "./rounds"
-import { madeBy, type Signoff, type Standing } from "./signoff"
+import { madeBy, stands, type Decision, type Signoff, type Standing } from "./signoff"
 import { daysBetween } from "./trend"
-import { configurationName, countsWords, escapeHtml as esc, FOUND_ORDER_WORDS, HELD_WORDS, NO_GAP, NO_REASON, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, reasonsWords, timeWords, wallClock, zonedDayWords, zonedSpanWords } from "./words"
+import { configurationName, countsWords, criteriaWords, DECISION_WORDS, escapeHtml as esc, FOUND_ORDER_WORDS, HELD_WORDS, NO_GAP, NO_REASON, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, reasonsWords, timeWords, wallClock, zonedDayWords, zonedSpanWords } from "./words"
 
 export const SECTIONS = [
   { id: "outcomes", title: "Outcomes" },
@@ -83,7 +83,7 @@ export interface PageView {
   timeZone?: string
   // What the viewer typed in the sign-off form, kept when it had problems, and whether the viewer is
   // checking it before it is recorded.
-  signoff?: { role: string; note: string; problems: string[]; confirm?: boolean }
+  signoff?: { decision?: Decision; role: string; note: string; problems: string[]; confirm?: boolean }
   // The viewer's sign-off they are withdrawing, by the comment that holds it, with the reason typed so
   // far and its problems.
   withdraw?: { id: number; reason: string; problems: string[] }
@@ -268,8 +268,6 @@ function metaWords(plan: PlanInfo, today: string, locale: string, timeZone: stri
   ].filter(Boolean).join(" ")
 }
 
-const verdictWords = (verdict: "go" | "noGo") => (verdict === "go" ? "Go" : "No go")
-
 // The words in place of the verdict when the team has closed the plan, "Closed Wed 12/2 CST", with the
 // end date once it has come, or null while the plan is active.
 function closedWords(plan: PlanInfo, today: string, locale: string, timeZone: string | undefined): string | null {
@@ -277,10 +275,44 @@ function closedWords(plan: PlanInfo, today: string, locale: string, timeZone: st
   return plan.endDate && plan.endDate <= today ? `Closed ${zonedDayWords(plan.endDate, locale, timeZone)}` : "Closed"
 }
 
-// The verdict in one line, "Verdict: No go.", "No verdict." or "Closed Wed 12/2 CST.", as its heading
-// reads it.
+// The headline of the plan. Go and No go are what people who signed off decided, so a plan no one has
+// decided says only whether it meets its exit criteria, and a Go says how many it does not meet.
+function headline(o: Overview): string {
+  if (o.gonogo.withheld) return "No verdict"
+  const { unmet } = o.criteria
+  if (o.decision.decision === "noGo") return "No go"
+  if (o.decision.decision === "go") return unmet ? `Go, with ${plural(unmet, "exit criterion", "exit criteria")} not met` : "Go"
+  return unmet ? "Exit criteria not met" : "Exit criteria met"
+}
+
+// The headline in one line, "Exit criteria not met.", "No go.", "No verdict." or "Closed Wed 12/2 CST.",
+// as its heading reads it.
 export const verdictLine = (o: Overview, v: PageView) =>
-  `${closedWords(o.facts.plan, v.today, v.locale ?? "en-US", v.timeZone) ?? (o.gonogo.withheld ? "No verdict" : `Verdict: ${verdictWords(o.gonogo.verdict)}`)}.`
+  `${closedWords(o.facts.plan, v.today, v.locale ?? "en-US", v.timeZone) ?? headline(o)}.`
+
+// Who decided the headline and when, or that no one has yet. The criteria not met at the time show only
+// when they differ from those not met now. The words for a time come from the caller, since the report
+// holds a time together.
+export function decisionWords(o: Overview, timeOf: (iso: string) => string): string {
+  const { go, noGo, undecided } = o.decision
+  const on = (s: Signoff) => { const when = timeOf(s.at); return when ? ` on ${when}` : "" }
+  const others = (n: number, decision: Decision) => (n > 0 ? ` ${plural(n, "other")} decided ${DECISION_WORDS[decision]}.` : "")
+  const lead = noGo[0] ?? go[0]
+  if (lead?.decision) {
+    const then = lead.criteria
+    const moved = then && (then.unmet !== o.criteria.unmet || then.of !== o.criteria.of)
+    return `${lead.name} decided ${DECISION_WORDS[lead.decision]}${on(lead)}${moved ? `, with ${criteriaWords(then)} then` : ""}.` +
+      (noGo.length ? others(noGo.length - 1, "noGo") + others(go.length, "go") : others(go.length - 1, "go"))
+  }
+  const open = o.facts.plan.active && !o.gonogo.withheld
+  const [latest] = undecided
+  const more = undecided.length - 1
+  return [
+    open ? "No one has decided Go or No go yet." : "",
+    latest ? `${latest.name} signed off${on(latest)}, before a sign-off recorded a decision.` : "",
+    more > 0 ? `${plural(more, "more sign-off")} with no decision ${more === 1 ? "stands" : "stand"}.` : "",
+  ].filter(Boolean).join(" ")
+}
 
 // The verdict for one plan, as the page last drew it.
 export interface VerdictSeen {
@@ -471,40 +503,38 @@ function waitingHtml(d: Draw): string {
   return `<ul class="po-waiting">${items.join("")}</ul>`
 }
 
-// Under the verdict, who signed off last of those whose sign-off stands, at what verdict and when, with
-// how many others stand and a button to the Sign-off section, or nothing when none stands. The verdict
-// reads only the criteria, so a team can release at No go, and this line says that someone signed off.
-function signedHtml(d: Draw): string {
-  const standing = d.o.facts.signoffs.filter(stands).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
-  if (!standing.length) return ""
-  const [latest] = standing
-  const when = timeWords(latest.at, d.locale, d.v.timeZone)
-  const others = standing.length - 1
-  return `<p class="po-signed">${esc(latest.name)} signed off at ${verdictWords(latest.verdict)}${when ? ` on ${esc(when)}` : ""}. ` +
-    (others ? `${plural(others, "more sign-off")} ${others === 1 ? "stands" : "stand"}. ` : "") +
-    `<button type="button" class="po-linkish" data-action="section" data-section="signoff">See the ${others ? "sign-offs" : "sign-off"}</button></p>`
+// Under the headline, who decided and when, with a button to the Sign-off section.
+function decisionHtml(d: Draw): string {
+  const words = decisionWords(d.o, iso => timeWords(iso, d.locale, d.v.timeZone))
+  if (!words) return ""
+  const standing = d.o.facts.signoffs.filter(stands).length
+  const see = standing === 0 ? "Open Sign-off" : standing === 1 ? "See the sign-off" : "See the sign-offs"
+  return `<p class="po-signed">${esc(words)} <button type="button" class="po-linkish" data-action="section" data-section="signoff">${see}</button></p>`
 }
 
-// A band with the verdict, the latest sign-off that stands, the plan's dates and a chip when its end
+// A band with the headline, who decided it, the plan's dates and a chip when its end
 // has passed, beside the pass line, the bar and how many outcomes wait for review, and under it the
-// criteria, the unmet ones first. A plan its team has closed shows that in place of the verdict and has
+// criteria, the unmet ones first. A Go with criteria not met takes the color of a warning. A plan its
+// team has closed shows that in place of the headline and has
 // no chip, its criteria as they stood. When the page cannot read the criteria it says why in place of
 // them, with no verdict. In the tab view the tab names the section, so its heading is kept only for a
 // screen reader.
 function gonogoSection(d: Draw): string {
   const { o, v, locale } = d
   const plan = o.facts.plan
-  const go = o.gonogo.verdict === "go"
+  const { decision } = o.decision
+  // A yes is a Go, or criteria met on a plan no one has decided.
+  const yes = decision === null ? o.criteria.unmet === 0 : decision === "go"
+  const tone = !yes ? "po-nogo" : o.criteria.unmet ? "po-excepted" : "po-go"
   const closed = closedWords(plan, v.today, locale, v.timeZone)
   const past = closed ? 0 : daysPast(plan, v.today)
   const chip = past ? `<span class="po-chip">${plural(past, "day")} past end</span>` : ""
   const criteria = unmetFirst(o.gonogo.criteria)
   const withheld = o.gonogo.withheld
   const verdict = closed ? `${mark("closed")}<span>${closed}</span>`
-    : withheld ? `${mark("closed")}<span>No verdict</span>`
-      : `<span class="po-hidden">Verdict: </span>${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>`
-  const band = `<div class="po-band ${closed ? "po-closed" : withheld ? "po-withheld" : go ? "po-go" : "po-nogo"}">` +
-    `<div class="po-decision"><h3 class="po-verdict">${verdict}${chip}</h3>${signedHtml(d)}` +
+    : `${withheld ? mark("closed") : icon(yes)}<span>${headline(o)}</span>`
+  const band = `<div class="po-band ${closed ? "po-closed" : withheld ? "po-withheld" : tone}">` +
+    `<div class="po-decision"><h3 class="po-verdict">${verdict}${chip}</h3>${decisionHtml(d)}` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p>${currentRoundHtml(d)}</div>` +
     `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reasonsLineHtml(o)}${notRunRateHtml(o)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}${linkedHtml(d)}</div></div>`
   const untested = o.gonogo.untested
@@ -1053,8 +1083,6 @@ const anyReview = (signoffs: readonly Signoff[]) => signoffs.some(s => (s.review
 
 type ShownSignoff = Signoff & Standing
 
-const stands = (s: ShownSignoff) => !s.replaced && !s.withdrawn
-
 // Text a person typed, safe in HTML, with each line break kept.
 const typedHtml = (text: string) => esc(text).replace(/\r?\n/g, "<br>")
 
@@ -1092,29 +1120,38 @@ function madeWhenHtml(s: ShownSignoff, d: Draw): string {
   return `${made}<br><span class="po-muted">${what} later by ${esc(s.changed.by || "someone")}${when ? ` ${esc(when)}` : ""}</span>`
 }
 
+// What a sign-off decided, and the exit criteria not met when it was made. One made before the page
+// asked for a decision recorded only whether the plan met them.
+export const decidedWords = (s: Signoff) => (s.decision ? DECISION_WORDS[s.decision] : "Not recorded")
+export const criteriaThen = (s: Signoff) =>
+  s.criteria ? (s.criteria.unmet ? `${s.criteria.unmet} of ${s.criteria.of} not met` : `All ${s.criteria.of} met`) : s.verdict === "go" ? "Met" : "Not met"
+
 function signoffRows(signoffs: readonly ShownSignoff[], d: Draw, status: boolean): string[] {
   const review = anyReview(signoffs)
   const all = d.o.facts.signoffs
   return signoffs.map(s =>
-    `<tr><td>${signerHtml(s, all)}</td><td>${esc(s.role)}</td><td>${madeWhenHtml(s, d)}</td><td>${verdictWords(s.verdict)}</td>` +
+    `<tr><td>${signerHtml(s, all)}</td><td>${esc(s.role)}</td><td>${madeWhenHtml(s, d)}</td><td>${decidedWords(s)}</td><td>${criteriaThen(s)}</td>` +
     `<td class="po-num">${esc(percentWords(s.passPercent, s.counts.passed))}</td>` +
     (review ? `<td class="po-num">${s.review ? s.review.waiting : "Not recorded"}</td>` : "") +
     `<td>${esc(s.note)}</td>` + (status ? `<td>${statusHtml(s, d)}</td>` : "") + "</tr>")
 }
 
 const signoffHeads = (signoffs: readonly Signoff[], status: boolean) =>
-  heads("Name", "Role", "When", "Verdict") + `<th scope="col" class="po-num">Passing</th>` +
+  heads("Name", "Role", "When", "Decision", "Exit criteria") + `<th scope="col" class="po-num">Passing</th>` +
   (anyReview(signoffs) ? `<th scope="col" class="po-num">Waiting for review</th>` : "") + heads("Note") + (status ? heads("Status") : "")
 
 // What the viewer is about to record, to check before the page records it.
-function confirmHtml(d: Draw, draft: { role: string; note: string; problems: string[] }, viewer: string): string {
+function confirmHtml(d: Draw, draft: { decision: Decision; role: string; note: string; problems: string[] }, viewer: string): string {
   const { o } = d
   const replaces = ownStanding(d)
   const replacedWhen = replaces ? timeWords(replaces.at, d.locale, d.v.timeZone) : ""
   const unread = unreadWords(o.facts.unread, String)
   const linked = linkedWords(o.linkedToFailing, String)
+  // Anyone else's No go that stands keeps the page at No go, so a viewer who decides Go hears it first.
+  const against = draft.decision === "go" ? o.decision.noGo.filter(s => !madeBy(s, d.v.viewerId, d.v.viewerLogin)).map(s => esc(s.name)) : []
   return `<form class="po-form" data-form="signoff-confirm" novalidate><h3>Check the sign-off before it is recorded</h3>${problemsHtml(draft.problems)}` +
-    `<p>Verdict: ${verdictWords(o.gonogo.verdict)}.</p>` + (unread ? `<p>${unread}</p>` : "") + (linked ? `<p>${linked}</p>` : "") +
+    `<p>Decision: ${DECISION_WORDS[draft.decision]}, with ${criteriaWords(o.criteria)}.</p>` +
+    (against.length ? `<p>${listWords(against)} decided No go, so the page stays at No go until ${against.length === 1 ? "that sign-off is" : "those sign-offs are"} changed or withdrawn.</p>` : "") + (unread ? `<p>${unread}</p>` : "") + (linked ? `<p>${linked}</p>` : "") +
     `<p>${esc(viewer)} signs off as ${esc(draft.role)}.</p>` +
     `<p>${passWords(o.counts, o.passPercent)} Points: ${countsWords(o.counts)}.</p>` +
     (o.review.waiting ? `<p>${reviewWords(o.review)}</p>` : "") +
@@ -1135,6 +1172,13 @@ function withdrawHtml(d: Draw, s: ShownSignoff, w: { reason: string; problems: s
     `<button type="button" data-action="withdraw-cancel">Keep it</button></div></form>`
 }
 
+const DECISION_MEANS = { go: "Go, the release goes ahead", noGo: "No go, the release does not go ahead" } as const
+
+// One of the two decisions to choose from. Neither is chosen until the viewer chooses, so no one
+// decides by leaving the form as it was.
+const decisionChoice = (decision: Decision, chosen: Decision | undefined) =>
+  `<label><input type="radio" name="decision" value="${decision}"${chosen === decision ? " checked" : ""}><span>${DECISION_MEANS[decision]}</span></label>`
+
 function signoffBody(d: Draw): string {
   const { o, v } = d
   const signoffs = o.facts.signoffs
@@ -1148,15 +1192,16 @@ function signoffBody(d: Draw): string {
       ? withdrawHtml(d, own, v.withdraw)
       : o.gonogo.withheld
         ? empty("No sign-off can be recorded while the page shows no verdict.")
-        : draft.confirm
-          ? confirmHtml(d, draft, viewer)
+        : draft.confirm && draft.decision
+          ? confirmHtml(d, { ...draft, decision: draft.decision }, viewer)
           : `<form class="po-form" data-form="signoff" novalidate><h3>Sign off as ${esc(viewer)}</h3>${problemsHtml(draft.problems)}` +
-            `<p class="po-muted">The sign-off records the verdict, ${verdictWords(o.gonogo.verdict)}, ${o.review.waiting ? "the counts and the outcomes waiting for review, as they stand now" : "and the counts as they stand now"}.</p>` +
+            `<p class="po-muted">The sign-off records your decision with ${criteriaWords(o.criteria)}, ${o.review.waiting ? "the counts and the outcomes waiting for review, as they stand now" : "and the counts as they stand now"}.</p>` +
             reviewHtml(o, "po-review") + uncountedHtml(o, "po-review") +
+            `<fieldset class="po-choice"><legend>Your decision</legend>${decisionChoice("go", draft.decision)}${decisionChoice("noGo", draft.decision)}</fieldset>` +
             `<label class="po-field"><span>Role</span><input name="role" type="text" maxlength="100" autocomplete="organization-title" value="${esc(draft.role)}"></label>` +
             `<label class="po-field"><span>Note</span><textarea name="note" maxlength="1000" rows="3">${esc(draft.note)}</textarea></label>` +
             `<div class="po-actions"><button type="submit" class="po-primary">Sign off</button></div></form>`
-  return `<p class="po-intro">Who signed off on the plan, at what verdict and pass rate. A later sign-off replaces the same person's earlier one, and each person can withdraw their own. ` +
+  return `<p class="po-intro">Who signed off on the plan, what each decided, and the exit criteria and pass rate at the time. While anyone's No go stands, the page shows No go. A later sign-off replaces the same person's earlier one, and each person can withdraw their own. ` +
     `Each sign-off is also recorded in the Discussion of the plan's work item, which keeps who made it and when.</p>` +
     `${list}${form}<div class="po-actions"><button type="button" data-action="print">Print the sign-off sheet</button></div>`
 }
@@ -1235,12 +1280,13 @@ function printHtml(d: Draw): string {
         (gone === 0 ? ""
           : gone === 1 ? "<p>1 more was replaced or withdrawn, and the Sign-off section of the page lists it.</p>"
             : `<p>${gone} more were replaced or withdrawn, and the Sign-off section of the page lists them.</p>`)
-  const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td></tr>").join("")
+  const decided = decisionWords(o, iso => timeWords(iso, locale, v.timeZone))
+  const lines = Array.from({ length: 3 }, () => "<tr><td></td><td></td><td></td><td></td><td></td></tr>").join("")
   return `<div class="po-print"><h1>Sign-off sheet</h1>` +
     `<p class="po-print-plan">${esc(plan.name)}</p><p>${esc(whereWords(plan.id, v))}</p><p>${esc(metaWords(plan, v.today, locale, v.timeZone))}</p><p>Printed ${zonedDayWords(v.today, locale, v.timeZone)}.${v.readAt ? ` The numbers are as of ${esc(timeWords(v.readAt, locale, v.timeZone))}.` : ""}</p>` +
-    `<h2>${verdictLine(o, v)}</h2>${criteria}${unread ? `<p>${unread}</p>` : ""}${linked ? `<p>${linked}</p>` : ""}` +
+    `<h2>${verdictLine(o, v)}</h2>${decided ? `<p>${esc(decided)}</p>` : ""}${criteria}${unread ? `<p>${unread}</p>` : ""}${linked ? `<p>${linked}</p>` : ""}` +
     `<h2>Points</h2><p>${countsWords(o.counts)}.</p><p>${passWords(o.counts, o.passPercent)}</p>${reviewHtml(o, "", false)}${uncountedHtml(o)}` +
     `<h2>Bugs that hold the go-live</h2>${holding}` +
     `<h2>Sign-offs recorded</h2>${signoffs}` +
-    `<h2>Signatures</h2><table class="po-table po-sign"><thead><tr>${heads("Name", "Role", "Signature", "Date")}</tr></thead><tbody>${lines}</tbody></table></div>`
+    `<h2>Signatures</h2><table class="po-table po-sign"><thead><tr>${heads("Name", "Role", "Go or No go", "Signature", "Date")}</tr></thead><tbody>${lines}</tbody></table></div>`
 }

@@ -119,6 +119,14 @@ export function configurationName(raw: string): string {
 }
 
 // "1 day" or "8 days"; the many form is given when it is not the one form with an s.
+// "3 of 5 exit criteria not met", or "all 5 exit criteria met".
+export function criteriaWords(c: { unmet: number; of: number }): string {
+  if (c.unmet > 0) return `${c.unmet} of ${c.of} exit ${c.of === 1 ? "criterion" : "criteria"} not met`
+  return c.of === 1 ? "the 1 exit criterion met" : `all ${c.of} exit criteria met`
+}
+
+export const DECISION_WORDS = { go: "Go", noGo: "No go" } as const
+
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`
 }

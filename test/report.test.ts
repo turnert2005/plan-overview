@@ -208,8 +208,9 @@ describe("the verdict", () => {
   it("opens with the verdict in bold, the plan's dates and the pass line, then each exit criterion, the unmet first", () => {
     const o = over()
     const blocks = section(report(o), "Go/no-go")
-    expect(blocks[0]).toEqual({ paragraph: [{ text: "Verdict: No go.", bold: true }] })
-    expect(paragraphs(blocks).slice(1, 3)).toEqual([
+    expect(blocks[0]).toEqual({ paragraph: [{ text: "No go.", bold: true }] })
+    expect(paragraphs(blocks)[1]).toBe(`Reviewer A decided No go on ${time("2026-12-02T17:00:00.000Z")}.`)
+    expect(paragraphs(blocks).slice(2, 4)).toEqual([
       "Mon 11/23 to Fri 12/11 UTC, 8 days left.",
       "6 of 13 applicable points pass (46%). Points: 6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable.",
     ])
@@ -379,9 +380,9 @@ describe("the sections", () => {
   it("gives each sign-off, its withdrawal and later change, and never an account's sign-in name", () => {
     const r = markedReport()
     const blocks = section(r, "Sign-off")
-    const signoffs = records(tableOf(blocks, "Name", "Role", "When", "Verdict", "Passing"))
+    const signoffs = records(tableOf(blocks, "Name", "Role", "When", "Decision", "Exit criteria", "Passing"))
     expect(signoffs[0]).toEqual({
-      Name: V(m("Reviewer A")), Role: V(m("Product owner")), When: time("2026-12-02T17:00:00.000Z"), Verdict: "No go", Passing: "38%",
+      Name: V(m("Reviewer A")), Role: V(m("Product owner")), When: time("2026-12-02T17:00:00.000Z"), Decision: "No go", "Exit criteria": "5 of 5 not met", Passing: "38%",
       "Waiting for review": 2, Note: V(m("Waiting on the card payment fix.")), Status: `Replaced ${time("2026-12-02T18:00:00.000Z")}`,
     })
     expect(signoffs[1].Status).toBe(`Withdrawn ${time("2026-12-02T19:30:00.000Z")}`)
@@ -469,7 +470,7 @@ describe("the report's own words", () => {
       "Each blocked point below shows what it waits on: the Bugs its latest result links, or else the first sentence of that result's comment.",
       "This section covers the 24 hours since ",
       "Each build counts the latest result of each point run in it, and the build with the latest result comes first.",
-      "Each row names who signed off on the plan, at what verdict and pass rate.",
+      "Each row names who signed off on the plan, what they decided, and the exit criteria and pass rate at the time.",
     ]) expect(own.filter(p => p.includes(sentence)), sentence).not.toEqual([])
   })
 

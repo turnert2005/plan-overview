@@ -8,11 +8,11 @@ import { byWorst, inPlanOrder, passPercent, suiteTotals, worstOf, type Counts, t
 import type { BugRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import type { TrendDay } from "./trend"
-import { PATHS, type PageView } from "./render"
-import { OUTCOME_WORDS, wallClock } from "./words"
+import { decidedWords, PATHS, type PageView } from "./render"
+import { DECISION_WORDS, OUTCOME_WORDS, wallClock } from "./words"
 import { isExcelDay, type Cell, type Column, type Sheet } from "./xlsx"
 
-export const LAYOUT = 2
+export const LAYOUT = 3
 
 const COUNT_HEADINGS = ["Passed", "Failed", "Blocked", "Not run", "Not applicable"]
 
@@ -69,7 +69,7 @@ export function sheetsOf(o: Overview, v: PageView, version: string): Sheet[] {
   ]
 }
 
-// The plan, the verdict, the counts and each exit criterion, the unmet ones first as the page gives them.
+// The plan, what was decided, whether it meets its exit criteria, the counts and each exit criterion, the unmet ones first as the page gives them.
 // Every value sits at the left and the sheet shows no gridlines, so it reads as a form.
 function summary(c: Context, version: string): Sheet {
   const { o, v } = c
@@ -89,7 +89,10 @@ function summary(c: Context, version: string): Sheet {
   row("As of", time(c, v.readAt))
   row("Changes since", time(c, o.since))
   row("Time zone", c.zone)
-  row("Verdict", !plan.active ? "Closed" : g.withheld ? "No verdict" : g.verdict === "go" ? "Go" : "No go")
+  const { decision } = o.decision
+  row("Decision", decision ? DECISION_WORDS[decision] : "None")
+  row("Exit criteria", g.withheld ? "No verdict" : o.criteria.unmet ? "Not met" : "Met")
+  if (!g.withheld) row("Exit criteria not met", o.criteria.unmet)
   if (g.withheld) row("Why no verdict", g.withheld)
   row("Pass rate", rate(o.counts))
   row("Points", o.counts.total)
@@ -245,13 +248,13 @@ function trend(days: readonly TrendDay[]): Sheet {
 function signoffs(c: Context): Sheet {
   return {
     name: "Sign-offs",
-    columns: columns("Name", "Role", "When", "Verdict", "Pass rate", ...COUNT_HEADINGS, "Waiting for review", "Note", "Status", "Status since", "Reason", "Changed later", "Changed by", "Changed at"),
+    columns: columns("Name", "Role", "When", "Decision", "Exit criteria", "Exit criteria not met", "Pass rate", ...COUNT_HEADINGS, "Waiting for review", "Note", "Status", "Status since", "Reason", "Changed later", "Changed by", "Changed at"),
     rows: c.o.facts.signoffs.map(s => {
       const status: Cell[] = s.withdrawn ? ["Withdrawn", time(c, s.withdrawn.at), s.withdrawn.reason]
         : s.replaced ? ["Replaced", time(c, s.replaced.at), null]
           : ["Stands", null, null]
       const changed: Cell[] = s.changed ? [s.changed.deleted ? "Deleted from the Discussion" : "Edited", s.changed.by || null, time(c, s.changed.at)] : [null, null, null]
-      return [s.name, s.role, time(c, s.at), s.verdict === "go" ? "Go" : "No go", { percent: s.passPercent }, ...counts(s.counts), s.review ? s.review.waiting : null, s.note, ...status, ...changed]
+      return [s.name, s.role, time(c, s.at), decidedWords(s), s.verdict === "go" ? "Met" : "Not met", s.criteria ? s.criteria.unmet : null, { percent: s.passPercent }, ...counts(s.counts), s.review ? s.review.waiting : null, s.note, ...status, ...changed]
     }),
   }
 }

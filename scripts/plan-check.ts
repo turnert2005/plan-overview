@@ -180,7 +180,7 @@ function pageLine(label: string, facts: PlanFacts, settings: PlanSettings, since
   const o = overview(facts, settings, since, withheld)
   const open = o.bugs.filter(r => r.bug.stateCategory !== "Completed" && r.bug.stateCategory !== "Removed").length
   console.log(`  ${label}: ${o.bugs.length} Bugs found, ${open} not Closed, ${o.holding.length} hold the go-live, ${o.underTest.length} under test,`
-    + ` verdict ${o.gonogo.withheld ? "none" : o.gonogo.verdict === "go" ? "Go" : "No go"}.`)
+    + ` exit criteria ${o.gonogo.withheld ? "not read" : o.criteria.unmet ? "not met" : "met"}.`)
   for (const c of o.gonogo.criteria) console.log(`    ${c.met ? "met" : "not met"}: ${c.rule} ${c.actual}`)
 }
 

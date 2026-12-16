@@ -9,7 +9,7 @@ import { UNTESTED_RULE } from "./gonogo"
 import { byWorst, passPercent, suiteTotals, worstOf, type Bug, type CaseRow, type Counts, type Outcome, type Person, type SuiteRow } from "./model"
 import type { BugRow, WaitsOn } from "./needs"
 import type { Overview } from "./overview"
-import { datesWords, PATHS, SECTIONS, tabsOf, unreadWords, verdictLine, type PageView, type SectionId } from "./render"
+import { criteriaThen, datesWords, decidedWords, decisionWords, PATHS, SECTIONS, tabsOf, unreadWords, verdictLine, type PageView, type SectionId } from "./render"
 import { REVIEW_RULE, reviewWords, uncountedWords } from "./review"
 import { countsWords, dayWords, HELD_WORDS, notRunRateWords, OUTCOME_WORDS, passWords, percentWords, plural, timeWords, unbroken, zonedDayWords } from "./words"
 
@@ -91,13 +91,15 @@ function coverOf(c: Context, version: string, exporter: string): Cover {
   }
 }
 
-// The verdict in bold, the plan's dates and how many points pass, what the count waits on, the work
+// The headline in bold, who decided it, the plan's dates and how many points pass, what the count waits on, the work
 // items the verdict may leave out, then each exit criterion, the unmet first, or why there is no verdict.
 function verdictBlocks(c: Context): Block[] {
   const { o, v, locale } = c
   const g = o.gonogo
+  const decided = decisionWords(o, iso => unbroken(timeWords(iso, locale, v.timeZone)))
   const blocks: Block[] = [
     { paragraph: [{ text: verdictLine(o, v), bold: true }] },
+    ...(decided ? [paragraph(decided)] : []),
     paragraph(datesWords(o.facts.plan, v.today, locale, v.timeZone)),
     paragraph(`${passWords(o.counts, o.passPercent)} Points: ${countsWords(o.counts)}.`),
   ]
@@ -351,14 +353,14 @@ function buildsBlocks(c: Context): Block[] {
 // comment. The sign-in names of the accounts stay out.
 function signoffBlocks(c: Context): Block[] {
   const signoffs = c.o.facts.signoffs
-  const intro = paragraph("Each row names who signed off on the plan, at what verdict and pass rate. A later sign-off replaces the same person's earlier one, and each person can withdraw their own. " +
+  const intro = paragraph("Each row names who signed off on the plan, what they decided, and the exit criteria and pass rate at the time. While anyone's No go stands, the page shows No go. A later sign-off replaces the same person's earlier one, and each person can withdraw their own. " +
     "Each sign-off is also recorded in the Discussion of the plan's work item, which keeps who made it and when.")
   if (!signoffs.length) return [intro, paragraph("No one has signed off on this plan yet.")]
   const review = signoffs.some(s => (s.review?.waiting ?? 0) > 0)
   const blocks: Block[] = [
     intro,
-    table(["Name", "Role", "When", "Verdict", "Passing", ...(review ? ["Waiting for review"] : []), "Note", "Status"], signoffs.map(s => [
-      typed(s.name), typed(s.role), time(c, s.at), s.verdict === "go" ? "Go" : "No go", percentWords(s.passPercent, s.counts.passed),
+    table(["Name", "Role", "When", "Decision", "Exit criteria", "Passing", ...(review ? ["Waiting for review"] : []), "Note", "Status"], signoffs.map(s => [
+      typed(s.name), typed(s.role), time(c, s.at), decidedWords(s), criteriaThen(s), percentWords(s.passPercent, s.counts.passed),
       ...(review ? [s.review ? s.review.waiting : "Not recorded"] : []),
       typed(s.note),
       s.withdrawn ? stamped(c, "Withdrawn", s.withdrawn.at) : s.replaced ? stamped(c, "Replaced", s.replaced.at) : "Stands",

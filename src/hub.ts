@@ -39,7 +39,7 @@ import {
 } from "./render"
 import { entriesOf, needsVersions, readRecord, storedNotices, verdictWithheld, type PlanRecord, type RecordEntry } from "./record"
 import { DEFAULT_WORDS, projectDefault, sameLatest, withRetestDefault, type DefaultCandidate, type DefaultRead } from "./retestDefault"
-import { madeBy, makeSignoff, makeWithdrawal } from "./signoff"
+import { madeBy, makeSignoff, makeWithdrawal, type Decision } from "./signoff"
 import { readTrend, trendApply, trendStart, type TrendDay } from "./trend"
 import { timeWords } from "./words"
 
@@ -1010,27 +1010,31 @@ async function saveRetestDefault(form: HTMLFormElement): Promise<void> {
   }
 }
 
-// The verdict a sign-off records, or null while the page shows none.
-const shownVerdict = (o: Overview) => (o.gonogo.withheld ? null : o.gonogo.verdict)
+// The exit criteria a sign-off records as not met, or null while the page cannot read them.
+const shownCriteria = (o: Overview) => (o.gonogo.withheld ? null : o.criteria)
+
+// The decision the viewer chose in the sign-off form, or undefined when they chose none.
+const decisionOf = (value: unknown): Decision | undefined => (value === "go" || value === "noGo" ? value : undefined)
 
 // Checks the sign-off form, then asks the viewer to check what the sign-off records before it is recorded.
 function signOff(form: HTMLFormElement): void {
   if (!loaded || !current || saving) return
   const values = new FormData(form)
+  const decision = decisionOf(values.get("decision"))
   const role = String(values.get("role") ?? "")
   const note = String(values.get("note") ?? "")
-  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note }, new Date().toISOString(), shownVerdict(current), current.counts, current.review)
-  signoffDraft = made.signoff ? { role, note, problems: [], confirm: true } : { role, note, problems: made.problems }
-  draw(made.signoff ? '[data-form="signoff-confirm"] button[type="submit"]' : '[name="role"]')
+  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note, decision }, new Date().toISOString(), shownCriteria(current), current.counts, current.review)
+  signoffDraft = made.signoff ? { decision, role, note, problems: [], confirm: true } : { decision, role, note, problems: made.problems }
+  draw(made.signoff ? '[data-form="signoff-confirm"] button[type="submit"]' : decision ? '[name="role"]' : '[name="decision"]')
 }
 
 // Records the sign-off the viewer checked, on the numbers as they stand now.
 async function recordSignoff(form: HTMLFormElement): Promise<void> {
   if (!loaded || !current || saving || !signoffDraft) return
-  const { role, note } = signoffDraft
-  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note }, new Date().toISOString(), shownVerdict(current), current.counts, current.review)
+  const { decision, role, note } = signoffDraft
+  const made = makeSignoff({ name: SDK.getUser().displayName ?? "", role, note, decision }, new Date().toISOString(), shownCriteria(current), current.counts, current.review)
   if (!made.signoff) {
-    signoffDraft = { role, note, problems: made.problems }
+    signoffDraft = { decision, role, note, problems: made.problems }
     return draw('[name="role"]')
   }
   saving = true
@@ -1042,7 +1046,7 @@ async function recordSignoff(form: HTMLFormElement): Promise<void> {
     signoffDraft = undefined
     draw('[data-action="print"]')
   } catch (error) {
-    signoffDraft = { role, note, problems: [`The sign-off was not saved, because the plan's work item could not record it: ${messageOf(error)}`] }
+    signoffDraft = { decision, role, note, problems: [`The sign-off was not saved, because the plan's work item could not record it: ${messageOf(error)}`] }
     draw('[name="role"]')
   } finally {
     saving = false
@@ -1079,7 +1083,7 @@ async function withdraw(form: HTMLFormElement): Promise<void> {
       if (!standsAsMine(read.entries, id)) {
         applyRecord(data, read.entries)
         withdrawDraft = undefined
-        signoffDraft = { role: signoffDraft?.role ?? "", note: signoffDraft?.note ?? "", problems: [GONE] }
+        signoffDraft = { decision: signoffDraft?.decision, role: signoffDraft?.role ?? "", note: signoffDraft?.note ?? "", problems: [GONE] }
         return draw('[name="role"]')
       }
       step = "recording"

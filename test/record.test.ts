@@ -14,13 +14,16 @@ import {
   verdictWithheld, type RecordEntry,
 } from "../src/record"
 import type { RoundDates } from "../src/rounds"
-import type { Signoff } from "../src/signoff"
+import type { DecidedSignoff } from "../src/signoff"
 
 const COUNTS: Counts = { passed: 9, failed: 1, blocked: 0, notRun: 0, notApplicable: 0, total: 10 }
 
-const SIGNOFF: Signoff = {
+const SIGNOFF: DecidedSignoff = {
   name: "Reviewer A", role: "Test lead", at: "2026-12-04T16:00:00.000Z", verdict: "go", counts: COUNTS, passPercent: 90, note: "Ship after the fix.",
+  decision: "go", criteria: { unmet: 0, of: 5 },
 }
+// The same sign-off with the opposite decision.
+const NO_GO = { verdict: "noGo" as const, decision: "noGo" as const, criteria: { unmet: 3, of: 5 } }
 
 const CUSTOM: PlanSettings = {
   version: 1,
@@ -108,15 +111,15 @@ describe("an entry for a change to the exit criteria", () => {
 
 describe("an entry for a sign-off", () => {
   it("reads back the verdict, the name and role typed, the counts, the review and the note", () => {
-    const signoff: Signoff = { ...SIGNOFF, role: "Lead & \"QA\"", note: "One\nTwo <script>", review: { waiting: 3, of: 10, passed: 2, failed: 1, blocked: 0 } }
+    const signoff: DecidedSignoff = { ...SIGNOFF, role: "Lead & \"QA\"", note: "One\nTwo <script>", review: { waiting: 3, of: 10, passed: 2, failed: 1, blocked: 0 } }
     expect(readSignoffEntry(blocks(signoffEntry(signoff)))).toEqual({
-      verdict: "go", typedName: "Reviewer A", role: "Lead & \"QA\"", counts: COUNTS, passPercent: 90, review: signoff.review, note: "One\nTwo <script>",
+      verdict: "go", decision: "go", criteria: { unmet: 0, of: 5 }, typedName: "Reviewer A", role: "Lead & \"QA\"", counts: COUNTS, passPercent: 90, review: signoff.review, note: "One\nTwo <script>",
     })
   })
 
   it("reads a No go with no note and no outcome waiting", () => {
-    expect(readSignoffEntry(blocks(signoffEntry({ ...SIGNOFF, verdict: "noGo", note: "" })))).toEqual({
-      verdict: "noGo", typedName: "Reviewer A", role: "Test lead", counts: COUNTS, passPercent: 90, note: "",
+    expect(readSignoffEntry(blocks(signoffEntry({ ...SIGNOFF, ...NO_GO, note: "" })))).toEqual({
+      ...NO_GO, typedName: "Reviewer A", role: "Test lead", counts: COUNTS, passPercent: 90, note: "",
     })
   })
 
@@ -124,7 +127,7 @@ describe("an entry for a sign-off", () => {
     const some: Counts = { passed: 1, failed: 0, blocked: 0, notRun: 2, notApplicable: 4, total: 7 }
     expect(readSignoffEntry(blocks(signoffEntry({ ...SIGNOFF, counts: some, passPercent: 33 })))?.counts).toEqual(some)
     const none: Counts = { passed: 0, failed: 0, blocked: 0, notRun: 0, notApplicable: 0, total: 0 }
-    expect(readSignoffEntry(blocks(signoffEntry({ ...SIGNOFF, verdict: "noGo", counts: none, passPercent: 0 })))?.counts).toEqual(none)
+    expect(readSignoffEntry(blocks(signoffEntry({ ...SIGNOFF, ...NO_GO, counts: none, passPercent: 0 })))?.counts).toEqual(none)
   })
 
   it("reads an entry from before 2.0, with the older opening and the older review words", () => {
@@ -134,6 +137,35 @@ describe("an entry for a sign-off", () => {
     expect(readSignoffEntry(blocks(old))).toEqual({
       verdict: "noGo", typedName: "Reviewer A", role: "Test lead", counts: COUNTS, passPercent: 90, review: { waiting: 2, of: 10, passed: 1, failed: 1, blocked: 0 }, note: "",
     })
+  })
+
+  it("reads a Go made with exit criteria not met as a Go, beside how many were not met", () => {
+    const go: DecidedSignoff = { ...SIGNOFF, ...NO_GO, decision: "go" }
+    const html = signoffEntry(go)
+    expect(html).toContain("<b>Test Plan Overview sign-off: Go.</b>")
+    expect(html).toContain("<p>Decision: Go, with 3 of 5 exit criteria not met.</p>")
+    expect(readSignoffEntry(blocks(html))).toMatchObject({ verdict: "noGo", decision: "go", criteria: { unmet: 3, of: 5 } })
+    for (const criteria of [{ unmet: 1, of: 1 }, { unmet: 0, of: 1 }, { unmet: 5, of: 5 }]) {
+      expect(readSignoffEntry(blocks(signoffEntry({ ...go, criteria })))?.criteria).toEqual(criteria)
+    }
+  })
+
+  it("gives no decision to an entry made before the page asked for one, whatever its opening says", () => {
+    for (const opening of ["Go", "No go"]) {
+      const old = `<p><b>Test Plan Overview sign-off: ${opening}.</b></p><p>Reviewer A signed off as Test lead.</p>` +
+        "<p>9 of 10 applicable points pass (90%). Points: 9 passed, 1 failed, 0 blocked, 0 not run.</p><p>Note: I approve the release.</p>"
+      const read = readSignoffEntry(blocks(old))
+      expect(read).toMatchObject({ verdict: opening === "Go" ? "go" : "noGo", note: "I approve the release." })
+      expect(read).not.toHaveProperty("decision")
+      expect(readRecord([entry(3, old)]).signoffs[0]).not.toHaveProperty("decision")
+    }
+  })
+
+  it("cannot read an entry whose decision line disagrees with its opening or counts more not met than there are", () => {
+    const html = signoffEntry({ ...SIGNOFF, ...NO_GO })
+    expect(readSignoffEntry(blocks(html.replace("Decision: No go", "Decision: Go")))).toBeNull()
+    expect(readSignoffEntry(blocks(html.replace("3 of 5", "6 of 5")))).toBeNull()
+    expect(readSignoffEntry(blocks(html.replace("3 of 5 exit criteria not met", "some exit criteria not met")))).toBeNull()
   })
 
   it("cannot read an entry whose counts disagree with its pass line, or that has more than it should", () => {
@@ -209,7 +241,7 @@ describe("the record of a plan", () => {
 
   it("lists the sign-offs oldest first, and leaves out one it cannot read with a problem", () => {
     const broken = signoffEntry(SIGNOFF).replace("Points:", "Tally:")
-    const record = readRecord([entry(9, signoffEntry({ ...SIGNOFF, verdict: "noGo" })), entry(2, signoffEntry(SIGNOFF)), entry(4, broken, "Reviewer C")])
+    const record = readRecord([entry(9, signoffEntry({ ...SIGNOFF, ...NO_GO })), entry(2, signoffEntry(SIGNOFF)), entry(4, broken, "Reviewer C")])
     expect(record.signoffs.map(s => [s.id, s.verdict])).toEqual([[2, "go"], [9, "noGo"]])
     expect(record.problems).toEqual(["The sign-off that Reviewer C made on the plan's work item cannot be read, so it is left out."])
   })
@@ -283,7 +315,7 @@ describe("a sign-off replaced or withdrawn", () => {
 
   it("lets a later sign-off by the same person replace their earlier one, and keeps both", () => {
     const record = readRecord([
-      by(2, signoffEntry(SIGNOFF), "Reviewer A"), by(3, signoffEntry(SIGNOFF), "Reviewer B"), by(5, signoffEntry({ ...SIGNOFF, verdict: "noGo" }), "Reviewer A"),
+      by(2, signoffEntry(SIGNOFF), "Reviewer A"), by(3, signoffEntry(SIGNOFF), "Reviewer B"), by(5, signoffEntry({ ...SIGNOFF, ...NO_GO }), "Reviewer A"),
     ])
     expect(record.signoffs.map(s => [s.id, s.replaced ?? null])).toEqual([[2, { id: 5, at: "2026-12-05T16:00:30.000Z" }], [3, null], [5, null]])
     expect(record.problems).toEqual([])
@@ -386,7 +418,7 @@ describe("the entries of a plan's work item", () => {
     ]
     const versions = new Map<number, unknown>([
       [4, [{ version: 1, text: criteriaEntry(CUSTOM) }]],
-      [5, [{ version: 1, text: signoffEntry({ ...SIGNOFF, verdict: "noGo" }) }]],
+      [5, [{ version: 1, text: signoffEntry({ ...SIGNOFF, ...NO_GO }) }]],
       [6, [{ version: 1, text: withdrawalEntry({ name: "Reviewer B", reason: "Wrong plan." }) }]],
     ])
     expect(comments.filter(needsVersions).map(c => c.id)).toEqual([4, 5, 6])

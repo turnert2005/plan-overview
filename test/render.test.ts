@@ -192,7 +192,7 @@ describe("the go/no-go", () => {
 
   it("gives the verdict in a band of its color, then the pass line and the bar, then the criteria", () => {
     expect(block).toContain('<div class="po-band po-nogo">')
-    expect(block).toMatch(/<h3 class="po-verdict"><span class="po-hidden">Verdict: <\/span><svg class="po-icon po-icon-no"[^>]*>.*?<\/svg><span>No go<\/span>/)
+    expect(block).toMatch(/<h3 class="po-verdict"><svg class="po-icon po-icon-no"[^>]*>.*?<\/svg><span>No go<\/span>/)
     const order = ["po-verdict", 'class="po-pass"', '<svg class="po-bar"', 'class="po-criteria"'].map(part => block.indexOf(part))
     expect(order.every(i => i > 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
@@ -245,13 +245,6 @@ describe("the go/no-go", () => {
     expect(eleven).not.toContain("po-waiting")
   })
 
-  it("says Go when every criterion is met", () => {
-    const go = sectionOf(draw(samplePlan(), {}, { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Resolved" }), "gonogo")
-    expect(go).toContain('<div class="po-band po-go">')
-    expect(go).toContain("<span>Go</span>")
-    expect(go).toContain('<span class="po-hidden">Met: </span>')
-  })
-
   it("puts each criterion's result first and its rule under it, the unmet ones first, with no label beside the icon", () => {
     expect([...mixed.matchAll(/<li class="po-(met|unmet)">/g)].map(m => m[1])).toEqual(["unmet", "unmet", "unmet", "met"])
     expect(mixed).toContain('<span class="po-hidden">Not met: </span>')
@@ -272,8 +265,8 @@ describe("the go/no-go", () => {
     expect(mixed).toContain('<button type="button" class="po-linkish" data-action="filter" data-outcome="any" title="Show every case, failed first">46% of the points pass.</button>')
     expect(mixed).not.toContain('data-outcome="failed" title="Show the cases with this outcome">3 points fail.')
     expect(block).toContain('<button type="button" class="po-linkish" data-action="filter" data-outcome="waiting" title="Show the cases with an outcome waiting for review">3 outcomes wait for review.</button>')
-    const noCases: PlanFacts = { ...samplePlan(), suites: [], points: [], results: [], signoffs: [] }
-    expect(sectionOf(draw(noCases, {}, CRITERIA), "gonogo")).not.toContain("<button")
+    const noCases: PlanFacts = { ...samplePlan(), suites: [], points: [], results: [] }
+    expect(sectionOf(draw(noCases, {}, CRITERIA), "gonogo")).not.toContain('data-action="filter"')
   })
 
   it("shows the plan's dates, days left, iteration and owner", () => {
@@ -338,48 +331,81 @@ describe("the go/no-go", () => {
     expect(block).not.toContain('<p class="po-verdict">')
   })
 
-  const signedOff = (html: string) => /<p class="po-signed">.*?<\/p>/.exec(sectionOf(html, "gonogo"))?.[0] ?? ""
-  const SEE_ONE = '<button type="button" class="po-linkish" data-action="section" data-section="signoff">See the sign-off</button>'
-  const SEE_ALL = SEE_ONE.replace("sign-off</button>", "sign-offs</button>")
+  const decided = (html: string) => /<p class="po-signed">.*?<\/p>/.exec(sectionOf(html, "gonogo"))?.[0] ?? ""
+  const heading = (html: string) => /<h3 class="po-verdict">.*?<span>(.*?)<\/span>/.exec(sectionOf(html, "gonogo"))?.[1]
+  const tone = (html: string) => /<div class="po-band ([\w-]+)">/.exec(sectionOf(html, "gonogo"))?.[1]
+  const see = (words: string) => `<button type="button" class="po-linkish" data-action="section" data-section="signoff">${words}</button>`
+  const MEETS: PlanSettings = { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Resolved" }
+  const [signoff] = samplePlan().signoffs
+  const { decision: _decision, criteria: _criteria, ...undecided } = signoff
+  const goes = { ...signoff, name: "Reviewer C", decision: "go" as const, at: "2026-12-03T09:00:00.000Z" }
+  const signed = (signoffs: PlanFacts["signoffs"], settings = DEFAULT_SETTINGS, view: Partial<PageView> = {}) => draw({ ...samplePlan(), signoffs }, view, settings)
 
-  it("says under the verdict who signed off, at what verdict and when, and leaves the verdict as it is", () => {
-    const line = `<p class="po-signed">Reviewer A signed off at No go on Wed 12/2, 5:00 PM UTC. ${SEE_ONE}</p>`
-    for (const html of [page, draw(samplePlan(), { layout: "tabs" })]) expect(signedOff(html)).toBe(line)
-    expect(block.indexOf(line)).toBeGreaterThan(block.indexOf("</h3>"))
-    expect(block.indexOf(line)).toBeLessThan(block.indexOf('class="po-meta"'))
-    expect(block).toContain("<span>No go</span>")
-    const none = sectionOf(draw({ ...samplePlan(), signoffs: [] }), "gonogo")
-    expect(none).not.toContain("po-signed")
-    expect(none).toContain("<span>No go</span>")
+  it("says only whether the exit criteria are met until someone decides, and never Go or No go", () => {
+    const unmet = signed([])
+    expect([heading(unmet), tone(unmet)]).toEqual(["Exit criteria not met", "po-nogo"])
+    expect(decided(unmet)).toBe(`<p class="po-signed">No one has decided Go or No go yet. ${see("Open Sign-off")}</p>`)
+    const met = signed([], MEETS)
+    expect([heading(met), tone(met)]).toEqual(["Exit criteria met", "po-go"])
   })
 
-  it("gives the verdict the sign-off recorded, not the one the plan has now", () => {
-    const [signoff] = samplePlan().signoffs
-    expect(signedOff(draw({ ...samplePlan(), signoffs: [{ ...signoff, verdict: "go" }] }))).toContain("Reviewer A signed off at Go on ")
-    const go: PlanSettings = { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Resolved" }
-    expect(sectionOf(draw(samplePlan(), {}, go), "gonogo")).toContain("<span>Go</span>")
-    expect(signedOff(draw(samplePlan(), {}, go))).toContain("Reviewer A signed off at No go on ")
+  it("says Go once someone decides it, and how many exit criteria are not met", () => {
+    const go = signed([goes])
+    expect([heading(go), tone(go)]).toEqual(["Go, with 5 exit criteria not met", "po-excepted"])
+    expect(decided(go)).toBe(`<p class="po-signed">Reviewer C decided Go on Thu 12/3, 9:00 AM UTC. ${see("See the sign-off")}</p>`)
+    expect(sectionOf(go, "gonogo")).toContain("4 Bugs hold the go-live")
+    expect(heading(signed([goes], { ...MEETS, criteria: [{ kind: "failed", atMost: 0 }, ...MEETS.criteria] }))).toBe("Go, with 1 exit criterion not met")
+    const clean = signed([goes], MEETS)
+    expect([heading(clean), tone(clean)]).toEqual(["Go", "po-go"])
   })
 
-  it("names only the latest sign-off that stands and counts the others that stand", () => {
-    const [first] = samplePlan().signoffs
-    const later = { ...first, name: "Reviewer C", at: "2026-12-03T09:00:00.000Z" }
-    const replaced = { ...first, name: "Reviewer D", at: "2026-12-03T10:00:00.000Z", replaced: { id: 9, at: "2026-12-03T11:00:00.000Z" } }
-    const withdrawn = { ...first, name: "Reviewer E", at: "2026-12-03T12:00:00.000Z", withdrawn: { id: 8, at: "2026-12-03T13:00:00.000Z", reason: "Wrong plan." } }
-    const of = (...signoffs: PlanFacts["signoffs"]) => signedOff(draw({ ...samplePlan(), signoffs }))
-    expect(of(later, first, replaced, withdrawn)).toBe(`<p class="po-signed">Reviewer C signed off at No go on Thu 12/3, 9:00 AM UTC. 1 more sign-off stands. ${SEE_ALL}</p>`)
-    expect(of(first, later, { ...first, name: "Reviewer F" })).toContain("UTC. 2 more sign-offs stand. ")
-    expect(of(replaced, withdrawn)).toBe("")
+  it("says No go once someone decides it, even when the exit criteria are met", () => {
+    for (const settings of [DEFAULT_SETTINGS, MEETS]) {
+      const no = signed([signoff], settings)
+      expect([heading(no), tone(no)]).toEqual(["No go", "po-nogo"])
+    }
   })
 
-  it("keeps the sign-off line on a plan its team closed and on one with no verdict", () => {
-    expect(signedOff(draw(withPlan({ active: false })))).toContain("Reviewer A signed off at No go on ")
-    expect(signedOff(draw(samplePlan(), {}, DEFAULT_SETTINGS, WHY))).toContain("Reviewer A signed off at No go on ")
+  it("stays at No go while one person's No go stands, names them and counts the others", () => {
+    const another = { ...goes, name: "Reviewer D" }
+    const split = signed([signoff, goes, another])
+    expect(heading(split)).toBe("No go")
+    expect(decided(split)).toBe(`<p class="po-signed">Reviewer A decided No go on Wed 12/2, 5:00 PM UTC. 2 others decided Go. ${see("See the sign-offs")}</p>`)
+    const withdrawn = signed([{ ...signoff, withdrawn: { id: 8, at: "2026-12-03T13:00:00.000Z", reason: "Fixed." } }, goes])
+    expect(heading(withdrawn)).toBe("Go, with 5 exit criteria not met")
+    expect(decided(signed([goes, { ...another, at: "2026-12-03T08:00:00.000Z" }]))).toContain("Reviewer C decided Go on Thu 12/3, 9:00 AM UTC. 1 other decided Go.")
+  })
+
+  it("gives the exit criteria not met when the decision was made only when they have changed since", () => {
+    expect(decided(signed([{ ...goes, criteria: { unmet: 0, of: 5 } }]))).toContain("Reviewer C decided Go on Thu 12/3, 9:00 AM UTC, with all 5 exit criteria met then.")
+    expect(decided(signed([{ ...goes, criteria: { unmet: 2, of: 5 } }]))).toContain(", with 2 of 5 exit criteria not met then.")
+    expect(decided(signed([goes]))).not.toContain("then.")
+  })
+
+  it("takes no decision from a sign-off made before the page asked for one", () => {
+    for (const verdict of ["go", "noGo"] as const) {
+      const old = signed([{ ...undecided, verdict }])
+      expect(heading(old)).toBe("Exit criteria not met")
+      expect(decided(old)).toBe(`<p class="po-signed">No one has decided Go or No go yet. Reviewer A signed off on Wed 12/2, 5:00 PM UTC, before a sign-off recorded a decision. ${see("See the sign-off")}</p>`)
+    }
+    expect(heading(signed([undecided, goes]))).toBe("Go, with 5 exit criteria not met")
+  })
+
+  it("keeps who decided on a plan its team closed and on one with no verdict, under their own headlines", () => {
+    const closed = draw({ ...withPlan({ active: false }), signoffs: [goes] })
+    expect(heading(closed)).toBe("Closed")
+    expect(decided(closed)).toContain("Reviewer C decided Go on ")
+    expect(decided(draw({ ...withPlan({ active: false }), signoffs: [] }))).toBe("")
+    const withheld = draw({ ...samplePlan(), signoffs: [goes] }, {}, DEFAULT_SETTINGS, WHY)
+    expect(heading(withheld)).toBe("No verdict")
+    expect(decided(withheld)).toContain("Reviewer C decided Go on ")
+    expect(decided(draw({ ...samplePlan(), signoffs: [] }, {}, DEFAULT_SETTINGS, WHY))).toBe("")
   })
 
   it("says the verdict in one line, as the heading reads it", () => {
     const line = (facts: PlanFacts, settings = DEFAULT_SETTINGS) => verdictLine(overview(facts, settings, SAMPLE_SINCE), VIEW)
-    expect(line(samplePlan(), CRITERIA)).toBe("Verdict: No go.")
+    expect(line(samplePlan(), CRITERIA)).toBe("No go.")
+    expect(line({ ...samplePlan(), signoffs: [] }, CRITERIA)).toBe("Exit criteria not met.")
     expect(line(withPlan({ active: false, endDate: "2026-12-02" }))).toBe("Closed Wed 12/2 UTC.")
     expect(line(withPlan({ active: false }))).toBe("Closed.")
     expect(verdictLine(overview(samplePlan(), DEFAULT_SETTINGS, SAMPLE_SINCE, WHY), VIEW)).toBe("No verdict.")
@@ -387,12 +413,12 @@ describe("the go/no-go", () => {
   })
 
   it("tells a screen reader the verdict when it changed on the plan that stayed open, and nothing otherwise", () => {
-    const was = { plan: 41, line: "Verdict: No go." }
-    expect(verdictNews(was, { plan: 41, line: "Verdict: Go." })).toBe("Verdict: Go.")
+    const was = { plan: 41, line: "No go." }
+    expect(verdictNews(was, { plan: 41, line: "Go." })).toBe("Go.")
     expect(verdictNews(was, { plan: 41, line: "Closed." })).toBe("Closed.")
-    expect(verdictNews(was, { plan: 41, line: "Verdict: No go." })).toBe("")
-    expect(verdictNews(was, { plan: 42, line: "Verdict: Go." })).toBe("")
-    expect(verdictNews(undefined, { plan: 41, line: "Verdict: Go." })).toBe("")
+    expect(verdictNews(was, { plan: 41, line: "No go." })).toBe("")
+    expect(verdictNews(was, { plan: 42, line: "Go." })).toBe("")
+    expect(verdictNews(undefined, { plan: 41, line: "Go." })).toBe("")
   })
 
   it("shows the counts as a bar and in words, each outcome of the legend showing its cases", () => {
@@ -773,12 +799,12 @@ describe("the sections", () => {
   it("says above Sign off how many outcomes wait for review, which the sign-off records", () => {
     const signoff = sectionOf(page, "signoff")
     const line = `<p class="po-review">${REVIEW_LINE}</p>`
-    expect(signoff).toContain("The sign-off records the verdict, No go, the counts and the outcomes waiting for review, as they stand now.")
+    expect(signoff).toContain("The sign-off records your decision with 5 of 5 exit criteria not met, the counts and the outcomes waiting for review, as they stand now.")
     expect(signoff.indexOf(line)).toBeGreaterThan(signoff.indexOf("Sign off as Reviewer B"))
     expect(signoff.indexOf(line)).toBeLessThan(signoff.indexOf('type="submit"'))
     const none = sectionOf(draw(unreviewed()), "signoff")
     expect(none).not.toContain("po-review")
-    expect(none).toContain("The sign-off records the verdict, No go, and the counts as they stand now.")
+    expect(none).toContain("The sign-off records your decision with 4 of 5 exit criteria not met, and the counts as they stand now.")
   })
 
   it("lists how many outcomes waited for review at each sign-off, only when one did", () => {
@@ -833,7 +859,7 @@ describe("checking, replacing and withdrawing a sign-off", () => {
     expect(withheld()).not.toContain('data-form="signoff"')
     expect(withheld()).toContain("No sign-off can be recorded while the page shows no verdict.")
     expect(withheld()).toContain('data-action="withdraw" data-entry="9"')
-    expect(withheld({ signoff: { role: "Test lead", note: "", problems: [], confirm: true } })).not.toContain('data-form="signoff-confirm"')
+    expect(withheld({ signoff: { decision: "go", role: "Test lead", note: "", problems: [], confirm: true } })).not.toContain('data-form="signoff-confirm"')
     expect(withheld({ withdraw: { id: 9, reason: "", problems: [] } })).toContain('data-form="withdraw"')
   })
 
@@ -860,18 +886,18 @@ describe("checking, replacing and withdrawing a sign-off", () => {
   })
 
   it("asks the viewer to check a sign-off before it is recorded, with all it records", () => {
-    const s = section({ signoff: { role: "Test lead", note: "Ship it.", problems: [], confirm: true } })
+    const s = section({ signoff: { decision: "go", role: "Test lead", note: "Ship it.", problems: [], confirm: true } })
     expect(s).toContain('data-form="signoff-confirm"')
     expect(s).not.toContain('data-form="signoff"')
     expect(s).not.toContain('name="role"')
     for (const words of [
-      "Check the sign-off before it is recorded", "Verdict: No go.", "Reviewer B signs off as Test lead.", "6 of 13 applicable points pass (46%). Points: 6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable.",
+      "Check the sign-off before it is recorded", "Decision: Go, with 5 of 5 exit criteria not met.", "Reviewer B signs off as Test lead.", "6 of 13 applicable points pass (46%). Points: 6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable.",
       REVIEW_WORDS, "Note: Ship it.", "It replaces your sign-off of Thu 12/3, 9:00 AM UTC.", "Record the sign-off", 'data-action="signoff-back"',
     ]) expect(s).toContain(words)
   })
 
   it("says on the check before a sign-off which work items the page could not read", () => {
-    const check = { signoff: { role: "Test lead", note: "", problems: [], confirm: true } }
+    const check = { signoff: { decision: "go" as const, role: "Test lead", note: "", problems: [], confirm: true } }
     expect(section(check, { ...facts, unread: [281] })).toContain(
       "<p>The page could not read work item 281, which this plan names, so the verdict may leave out a Bug. " +
       "It may have been deleted, or your account may not have permission to read it.</p>")
@@ -879,15 +905,39 @@ describe("checking, replacing and withdrawing a sign-off", () => {
   })
 
   it("warns on the check before a sign-off of a Bug the verdict leaves out that a failing case tests", () => {
-    const check = { signoff: { role: "Test lead", note: "", problems: [], confirm: true } }
+    const check = { signoff: { decision: "go" as const, role: "Test lead", note: "", problems: [], confirm: true } }
     expect(section(check, { ...facts, testLinks: new Map([[206, [103]]]) })).toContain(
       "<p>Bug 206 would hold the go-live and is tested by a case that fails, but no result of this plan is associated with it, so the verdict leaves it out. " +
       "Associate it with a failed result to count it.</p>")
     expect(section(check)).not.toContain("is tested by a case that fails")
   })
 
+  it("asks for Go or No go with neither chosen, and keeps the choice when the viewer goes back", () => {
+    const choices = (view: Partial<PageView>) => [...section(view).matchAll(/<input type="radio" name="decision" value="(\w+)"( checked)?>/g)].map(m => [m[1], !!m[2]])
+    expect(choices({})).toEqual([["go", false], ["noGo", false]])
+    expect(choices({ signoff: { decision: "noGo", role: "", note: "", problems: ["Give your role."] } })).toEqual([["go", false], ["noGo", true]])
+  })
+
+  it("tells a viewer who decides Go, before it is recorded, that someone else's No go keeps the page at No go", () => {
+    const check = (decision: "go" | "noGo", signoffs: PlanFacts["signoffs"]) => section({ signoff: { decision, role: "Lead", note: "", problems: [], confirm: true } }, { ...facts, signoffs })
+    const no = (name: string, n: number) => ({ ...base, name, id: n, byId: `id-${n}`, byLogin: `${n}@example.test` })
+    expect(check("go", [no("Reviewer <C>", 20)])).toContain("<p>Reviewer &lt;C&gt; decided No go, so the page stays at No go until that sign-off is changed or withdrawn.</p>")
+    expect(check("go", [no("Reviewer C", 20), no("Reviewer D", 21)])).toContain("so the page stays at No go until those sign-offs are changed or withdrawn.")
+    expect(check("noGo", [no("Reviewer C", 20)])).not.toContain("the page stays at No go")
+    // The viewer's own No go is the one this sign-off replaces.
+    expect(check("go", [{ ...mine, decision: "noGo" as const }])).not.toContain("the page stays at No go")
+  })
+
+  it("lists what each sign-off decided beside the exit criteria then, and Not recorded for one that has no decision", () => {
+    const { decision: _d, criteria: _c, ...old } = base
+    const cells = (s: PlanFacts["signoffs"][number]) => section({}, { ...facts, signoffs: [s] })
+    expect(cells({ ...base, decision: "go", criteria: { unmet: 3, of: 5 } })).toContain("<td>Go</td><td>3 of 5 not met</td>")
+    expect(cells({ ...base, decision: "noGo", criteria: { unmet: 0, of: 5 } })).toContain("<td>No go</td><td>All 5 met</td>")
+    expect(cells(old)).toContain("<td>Not recorded</td><td>Not met</td>")
+  })
+
   it("says nothing of replacing when the viewer has no sign-off that stands", () => {
-    const s = section({ viewerId: "id-c", viewerLogin: "c@example.test", signoff: { role: "Lead", note: "", problems: [], confirm: true } })
+    const s = section({ viewerId: "id-c", viewerLogin: "c@example.test", signoff: { decision: "go", role: "Lead", note: "", problems: [], confirm: true } })
     expect(s).toContain('data-form="signoff-confirm"')
     expect(s).not.toContain("It replaces")
     expect(s).not.toContain("Note:")
@@ -1068,14 +1118,14 @@ describe("the sign-off sheet", () => {
   it("says there is no verdict, and why, in place of the verdict and the criteria", () => {
     const html = draw(samplePlan(), {}, DEFAULT_SETTINGS, WHY)
     const sheet = html.slice(html.indexOf('<div class="po-print">'))
-    expect(sheet).toContain(`<h2>No verdict.</h2><p>${WHY}</p>`)
-    expect(sheet).not.toContain("Verdict: No go.")
+    expect(sheet).toContain(`<h2>No verdict.</h2><p>Reviewer A decided No go on Wed 12/2, 5:00 PM UTC, with 5 of 5 exit criteria not met then.</p><p>${WHY}</p>`)
+    expect(sheet).not.toContain("<h2>No go.</h2>")
     expect(sheet).not.toContain("Not met.")
   })
 
   it("prints the plan, the verdict, the criteria, the counts, the sign-offs and lines to sign on", () => {
     const sheet = page.slice(page.indexOf('<div class="po-print">'))
-    for (const words of ["Sign-off sheet", "Checkout release", "Printed Thu 12/3 UTC.", "Verdict: No go.", "Every Bug of severity 1 to 2, or with no severity, is Closed.", "6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable", "Reviewer A", "Signature"]) {
+    for (const words of ["Sign-off sheet", "Checkout release", "Printed Thu 12/3 UTC.", "<h2>No go.</h2><p>Reviewer A decided No go on Wed 12/2, 5:00 PM UTC.</p>", "Go or No go", "Every Bug of severity 1 to 2, or with no severity, is Closed.", "6 passed, 3 failed, 3 blocked, 1 not run, 1 not applicable", "Reviewer A", "Signature"]) {
       expect(sheet).toContain(words)
     }
     const past = draw(withPlan({ endDate: "2026-12-01" }))
@@ -1084,7 +1134,7 @@ describe("the sign-off sheet", () => {
     const closedSheet = closed.slice(closed.indexOf('<div class="po-print">'))
     expect(closedSheet).toContain("<p>Mon 11/23 to Wed 12/2 UTC. Iteration")
     expect(closedSheet).toContain("<h2>Closed Wed 12/2 UTC.</h2>")
-    expect(closedSheet).not.toContain("Verdict:")
+    expect(closedSheet).not.toContain("<h2>No go.</h2>")
     expect(draw(samplePlan(), { layout: "tabs", tab: "bugs" })).toContain('<div class="po-print">')
   })
 
@@ -1170,13 +1220,13 @@ describe("every view", () => {
 describe("a plan that is empty, never run, or lost a suite or a case", () => {
   const broken = /NaN|undefined|Infinity|\bnull\b|\[object/
 
-  it("draws a plan with nothing in it as No go, and says what each part lacks", () => {
+  it("draws a plan with nothing in it as not meeting its exit criteria, and says what each part lacks", () => {
     const empty: PlanFacts = { ...withPlan({ description: "" }), suites: [], points: [], results: [], bugs: [], underTest: [], tasks: [], signoffs: [], trend: [] }
     const html = draw(empty, { open: ["cases"] })
     expect(html).not.toMatch(broken)
     const gonogo = sectionOf(html, "gonogo")
-    expect(gonogo).toContain("<span>No go</span>")
-    expect(gonogo).toContain('<span class="po-hidden">Not met: </span>The plan has no test points yet.</div><div class="po-rule">A plan is Go only when it has a point that applies.</div>')
+    expect(gonogo).toContain("<span>Exit criteria not met</span>")
+    expect(gonogo).toContain('<span class="po-hidden">Not met: </span>The plan has no test points yet.</div><div class="po-rule">A plan meets its exit criteria only when it has a point that applies.</div>')
     for (const words of [
       "The plan has no description yet.", "The plan has no suites yet.", "Analytics has no daily snapshot of this plan yet.", "No test of this plan has found a Bug.",
       "No case waits for a retest.", "No case is blocked.", "No work item is linked to the test plan.", "The plan has no test points yet.",

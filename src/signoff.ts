@@ -1,18 +1,26 @@
-// A sign-off of a plan: who signed off, when, at what verdict, on what counts and with how many
-// outcomes waiting for review. The plan's work item keeps each one (src/record.ts). Versions before 2.0
+// A sign-off of a plan: who signed off, when, whether they decided Go or No go, how many exit criteria
+// the plan did not meet then, on what counts and with how many outcomes waiting for review. The plan's work item keeps each one (src/record.ts). Versions before 2.0
 // also kept them in the extension's data storage, which the page now only reads. Pure: no SDK, no DOM,
 // no clock.
 
-import type { GoNoGo } from "./gonogo"
+import type { CriteriaCount, GoNoGo } from "./gonogo"
 import { passPercent, type Counts } from "./model"
 import type { Waiting } from "./review"
+
+// What a person decided: that the release goes ahead, or that it does not.
+export type Decision = "go" | "noGo"
 
 export interface Signoff {
   name: string
   role: string
   // When it was made, as an ISO 8601 time.
   at: string
+  // Whether the plan met its exit criteria then.
   verdict: GoNoGo["verdict"]
+  // What the person decided, and how many exit criteria the plan did not meet then. A sign-off made
+  // before the page asked for a decision has neither, and the page never guesses one from its verdict.
+  decision?: Decision
+  criteria?: CriteriaCount
   counts: Counts
   passPercent: number
   // The outcomes waiting for review when it was made. A sign-off saved before 1.3.0 has none.
@@ -23,25 +31,31 @@ export interface Signoff {
 export const MAX_ROLE = 100
 export const MAX_NOTE = 1000
 
-// A sign-off from the form, or the problems that stop it. The verdict is null while the page shows none.
+// A sign-off that records a decision, as every new one does.
+export type DecidedSignoff = Signoff & { decision: Decision; criteria: CriteriaCount }
+
+// A sign-off from the form, or the problems that stop it. The count of the criteria is null while the
+// page shows no verdict on them.
 export function makeSignoff(
-  input: { name: string; role: string; note: string },
+  input: { name: string; role: string; note: string; decision?: Decision },
   at: string,
-  verdict: GoNoGo["verdict"] | null,
+  criteria: CriteriaCount | null,
   counts: Counts,
   review: Waiting,
-): { signoff: Signoff | null; problems: string[] } {
-  if (verdict === null) return { signoff: null, problems: ["The page shows no verdict, so it cannot record a sign-off."] }
+): { signoff: DecidedSignoff | null; problems: string[] } {
+  if (criteria === null) return { signoff: null, problems: ["The page shows no verdict, so it cannot record a sign-off."] }
   const name = input.name.trim()
   const role = input.role.trim()
   const note = input.note.trim()
   const problems: string[] = []
   if (!name) problems.push("The page could not tell who you are, so it cannot record a sign-off.")
+  if (!input.decision) problems.push("Choose Go or No go.")
   if (!role) problems.push("Give your role.")
   if (role.length > MAX_ROLE) problems.push(`Keep the role to ${MAX_ROLE} characters.`)
   if (note.length > MAX_NOTE) problems.push(`Keep the note to ${MAX_NOTE} characters.`)
-  if (problems.length) return { signoff: null, problems }
-  return { signoff: { name, role, at, verdict, counts: { ...counts }, passPercent: passPercent(counts), review: { ...review }, note }, problems }
+  if (problems.length || !input.decision) return { signoff: null, problems }
+  const verdict = criteria.unmet === 0 ? "go" : "noGo"
+  return { signoff: { name, role, at, verdict, decision: input.decision, criteria: { ...criteria }, counts: { ...counts }, passPercent: passPercent(counts), review: { ...review }, note }, problems }
 }
 
 // Who withdraws their sign-off, and why.
@@ -88,6 +102,27 @@ export interface Standing {
 export function madeBy(s: Standing, viewerId?: string, viewerLogin?: string): boolean {
   if (s.byId && viewerId && s.byId === viewerId) return true
   return !!s.byLogin && !!viewerLogin && s.byLogin.toLowerCase() === viewerLogin.toLowerCase()
+}
+
+// Whether a sign-off stands: neither replaced nor withdrawn since.
+export const stands = (s: Standing): boolean => !s.replaced && !s.withdrawn
+
+// What the people who signed off decided, by the sign-offs that stand: each who decided Go and each who
+// decided No go, the latest first, and those whose sign-off records no decision.
+export interface PlanDecision {
+  // No go while anyone's No go stands, whoever decided Go and when, so it takes the person who decided
+  // No go to change or withdraw it; else Go when anyone decided it; else null.
+  decision: Decision | null
+  go: (Signoff & Standing)[]
+  noGo: (Signoff & Standing)[]
+  undecided: (Signoff & Standing)[]
+}
+
+export function planDecision(signoffs: readonly (Signoff & Standing)[]): PlanDecision {
+  const standing = signoffs.filter(stands).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  const go = standing.filter(s => s.decision === "go")
+  const noGo = standing.filter(s => s.decision === "noGo")
+  return { decision: noGo.length ? "noGo" : go.length ? "go" : null, go, noGo, undecided: standing.filter(s => !s.decision) }
 }
 
 const COUNT_KEYS = ["passed", "failed", "blocked", "notRun", "notApplicable", "total"] as const

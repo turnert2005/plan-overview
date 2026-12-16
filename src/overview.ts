@@ -2,13 +2,13 @@
 // plan's settings. Pure: no SDK, no DOM, no clock; the caller says when yesterday began.
 
 import { bugChanges, buildRows, configurationRows, outcomeChanges, runsSince, type BugChange, type BuildRow, type ConfigurationRow, type OutcomeChange } from "./changes"
-import { goNoGo, holdingRule, type GoNoGo, type PlanSettings } from "./gonogo"
+import { criteriaCount, goNoGo, holdingRule, type CriteriaCount, type GoNoGo, type PlanSettings } from "./gonogo"
 import { countOutcomes, passPercent, suiteRows, type Bug, type Counts, type LinkedItem, type OtherItem, type PlanInfo, type Point, type Result, type Suite, type SuiteRow } from "./model"
 import { blockedList, linkedToFailing, otherRows, rankBugs, retestProblem, retestQueue, type BlockedRow, type BugRow, type OtherRow, type RetestRow } from "./needs"
 import { uncountedMentions, waitingForReview, waitingPoints, type Waiting, type WaitingPoint } from "./review"
 import { notRunReasons, type ReasonGroup } from "./reasons"
 import { planRounds, roundsCompared, type RoundDates, type Rounds } from "./rounds"
-import type { Signoff, Standing } from "./signoff"
+import { planDecision, type PlanDecision, type Signoff, type Standing } from "./signoff"
 import { forecast, type Forecast, type TrendDay } from "./trend"
 
 export interface PlanFacts {
@@ -55,6 +55,10 @@ export interface Overview {
   // The outcomes whose latest result's comment says the phrase in a sentence that does not count.
   uncounted: number
   gonogo: GoNoGo
+  // How many exit criteria the plan does not meet, of how many.
+  criteria: CriteriaCount
+  // What the people who signed off decided.
+  decision: PlanDecision
   suites: SuiteRow[]
   // Every Bug the plan found: open, ready for retest, then Closed, each by priority, then by the cases
   // it holds. The retest queue, the blocked list and the Bugs changed since yesterday take this order.
@@ -111,6 +115,7 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
   const underTest = rankBugs(facts.underTest, facts.points, null, [], undefined, settings.readyForRetest)
   const runs = runsSince(ran, since)
   const review = waitingForReview(facts.points, ran)
+  const gonogo = goNoGo(settings, counts, facts.bugs, review, withheld)
   return {
     facts,
     settings,
@@ -119,7 +124,9 @@ export function overview(facts: PlanFacts, settings: PlanSettings, since: string
     review,
     waiting: waitingPoints(facts.points, ran),
     uncounted: uncountedMentions(facts.points, ran),
-    gonogo: goNoGo(settings, counts, facts.bugs, review, withheld),
+    gonogo,
+    criteria: criteriaCount(gonogo),
+    decision: planDecision(facts.signoffs),
     suites: suiteRows(facts.suites, facts.points, ran),
     bugs,
     holding: bugs.filter(b => b.holds),

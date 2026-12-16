@@ -2,7 +2,8 @@
 // and for the Marketplace screenshots. It loads no SDK and calls nothing. The query picks the view:
 // ?layout=tabs&tab=bugs shows the tab view on its Bugs tab, ?open=cases opens the list of cases,
 // ?gap=201 opens the gap of Bug 201, ?print shows the sign-off sheet, ?many offers enough plans that the
-// header has a box to find one, and ?empty shows a plan with nothing in it.
+// header has a box to find one, ?empty shows a plan with nothing in it, and ?decision=go or none shows
+// the sample with a Go in place of its No go, or before anyone decides.
 
 import { fitChart } from "./fit"
 import { DEFAULT_SETTINGS } from "./gonogo"
@@ -13,7 +14,9 @@ import { SAMPLE_SINCE, SAMPLE_TODAY, samplePlan } from "./sample"
 
 const query = new URLSearchParams(location.search)
 const tab = query.get("tab")
-const sample = samplePlan()
+const plan = samplePlan()
+const decision = query.get("decision")
+const sample = decision === "go" ? { ...plan, signoffs: plan.signoffs.map(s => ({ ...s, decision: "go" as const })) } : decision === "none" ? { ...plan, signoffs: [] } : plan
 const facts = query.has("empty")
   ? { ...sample, plan: { ...sample.plan, description: "" }, suites: [], points: [], results: [], bugs: [], underTest: [], tasks: [], signoffs: [], trend: [] }
   : sample
