@@ -115,6 +115,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 94 | The lines that open tables | Default: each line that opens a table in the report is a complete sentence, and the page keeps its own lines, since the fixes I approved cover only the report's copy. |
 | 95 | The gap as built | My ruling, 2026-12-14: what a Bug does today comes from the newest failed result that has a comment, a Closed Bug shows none, and "Tests" also lists the earlier failures now passing, which settles how task 82 reads decisions 85 and 86. |
 | 96 | The Entra route | My ruling, 2026-12-15: each publish under `--entra` takes a Microsoft Entra token for a service principal in my own tenant, a Contributor on the publisher, from its own Azure CLI profile, and the personal token stays until a publish proves that route. |
+| 97 | The sign-off under the verdict | My ruling, 2026-12-15: the band names the latest sign-off that stands, with the verdict it recorded and when, since a team can release at No go, and the verdict itself still reads only the criteria. Default: it counts the others that stand, links to the Sign-off section, and shows on a closed plan and on one with no verdict. |
 
 Decisions 38 to 41 hold these parts, as I chose them on 2026-12-07.
 
@@ -672,6 +673,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Done 2026-12-15: on my word public 2.4.0 was published from commit bad3c5e under `--entra`, read back Valid, passed checkpoints 3 and 4, and was tagged v2.4.0. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
 | 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done 2026-12-15 in commits bc44d77 and 4feee4a, and proved when dev copy 2.4.2 went out under `--entra` with the service principal's token and read back Valid. |
+| 87 | Name the latest sign-off that stands under the verdict, as decision 97 rules, test-first. | Done 2026-12-15 in code, and not released: it waits on my word for a version and a dev copy. |
 
 ## After 1.0.0
 
@@ -1296,3 +1298,4 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | With no other flag, `--check` read dev copy 2.4.2 from the Marketplace, `--pat --check` read it too, and nothing was published. |
 | 2026-12-15 | The six sandbox changes of task 84's live check stay in place, so plan 45 still shows the 2.4.0 orders, reasons and gap for a recheck or a new screenshot. |
 | 2026-12-15 | The listing's screenshots were all taken before 2.4.0, so none shows its orders, the reasons not run or the gap, and whether to retake them from a dev copy waits on my word. |
+| 2026-12-15 | The band names the latest sign-off that stands under the verdict, for task 87, and 950 tests pass. |

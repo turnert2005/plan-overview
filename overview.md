@@ -12,6 +12,7 @@ It runs on Azure DevOps Services only, not on Azure DevOps Server.
 The page opens on one view of the whole plan.
 Its top holds a verdict band: the go/no-go, the plan's dates, the pass line, the outcome bar and the points not run by their reason.
 When the plan's runs fall into rounds, the band also names the current round and its days.
+Under the verdict, the band names the latest sign-off that stands, with the verdict it recorded and when, and a sign-off never changes the verdict.
 When the team sets the plan Inactive, the band says Closed and the end date in place of the go/no-go, and keeps the criteria as they stood.
 When a result's comment says "pending my review" in one of the sentence forms the README lists, the band also says how many outcomes are provisional until someone reviews them, by outcome, while the pass line still counts them as Azure DevOps does.
 A sentence that denies or clears review marks nothing.

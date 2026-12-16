@@ -471,11 +471,26 @@ function waitingHtml(d: Draw): string {
   return `<ul class="po-waiting">${items.join("")}</ul>`
 }
 
-// A band with the verdict, the plan's dates and a chip when its end has passed, beside the pass line,
-// the bar and how many outcomes wait for review, and under it the criteria, the unmet ones first. A
-// plan its team has closed shows that in place of the verdict and has no chip, its criteria as they
-// stood. When the page cannot read the criteria it says why in place of them, with no verdict. In the
-// tab view the tab names the section, so its heading is kept only for a screen reader.
+// Under the verdict, who signed off last of those whose sign-off stands, at what verdict and when, with
+// how many others stand and a button to the Sign-off section, or nothing when none stands. The verdict
+// reads only the criteria, so a team can release at No go, and this line says that someone signed off.
+function signedHtml(d: Draw): string {
+  const standing = d.o.facts.signoffs.filter(stands).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  if (!standing.length) return ""
+  const [latest] = standing
+  const when = timeWords(latest.at, d.locale, d.v.timeZone)
+  const others = standing.length - 1
+  return `<p class="po-signed">${esc(latest.name)} signed off at ${verdictWords(latest.verdict)}${when ? ` on ${esc(when)}` : ""}. ` +
+    (others ? `${plural(others, "more sign-off")} ${others === 1 ? "stands" : "stand"}. ` : "") +
+    `<button type="button" class="po-linkish" data-action="section" data-section="signoff">See the ${others ? "sign-offs" : "sign-off"}</button></p>`
+}
+
+// A band with the verdict, the latest sign-off that stands, the plan's dates and a chip when its end
+// has passed, beside the pass line, the bar and how many outcomes wait for review, and under it the
+// criteria, the unmet ones first. A plan its team has closed shows that in place of the verdict and has
+// no chip, its criteria as they stood. When the page cannot read the criteria it says why in place of
+// them, with no verdict. In the tab view the tab names the section, so its heading is kept only for a
+// screen reader.
 function gonogoSection(d: Draw): string {
   const { o, v, locale } = d
   const plan = o.facts.plan
@@ -489,7 +504,7 @@ function gonogoSection(d: Draw): string {
     : withheld ? `${mark("closed")}<span>No verdict</span>`
       : `<span class="po-hidden">Verdict: </span>${icon(go)}<span>${verdictWords(o.gonogo.verdict)}</span>`
   const band = `<div class="po-band ${closed ? "po-closed" : withheld ? "po-withheld" : go ? "po-go" : "po-nogo"}">` +
-    `<div class="po-decision"><h3 class="po-verdict">${verdict}${chip}</h3>` +
+    `<div class="po-decision"><h3 class="po-verdict">${verdict}${chip}</h3>${signedHtml(d)}` +
     `<p class="po-meta">${esc(metaWords(plan, v.today, locale, v.timeZone, true))}</p>${currentRoundHtml(d)}</div>` +
     `<div class="po-facts"><p class="po-pass">${passWords(o.counts, o.passPercent)}</p>${outcomeBar(o.counts, d.cases)}${reasonsLineHtml(o)}${notRunRateHtml(o)}${reviewHtml(o, "po-review")}${waitingHtml(d)}${uncountedHtml(o, "po-review")}${unreadHtml(d)}${linkedHtml(d)}</div></div>`
   const untested = o.gonogo.untested

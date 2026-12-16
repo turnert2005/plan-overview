@@ -387,6 +387,11 @@ button[aria-disabled="true"] {
   white-space: nowrap;
 }
 
+/* Who signed off, under the verdict, in the text color so it reads before the plan's dates. */
+.po-signed {
+  margin: 0 0 6px;
+}
+
 .po-meta {
   margin: 0;
   color: var(--po-muted);

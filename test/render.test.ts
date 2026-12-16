@@ -272,7 +272,7 @@ describe("the go/no-go", () => {
     expect(mixed).toContain('<button type="button" class="po-linkish" data-action="filter" data-outcome="any" title="Show every case, failed first">46% of the points pass.</button>')
     expect(mixed).not.toContain('data-outcome="failed" title="Show the cases with this outcome">3 points fail.')
     expect(block).toContain('<button type="button" class="po-linkish" data-action="filter" data-outcome="waiting" title="Show the cases with an outcome waiting for review">3 outcomes wait for review.</button>')
-    const noCases: PlanFacts = { ...samplePlan(), suites: [], points: [], results: [] }
+    const noCases: PlanFacts = { ...samplePlan(), suites: [], points: [], results: [], signoffs: [] }
     expect(sectionOf(draw(noCases, {}, CRITERIA), "gonogo")).not.toContain("<button")
   })
 
@@ -301,7 +301,7 @@ describe("the go/no-go", () => {
     expect(closed).toContain('<div class="po-band po-closed">')
     expect(closed).toContain('<svg class="po-icon po-icon-closed"')
     expect(closed).toContain("<span>Closed Wed 12/2 UTC</span></h3>")
-    expect(closed).not.toContain("No go")
+    expect(closed).not.toContain("<span>No go</span>")
     expect(closed).not.toContain("po-chip")
     expect(closed).toContain("Mon 11/23 to Wed 12/2 UTC. Iteration")
     expect(closed).toContain("Every Bug of severity 1 to 2, or with no severity, is Closed.")
@@ -321,7 +321,7 @@ describe("the go/no-go", () => {
     expect(withheld).toContain('<div class="po-band po-withheld">')
     expect(withheld).toContain('<h3 class="po-verdict"><svg class="po-icon po-icon-closed"')
     expect(withheld).toContain("<span>No verdict</span></h3>")
-    expect(withheld).not.toContain("No go")
+    expect(withheld).not.toContain("<span>No go</span>")
     expect(withheld).not.toContain('class="po-criteria"')
     expect(withheld).toContain(`<p class="po-withheld-why">${WHY}</p>`)
     expect(withheld).toContain('<p class="po-pass">')
@@ -336,6 +336,45 @@ describe("the go/no-go", () => {
       expect(html.indexOf('<h3 class="po-verdict">')).toBeLessThan(html.indexOf('class="po-pass"'))
     }
     expect(block).not.toContain('<p class="po-verdict">')
+  })
+
+  const signedOff = (html: string) => /<p class="po-signed">.*?<\/p>/.exec(sectionOf(html, "gonogo"))?.[0] ?? ""
+  const SEE_ONE = '<button type="button" class="po-linkish" data-action="section" data-section="signoff">See the sign-off</button>'
+  const SEE_ALL = SEE_ONE.replace("sign-off</button>", "sign-offs</button>")
+
+  it("says under the verdict who signed off, at what verdict and when, and leaves the verdict as it is", () => {
+    const line = `<p class="po-signed">Reviewer A signed off at No go on Wed 12/2, 5:00 PM UTC. ${SEE_ONE}</p>`
+    for (const html of [page, draw(samplePlan(), { layout: "tabs" })]) expect(signedOff(html)).toBe(line)
+    expect(block.indexOf(line)).toBeGreaterThan(block.indexOf("</h3>"))
+    expect(block.indexOf(line)).toBeLessThan(block.indexOf('class="po-meta"'))
+    expect(block).toContain("<span>No go</span>")
+    const none = sectionOf(draw({ ...samplePlan(), signoffs: [] }), "gonogo")
+    expect(none).not.toContain("po-signed")
+    expect(none).toContain("<span>No go</span>")
+  })
+
+  it("gives the verdict the sign-off recorded, not the one the plan has now", () => {
+    const [signoff] = samplePlan().signoffs
+    expect(signedOff(draw({ ...samplePlan(), signoffs: [{ ...signoff, verdict: "go" }] }))).toContain("Reviewer A signed off at Go on ")
+    const go: PlanSettings = { version: 1, criteria: [{ kind: "failed", atMost: 5 }], readyForRetest: "Resolved" }
+    expect(sectionOf(draw(samplePlan(), {}, go), "gonogo")).toContain("<span>Go</span>")
+    expect(signedOff(draw(samplePlan(), {}, go))).toContain("Reviewer A signed off at No go on ")
+  })
+
+  it("names only the latest sign-off that stands and counts the others that stand", () => {
+    const [first] = samplePlan().signoffs
+    const later = { ...first, name: "Reviewer C", at: "2026-12-03T09:00:00.000Z" }
+    const replaced = { ...first, name: "Reviewer D", at: "2026-12-03T10:00:00.000Z", replaced: { id: 9, at: "2026-12-03T11:00:00.000Z" } }
+    const withdrawn = { ...first, name: "Reviewer E", at: "2026-12-03T12:00:00.000Z", withdrawn: { id: 8, at: "2026-12-03T13:00:00.000Z", reason: "Wrong plan." } }
+    const of = (...signoffs: PlanFacts["signoffs"]) => signedOff(draw({ ...samplePlan(), signoffs }))
+    expect(of(later, first, replaced, withdrawn)).toBe(`<p class="po-signed">Reviewer C signed off at No go on Thu 12/3, 9:00 AM UTC. 1 more sign-off stands. ${SEE_ALL}</p>`)
+    expect(of(first, later, { ...first, name: "Reviewer F" })).toContain("UTC. 2 more sign-offs stand. ")
+    expect(of(replaced, withdrawn)).toBe("")
+  })
+
+  it("keeps the sign-off line on a plan its team closed and on one with no verdict", () => {
+    expect(signedOff(draw(withPlan({ active: false })))).toContain("Reviewer A signed off at No go on ")
+    expect(signedOff(draw(samplePlan(), {}, DEFAULT_SETTINGS, WHY))).toContain("Reviewer A signed off at No go on ")
   })
 
   it("says the verdict in one line, as the heading reads it", () => {
