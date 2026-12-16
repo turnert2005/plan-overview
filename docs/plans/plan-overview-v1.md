@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-15
+lastUpdated: 2026-12-16
 owner: Scott Turner
 ---
 
@@ -1314,3 +1314,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | The sign-off form asks for Go or No go, and the page shows that decision with the exit criteria not met, for task 88, and 963 tests pass. |
 | 2026-12-15 | The criteria entry still says "The plan is a Go when every criterion is met:", because a reader outside this repository may match those words, so changing it waits on me. |
 | 2026-12-16 | No line of the page, the files or the listing's text says a Bug holds the go-live, for task 89, except the caption of a screenshot that still shows it, and 963 tests pass. |
+| 2026-12-16 | On my word main moved on GitHub from f6a5316 to 9b0305e, carrying the retaken screenshots and version 2.4.1. |
+| 2026-12-16 | Checkpoint 3 passed in a fresh clone at 9b0305e, where all 946 tests passed, hub.js matched 2.4.0's, the scopes and the page policy were those of e4fbcc7, and the other eleven files matched the tree. |
+| 2026-12-16 | On my word public 2.4.1 was published with the service principal's token, and the listing read back Valid at version 2.4.1. |
+| 2026-12-16 | Checkpoint 4 passed, because the package on the Marketplace, its five screenshots and the hub.js it serves all match the clean build at 9b0305e. |
