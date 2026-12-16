@@ -1318,3 +1318,4 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-16 | Checkpoint 3 passed in a fresh clone at 9b0305e, where all 946 tests passed, hub.js matched 2.4.0's, the scopes and the page policy were those of e4fbcc7, and the other eleven files matched the tree. |
 | 2026-12-16 | On my word public 2.4.1 was published with the service principal's token, and the listing read back Valid at version 2.4.1. |
 | 2026-12-16 | Checkpoint 4 passed, because the package on the Marketplace, its five screenshots and the hub.js it serves all match the clean build at 9b0305e. |
+| 2026-12-16 | On my word the tag v2.4.1 was pushed at 9b0305e, and GitHub then held only main and the tags v2.1.0, v2.3.0, v2.4.0 and v2.4.1. |
