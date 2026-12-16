@@ -669,7 +669,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 81 | Read the `Not run:` tags of each Test Case, and show the reasons in the Summary, in Outcomes and under each case not run, test-first. | Done 2026-12-14 on branch feature/2.4.0. |
 | 82 | Read each Bug's Acceptance Criteria, and open a Bug's row to show its gap, test-first. | Done 2026-12-14 on branch feature/2.4.0. |
 | 83 | Say in the privacy statement, the listing and the README that the page reads Tags, Priority and Acceptance Criteria. | Done 2026-12-14 on branch feature/2.4.0. |
-| 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Open, with its live check passed on dev copy 2.4.1 on 2026-12-15, and the public version waiting on my word. |
+| 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Done 2026-12-15: on my word public 2.4.0 was published from commit bad3c5e under `--entra`, read back Valid, and passed checkpoints 3 and 4. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
 | 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done 2026-12-15 in commits bc44d77 and 4feee4a, and proved when dev copy 2.4.2 went out under `--entra` with the service principal's token and read back Valid. |
 
@@ -1287,3 +1287,7 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | Dev copy 2.4.2 read back Valid, and the hub.js it serves matches the clean build at 5a663dd. |
 | 2026-12-15 | On my word the version went to 2.4.0, with its README row, in b906fde. |
 | 2026-12-15 | On my word, main at 0a3f6f4 merged into feature/2.4.0, bringing the plan rows of dev copy 2.4.2, and 944 tests pass. |
+| 2026-12-15 | On my word main fast-forwarded to bad3c5e and was pushed. |
+| 2026-12-15 | Checkpoint 3 passed in a fresh clone at bad3c5e, where all 944 tests passed, the packaged hub.js matched the clean build and dev copy 2.4.2, the scopes and the page policy were those of e4fbcc7, and the other eleven files matched the tree. |
+| 2026-12-15 | On my word public 2.4.0 was published under `--entra` with the service principal's token, so no personal token took part, and the listing read back Valid at version 2.4.0. |
+| 2026-12-15 | Checkpoint 4 passed, because the package on the Marketplace and the hub.js it serves both match the clean build at bad3c5e. |
