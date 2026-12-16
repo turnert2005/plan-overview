@@ -671,7 +671,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 83 | Say in the privacy statement, the listing and the README that the page reads Tags, Priority and Acceptance Criteria. | Done 2026-12-14 on branch feature/2.4.0. |
 | 84 | Release 2.4.0 with tasks 80 to 83: a dev copy above 2.3.1 on my word, a live check that the top row of each tab is the first thing to act on, on a sandbox plan whose cases carry tags and whose Bugs carry priorities and Acceptance Criteria written on my word, then the public version on my word. | Open, with its live check passed on dev copy 2.4.1 on 2026-12-15, and the public version waiting on my word. |
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
-| 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done in code 2026-12-15 in commits bc44d77 and 4feee4a, and checked against dev copy 2.4.0 with the service principal's token, while a publish by that route waits on me. |
+| 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done 2026-12-15 in commits bc44d77 and 4feee4a, and proved when dev copy 2.4.2 went out under `--entra` with the service principal's token and read back Valid. |
 
 ## After 1.0.0
 
@@ -1282,3 +1282,8 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | The service principal became a Contributor on the publisher by the ID of its Azure DevOps profile, as Microsoft's walkthrough on publisher members advises. |
 | 2026-12-15 | Under `--entra --check` the service principal's token read dev copy 2.4.0 from the Marketplace, and nothing was published. |
 | 2026-12-15 | On my word, main at dbcc914 merged into feature/2.4.0, bringing the plan rows of the public 2.3.0, the tag v2.3.0 and the Entra route of P8-2, as decision 96 and task 86, and 944 tests pass. |
+| 2026-12-15 | On my word dev copy 2.4.2 was published under `--entra` from 5a663dd, the merge of main into the 2.4.0 branch, in a copy that held no `.env`, so no personal token took part. |
+| 2026-12-15 | tfx stopped waiting before the Marketplace finished its check, so `--check` read the version back until it was Valid. |
+| 2026-12-15 | Dev copy 2.4.2 read back Valid, and the hub.js it serves matches the clean build at 5a663dd. |
+| 2026-12-15 | On my word the version went to 2.4.0, with its README row, in b906fde. |
+| 2026-12-15 | On my word, main at 0a3f6f4 merged into feature/2.4.0, bringing the plan rows of dev copy 2.4.2, and 944 tests pass. |
