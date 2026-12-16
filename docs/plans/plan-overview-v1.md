@@ -1294,3 +1294,5 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-15 | On my word the tag v2.4.0 was pushed at bad3c5e, and GitHub then held only main and the tags v2.1.0, v2.3.0 and v2.4.0. |
 | 2026-12-15 | On my word the publish script takes the service principal's token from Azure CLI by default and the personal token only under `--pat`, in commit 78737bd. |
 | 2026-12-15 | With no other flag, `--check` read dev copy 2.4.2 from the Marketplace, `--pat --check` read it too, and nothing was published. |
+| 2026-12-15 | The six sandbox changes of task 84's live check stay in place, so plan 45 still shows the 2.4.0 orders, reasons and gap for a recheck or a new screenshot. |
+| 2026-12-15 | The listing's screenshots were all taken before 2.4.0, so none shows its orders, the reasons not run or the gap, and whether to retake them from a dev copy waits on my word. |
