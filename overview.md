@@ -5,7 +5,7 @@ It does not say whether the plan can go live, or what it still needs before it c
 Test Plan Overview adds a **Test Plan Overview** page to the Test Plans group that answers both for one plan at a time.
 It runs on Azure DevOps Services only, not on Azure DevOps Server.
 
-![The Summary of a sample plan in the dark theme: the Word report and Excel workbook buttons, the No go verdict band, the two unmet criteria and the What is needed band](images/screenshot-dark.png)
+![The Summary of a sample plan in the dark theme: the Word report and Excel workbook buttons, the No go verdict band with the points not run by their reason, the two unmet criteria and the What is needed band](images/screenshot-dark.png)
 
 ## What it shows
 
@@ -36,7 +36,7 @@ Each list shows its first 10 and its count, with a button to the section that ha
 
 ![The two rounds of a sample plan with their cases run, passed and failed, and each case's outcome in each round, with one failed case fixed](images/screenshot-rounds-dark.png)
 
-![The Bugs the plan found, with the three that hold the go-live first, and a Bug its cases only test](images/screenshot-bugs-dark.png)
+![The Bugs the plan found, with the three that hold the go-live first and the gap of the first one open, and a Bug its cases only test](images/screenshot-bugs-dark.png)
 
 ![The builds, the configurations and a No go sign-off that replaced the same person's earlier one](images/screenshot-signoff-dark.png)
 
