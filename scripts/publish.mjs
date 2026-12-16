@@ -9,11 +9,12 @@
 // --dev-version <x.y.z> gives the private copy its own version, so it can be republished to recheck a
 // fix while the listing keeps the version in vss-extension.json.
 //
-// The token comes from .env, or with --entra from Azure CLI: a Microsoft Entra token for the account
-// signed in there, which lasts about an hour, so each run takes a fresh one. The Marketplace takes it
-// from a service principal that is a member of the publisher, signed in to its own Azure CLI profile,
-// which PLANOVERVIEW_AZURE_CONFIG_DIR in .env names. --check reads the Marketplace entry with that
-// token in place of a publish, which proves the token and changes nothing.
+// The token comes from Azure CLI: a Microsoft Entra token for the account signed in there, which lasts
+// about an hour, so each run takes a fresh one. The Marketplace takes it from a service principal that
+// is a member of the publisher, signed in to its own Azure CLI profile, which
+// PLANOVERVIEW_AZURE_CONFIG_DIR in .env names. --pat takes the personal token in .env in its place.
+// --check reads the Marketplace entry with the token in place of a publish, which proves the token and
+// changes nothing.
 //
 // The token is passed to a directly spawned node process (no shell), so it does not enter shell
 // history or cmd.exe parsing; like any CLI argument it remains visible to local process enumeration

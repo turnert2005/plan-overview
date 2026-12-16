@@ -17,8 +17,8 @@ import {
 const token = "sample.entra.token-for-tests"
 
 describe("the publish arguments", () => {
-  it("publish the private copy by default", () => {
-    expect(parsePublishArgs([])).toEqual({ ok: true, wantsPublic: false, devVersion: null, entra: false, check: false, extra: [] })
+  it("publish the private copy by default, with a token from Azure CLI", () => {
+    expect(parsePublishArgs([])).toEqual({ ok: true, wantsPublic: false, devVersion: null, entra: true, check: false, extra: [] })
   })
 
   it("publish the listing only with --public", () => {
@@ -38,12 +38,21 @@ describe("the publish arguments", () => {
     expect(parsePublishArgs(["--public", "--dev-version", "2.4.1"])).toMatchObject({ ok: false })
   })
 
-  it("take the token from Azure CLI with --entra", () => {
+  it("take the token from .env only with --pat", () => {
+    expect(parsePublishArgs(["--pat"])).toMatchObject({ ok: true, entra: false, extra: [] })
+  })
+
+  it("still take --entra, which names the default", () => {
     expect(parsePublishArgs(["--entra"])).toMatchObject({ ok: true, entra: true, extra: [] })
   })
 
+  it("refuse --pat with --entra, since each names a different token", () => {
+    expect(parsePublishArgs(["--pat", "--entra"])).toEqual({ ok: false, error: "--pat and --entra name different tokens, so pass one of them." })
+  })
+
   it("read the Marketplace entry in place of a publish with --check", () => {
-    expect(parsePublishArgs(["--entra", "--check"])).toMatchObject({ ok: true, entra: true, check: true, extra: [] })
+    expect(parsePublishArgs(["--check"])).toMatchObject({ ok: true, entra: true, check: true, extra: [] })
+    expect(parsePublishArgs(["--pat", "--check"])).toMatchObject({ ok: true, entra: false, check: true, extra: [] })
   })
 
   it("refuse tfx arguments with --check, since nothing is published", () => {
@@ -51,11 +60,11 @@ describe("the publish arguments", () => {
   })
 
   it("pass any other argument to tfx", () => {
-    expect(parsePublishArgs(["--share-with", "sandbox", "--entra"])).toMatchObject({ ok: true, entra: true, extra: ["--share-with", "sandbox"] })
+    expect(parsePublishArgs(["--share-with", "sandbox", "--pat"])).toMatchObject({ ok: true, entra: false, extra: ["--share-with", "sandbox"] })
   })
 })
 
-describe("the token from .env", () => {
+describe("the token from .env, under --pat", () => {
   it("reads the publish token, with one layer of quotes taken off", () => {
     const env = parseEnv('# comment\r\nPLANOVERVIEW_PUBLISH_PAT="abc"\r\nOTHER=1\r\n')
     expect(patFromEnv(env)).toEqual({ token: "abc" })
@@ -65,13 +74,14 @@ describe("the token from .env", () => {
     const got = patFromEnv(parseEnv("PLANOVERVIEW_DEV_PAT=def\n"))
     expect(got.token).toBe("def")
     expect(got.warning).toMatch(/PLANOVERVIEW_DEV_PAT/)
+    expect(got.warning).toMatch(/without --pat/)
   })
 
   it("names both ways to publish when .env holds no token", () => {
     const got = patFromEnv({})
     expect(got.token).toBeUndefined()
     expect(got.error).toMatch(/\.env\.example/)
-    expect(got.error).toMatch(/--entra/)
+    expect(got.error).toMatch(/without --pat/)
   })
 })
 
@@ -104,6 +114,7 @@ describe("the token from Azure CLI", () => {
       const got = tokenFromAz(run)
       expect(got.token).toBeUndefined()
       expect(got.error).toMatch(/not installed/)
+      expect(got.error).toMatch(/--pat/)
     }
   })
 

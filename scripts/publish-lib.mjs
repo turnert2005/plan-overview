@@ -25,26 +25,30 @@ export function parseEnv(text) {
   return out
 }
 
-// --public publishes the listing, --dev-version <x.y.z> versions the private copy, --entra takes the
-// token from Azure CLI, and --check reads the Marketplace entry in place of a publish. Every other
-// argument goes to tfx.
+// --public publishes the listing, --dev-version <x.y.z> versions the private copy, --pat takes the
+// token from .env in place of Azure CLI's, and --check reads the Marketplace entry in place of a
+// publish. --entra names the default. Every other argument goes to tfx.
 export function parsePublishArgs(args) {
   const at = args.indexOf("--dev-version")
   const devVersion = at < 0 ? null : (args[at + 1] ?? "")
   if (devVersion !== null && !/^\d+\.\d+\.\d+$/.test(devVersion)) {
     return { ok: false, error: "--dev-version needs a version such as 1.1.1" }
   }
-  const own = new Set(["--public", "--entra", "--check"])
+  const own = new Set(["--public", "--entra", "--pat", "--check"])
   const extra = args.filter((arg, i) => !own.has(arg) && (at < 0 || (i !== at && i !== at + 1)))
   const wantsPublic = args.includes("--public")
   const check = args.includes("--check")
   if (wantsPublic && devVersion !== null) {
     return { ok: false, error: "--dev-version is for the private copy, and the listing takes its version from vss-extension.json." }
   }
+  const pat = args.includes("--pat")
+  if (pat && args.includes("--entra")) {
+    return { ok: false, error: "--pat and --entra name different tokens, so pass one of them." }
+  }
   if (check && extra.length > 0) {
     return { ok: false, error: "--check publishes nothing, so it takes no tfx arguments." }
   }
-  return { ok: true, wantsPublic, devVersion, entra: args.includes("--entra"), check, extra }
+  return { ok: true, wantsPublic, devVersion, entra: !pat, check, extra }
 }
 
 export function patFromEnv(env) {
@@ -52,10 +56,10 @@ export function patFromEnv(env) {
   if (env.PLANOVERVIEW_DEV_PAT) {
     return {
       token: env.PLANOVERVIEW_DEV_PAT,
-      warning: "WARN: falling back to PLANOVERVIEW_DEV_PAT, which is broadly scoped. Mint a Marketplace-publish-only PAT as PLANOVERVIEW_PUBLISH_PAT, or publish with --entra.",
+      warning: "WARN: falling back to PLANOVERVIEW_DEV_PAT, which is broadly scoped. Mint a Marketplace-publish-only PAT as PLANOVERVIEW_PUBLISH_PAT, or publish without --pat.",
     }
   }
-  return { error: "No PLANOVERVIEW_PUBLISH_PAT or PLANOVERVIEW_DEV_PAT in .env (see .env.example). Or pass --entra to take a token from Azure CLI." }
+  return { error: "No PLANOVERVIEW_PUBLISH_PAT or PLANOVERVIEW_DEV_PAT in .env (see .env.example). Or publish without --pat, which takes a token from Azure CLI." }
 }
 
 // The environment Azure CLI runs in: the Azure CLI profile that .env names, such as one where a
@@ -72,7 +76,7 @@ export function tokenFromAz(run) {
   // cmd.exe says "is not recognized" with exit 1 or 9009, and a POSIX shell says "not found" with 127.
   const missing = /\baz\b.*(is not recognized|not found)/i.test(stderr)
   if (run.error?.code === "ENOENT" || run.status === 9009 || run.status === 127 || missing) {
-    return { error: "Azure CLI is not installed, so --entra has no token. Install it, sign in with az login, then run this again." }
+    return { error: "Azure CLI is not installed, so there is no Microsoft Entra token. Install it and sign in with az login, or pass --pat for the token in .env, then run this again." }
   }
   if (run.status !== 0) {
     const first = (stderr.split(/\r?\n/).find((line) => line.trim() !== "") ?? "").trim()
