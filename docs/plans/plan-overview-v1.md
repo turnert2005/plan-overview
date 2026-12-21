@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-16
+lastUpdated: 2026-12-20
 owner: Scott Turner
 ---
 
@@ -679,7 +679,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
 | 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done 2026-12-15 in commits bc44d77 and 4feee4a, and proved when dev copy 2.4.2 went out under `--entra` with the service principal's token and read back Valid. |
 | 87 | Name the latest sign-off that stands under the verdict, as decision 97 rules, test-first. | Done 2026-12-15 in commit c072d92, and task 88 replaced it before any release. |
-| 88 | Ask each sign-off for Go or No go, and show that decision in place of the page's own verdict, as decisions 98 to 100 rule, for the page, the printed sheet, the report and the workbook. | Done 2026-12-15 in code, and not released: it waits on my word for a version and a dev copy, and on the toolkit for layout 3. |
+| 88 | Ask each sign-off for Go or No go, and show that decision in place of the page's own verdict, as decisions 98 to 100 rule, for the page, the printed sheet, the report and the workbook. | Done 2026-12-15 in code, and passed a live check on dev copy 2.4.3 on 2026-12-20, but not released: it waits on my word for a version above 2.4.1, and on the toolkit for layout 3. |
 | 89 | Say that a Bug does not meet the exit criteria, not that it holds the go-live, as decision 101 rules, on the page, the printed sheet, the report, the workbook and the listing, test-first. | Done 2026-12-16 in code, and not released: it goes out with task 88. |
 
 ## After 1.0.0
@@ -1319,3 +1319,14 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-16 | On my word public 2.4.1 was published with the service principal's token, and the listing read back Valid at version 2.4.1. |
 | 2026-12-16 | Checkpoint 4 passed, because the package on the Marketplace, its five screenshots and the hub.js it serves all match the clean build at 9b0305e. |
 | 2026-12-16 | On my word the tag v2.4.1 was pushed at 9b0305e, and GitHub then held only main and the tags v2.1.0, v2.3.0, v2.4.0 and v2.4.1. |
+| 2026-12-16 | On my word main moved on GitHub from 9b0305e to 370201e, carrying tasks 88 and 89 merged with the work of 2.4.1. |
+| 2026-12-16 | On my word dev copy 2.4.3 went out from 687a096 to the sandbox only, with the service principal's token, after 963 tests passed, and read back Valid. |
+| 2026-12-20 | On my word the live check of dev copy 2.4.3 ran on plan 45 in a throwaway window, with any save of the view blocked, and the hub.js it served matched the clean build at 687a096. |
+| 2026-12-20 | Before the check the band read "Exit criteria not met" with no decision yet, and the form chose neither Go nor No go. |
+| 2026-12-20 | The page named Bug 56 in the words of task 89, as a Bug that would not meet the exit criteria. |
+| 2026-12-20 | A sign-off with no decision and no role was refused with "Choose Go or No go." and "Give your role.", and nothing was written. |
+| 2026-12-20 | Before it was recorded, a Go as Tester read "Decision: Go, with 5 of 5 exit criteria not met." with the counts and the note. |
+| 2026-12-20 | Recording it was one write, to the work item of plan 45, and its entry opened "Test Plan Overview sign-off: Go." with the "Decision:" line of decision 99. |
+| 2026-12-20 | On a fresh load the band turned amber with "Go, with 5 exit criteria not met", named who decided and when, and its link opened the Sign-off section. |
+| 2026-12-20 | Withdrawing the sign-off was the second and last write, and the band went back to "Exit criteria not met". |
+| 2026-12-20 | The test sign-off and its withdrawal stay in the Discussion of plan 45. |
