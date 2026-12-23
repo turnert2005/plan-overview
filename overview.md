@@ -40,7 +40,7 @@ Each list shows its first 10 and its count, with a button to the section that ha
 
 ![The two rounds of a sample plan with their cases run, passed and failed, and each case's outcome in each round, with one failed case fixed](images/screenshot-rounds-dark.png)
 
-![The Bugs the plan found, with the three that hold the go-live first and the gap of the first one open, and a Bug its cases only test](images/screenshot-bugs-dark.png)
+![The Bugs the plan found, opening with their totals by state and severity, then the three that do not meet the exit criteria with the gap of the first one open, and a Bug its cases only test](images/screenshot-bugs-dark.png)
 
 ![The builds, the configurations and a Go sign-off with two exit criteria not met, which replaced the same person's earlier sign-off](images/screenshot-signoff-dark.png)
 
