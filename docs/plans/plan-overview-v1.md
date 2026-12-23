@@ -3,7 +3,7 @@ status: active
 type: plan
 scope: L
 created: 2026-12-03
-lastUpdated: 2026-12-20
+lastUpdated: 2026-12-23
 owner: Scott Turner
 ---
 
@@ -120,6 +120,7 @@ The page reads Azure DevOps live with the viewer's own access, through the REST 
 | 99 | How a decision is recorded | Default: the entry keeps its opening, which now gives the person's decision, so a reader that looks for "sign-off: Go." finds one, and a line that opens "Decision:" marks it. An entry without that line gives no decision, and the page never guesses one. |
 | 100 | Layout 3 | Default: the workbook's Summary gives Decision, Exit criteria and Exit criteria not met in place of Verdict, the Sign-offs sheet does the same, and the layout number goes to 3, so the document toolkit must read it before the release. |
 | 101 | Bugs and the exit criteria | My ruling, 2026-12-16: a Bug does not hold the go-live, since a person decides that, so the page says "6 Bugs do not meet the exit criteria". Default: the Bugs table's Go-live column becomes Exit criteria, which reads Not met or Met, and Not counted in the workbook for a Bug under test or an item outside the Bug category. Layout 3 takes the new column, since it is not yet released. |
+| 102 | Totals of the Bugs | My ask of 2026-12-23, with the layout as a default: the Bugs section opens with how many Bugs the plan found, open and Closed, how many of the open are ready for retest, how many do not meet the exit criteria and how many more are under test, then a table of the Bugs found by state, in the order of the workflow, and by severity from Severity 1 to the highest found, with totals, while the tab's badge, the report and the workbook stay as they are. |
 
 Decisions 38 to 41 hold these parts, as I chose them on 2026-12-07.
 
@@ -247,7 +248,7 @@ Under it a collapsed "About this plan" shows the plan's description, made safe, 
 | 2 | Outcomes | Each suite or requirement with passed, failed, blocked and not run, the points not run by reason, and each case with its worst outcome, its reason when it has not run, its pass rate across its runs, its runs by round and each of its results, to find, filter and sort. |
 | 3 | Rounds | Each round with its dates and its cases run, passed, failed and blocked, then each case's last outcome in each round and its movement. |
 | 4 | Trend | Outcomes by day toward the end date, with a forecast. |
-| 5 | Bugs | Each Bug's severity, priority, state, target date, whether it meets the exit criteria, the cases it fails, with the configurations where a test found it when the plan has more than one, and its gap when its row opens, in the order the Orders section gives. |
+| 5 | Bugs | How many Bugs the plan found, open and Closed, with a count of them by state and severity, then each Bug's severity, priority, state, target date, whether it meets the exit criteria, the cases it fails, with the configurations where a test found it when the plan has more than one, and its gap when its row opens, in the order the Orders section gives. |
 | 6 | Retest queue | The cases whose Bug is in the state the team sets as ready for retest, on the configurations where a test found it. |
 | 7 | Blocked | Each blocked case, what it waits on and who owns that. |
 | 8 | Linked work items | The work items linked to the plan, of any type, with how many of each type. |
@@ -681,6 +682,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 87 | Name the latest sign-off that stands under the verdict, as decision 97 rules, test-first. | Done 2026-12-15 in commit c072d92, and task 88 replaced it before any release. |
 | 88 | Ask each sign-off for Go or No go, and show that decision in place of the page's own verdict, as decisions 98 to 100 rule, for the page, the printed sheet, the report and the workbook. | Done 2026-12-15 in code, and passed a live check on dev copy 2.4.3 on 2026-12-20, but not released: it waits on my word for a version above 2.4.1, and on the toolkit for layout 3. |
 | 89 | Say that a Bug does not meet the exit criteria, not that it holds the go-live, as decision 101 rules, on the page, the printed sheet, the report, the workbook and the listing, test-first. | Done 2026-12-16 in code, and not released: it goes out with task 88. |
+| 90 | Open the Bugs section with the totals of the Bugs, as decision 102 rules, in both views of the page and in the listing, test-first. | Done 2026-12-23 in code, and not released: it goes out with task 88. |
 
 ## After 1.0.0
 

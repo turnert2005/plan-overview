@@ -2,7 +2,7 @@
 // cases, each with who owns the next step. Pure: no SDK, no DOM, no clock.
 
 import { holdsGoLive, isClosed, type Holding } from "./gonogo"
-import { byWorst, latestResult, pushTo, resultsByPoint, WORST_FIRST, type Bug, type OtherItem, type Outcome, type Person, type Point, type Result } from "./model"
+import { byWorst, latestResult, pushTo, resultsByPoint, WORST_FIRST, type Bug, type OtherItem, type Outcome, type Person, type Point, type Result, type StateCategory } from "./model"
 
 export interface BugRow {
   bug: Bug
@@ -250,6 +250,39 @@ export function otherRows(others: readonly OtherItem[], points: readonly Point[]
 }
 
 export const sameState = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+// One state in the totals that open the Bugs section: how many Bugs are in it, by severity, severity 1
+// first and none last, and in all.
+export interface StateTally {
+  state: string
+  bySeverity: Map<number | null, number>
+  total: number
+}
+
+// The steps of a Bug's workflow, in order, by the category of its state.
+const STEPS: readonly StateCategory[] = ["Proposed", "InProgress", "Resolved", "Completed", "Removed"]
+
+// The Bugs by state, in the order of the workflow: by the step its category gives, new, in progress,
+// resolved, Closed and then removed, then within a step by the project's order of its Bug states when
+// the page read them, a state the project lacks after those it has, then by name.
+export function bugsByState(bugs: readonly Bug[], states?: readonly string[] | null): StateTally[] {
+  const rows = new Map<string, { tally: StateTally; step: number }>()
+  for (const bug of bugs) {
+    const row = rows.get(bug.state) ?? { tally: { state: bug.state, bySeverity: new Map(), total: 0 }, step: STEPS.length }
+    row.step = Math.min(row.step, STEPS.indexOf(bug.stateCategory))
+    row.tally.bySeverity.set(bug.severity, (row.tally.bySeverity.get(bug.severity) ?? 0) + 1)
+    row.tally.total++
+    rows.set(bug.state, row)
+  }
+  const place = (state: string) => {
+    const at = states?.findIndex(s => sameState(s, state)) ?? -1
+    return at < 0 ? Number.MAX_SAFE_INTEGER : at
+  }
+  const severity = (s: number | null) => s ?? Number.MAX_SAFE_INTEGER
+  return [...rows.values()]
+    .sort((a, b) => a.step - b.step || place(a.tally.state) - place(b.tally.state) || a.tally.state.localeCompare(b.tally.state))
+    .map(({ tally }) => ({ ...tally, bySeverity: new Map([...tally.bySeverity].sort((a, b) => severity(a[0]) - severity(b[0]))) }))
+}
 
 // The points whose results are associated with each Bug, by the Bug's id and then by case.
 export type BugPoints = Map<number, Map<number, Point[]>>

@@ -16,7 +16,7 @@ See `docs/plans/plan-overview-v1.md` for the plan, its decisions and its tasks.
 |---|---|---|
 | Facts and counts | `src/model.ts` | Sorts outcomes, counts each suite's points and counts each case's runs. |
 | Go/no-go | `src/gonogo.ts` | Finds the Bugs that do not meet the exit criteria, checks each exit criterion, counts those not met and reads a team's saved settings. |
-| What is needed | `src/needs.ts` | Ranks the Bugs by state, priority and cases held, lists the retest queue and the blocked cases, reads a Bug's cases and what a blocked case waits on from each point's latest result, and gathers each Bug's gap. |
+| What is needed | `src/needs.ts` | Ranks the Bugs by state, priority and cases held, counts the Bugs found by state and severity, lists the retest queue and the blocked cases, reads a Bug's cases and what a blocked case waits on from each point's latest result, and gathers each Bug's gap. |
 | Review | `src/review.ts` | Finds and counts the outcomes whose latest result's comment says they wait for review, by outcome. |
 | Reasons | `src/reasons.ts` | Groups the points not run by the reason a tag on each Test Case gives. |
 | Trend | `src/trend.ts` | Reads the Analytics trend and forecasts the points that pass by the end date. |
@@ -143,7 +143,7 @@ Sign-offs held in the extension's data storage with no entry in the Discussion a
 
 | Version | Date | Description |
 |---------|------|-------------|
-| 2.5.0 | 2026-12-23 | Leaves Go or No go to the people who sign off: the page says whether the plan meets its exit criteria, each sign-off records its signer's decision, a No go that stands holds the page at No go, a Bug is said not to meet the exit criteria rather than to hold the go-live, and a sign-off made before 2.5.0 gives no decision until its signer signs off again. |
+| 2.5.0 | 2026-12-23 | Leaves Go or No go to the people who sign off and totals the Bugs: the page says whether the plan meets its exit criteria, each sign-off records its signer's decision, a No go that stands holds the page at No go, a Bug is said not to meet the exit criteria rather than to hold the go-live, a sign-off made before 2.5.0 gives no decision until its signer signs off again, and the Bugs section opens with how many Bugs the plan found, open and Closed, and a count of them by state and severity. |
 | 2.4.1 | 2026-12-16 | Retakes the listing's screenshots so they show the 2.4.0 orders, the reasons not run and the gap, with no change to the page. |
 | 2.4.0 | 2026-12-15 | Puts what needs action first in each list that is not in date or round order, ranks the Bugs by state and then priority, groups the points not run by the reason tagged on their Test Case, and opens a Bug's row to show its gap: when it counts as fixed, the cases it holds or now passes, and what it does today. |
 | 2.3.0 | 2026-12-14 | Adds a Word report and an Excel workbook of the plan beside Refresh, puts runs in rounds by name or by the owner's round dates and compares each case round to round, opens a case's row to list each of its results, counts a Bug's cases by each point's latest result, says what a blocked point waits on from its latest result, and reads a date stored at midnight UTC as the day it names. |

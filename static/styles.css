@@ -753,6 +753,21 @@ button[aria-disabled="true"] {
   min-width: 10em;
 }
 
+/* The totals that open the Bugs section read as plain text, not as a muted intro. Their table by state
+   is only as wide as its numbers need, and its total row is bold. */
+.po-totals {
+  margin: 0 0 10px;
+}
+
+.po-table.po-states-table {
+  width: auto;
+}
+
+.po-states-table .po-total th,
+.po-states-table .po-total td {
+  font-weight: 600;
+}
+
 /* A Bug's gap, opened under its row on a softer ground: when it counts as fixed, its tests and what it
    does today, each under a small head of its own. A comment keeps the lines its tester gave it. */
 .po-bugs-table tbody .po-bug-gap > td {

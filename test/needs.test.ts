@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest"
 
-import { blockedList, linkedToFailing, otherRows, rankBugs, retestProblem, retestQueue } from "../src/needs"
+import { blockedList, bugsByState, linkedToFailing, otherRows, rankBugs, retestProblem, retestQueue } from "../src/needs"
 import type { Bug, OtherItem, Point, Result } from "../src/model"
 
 const point = (id: number, caseId: number, outcome: Point["outcome"], configuration = "Chrome", tester = "Tester A"): Point => ({
@@ -506,5 +506,41 @@ describe("the gap on each Bug", () => {
     const [row] = rankBugs([bug(61, 2, "Active", "InProgress", [121])], points, holding, [...ran, rollUp], { ran, testLinks: new Map() })
     expect(row.today).toBeNull()
     expect(rankBugs([bug(61, 2, "Active", "InProgress", [121])], points, null, [rollUp])[0].today?.comment).toBe("Copied into the roll-up run.")
+  })
+})
+
+describe("the Bugs by state", () => {
+  const BUGS = [
+    bug(71, 2, "Closed", "Completed", []),
+    bug(72, 1, "Active", "InProgress", []),
+    bug(73, null, "New", "Proposed", []),
+    bug(74, 3, "Testing", "InProgress", []),
+    bug(75, 3, "Active", "InProgress", []),
+    bug(76, 4, "Removed", "Removed", []),
+    bug(77, 2, "Resolved", "Resolved", []),
+    bug(78, 2, "Committed", "InProgress", []),
+  ]
+  const states = (rows: ReturnType<typeof bugsByState>) => rows.map(r => r.state)
+
+  it("goes in the order of the workflow: new, in progress, resolved, Closed, then removed, and by name within each", () => {
+    expect(states(bugsByState(BUGS))).toEqual(["New", "Active", "Committed", "Testing", "Resolved", "Closed", "Removed"])
+  })
+
+  it("takes the project's order of its Bug states within each step, and puts a state the project lacks after those it has", () => {
+    const project = ["New", "Testing", "Active", "Resolved", "Closed", "Removed"]
+    expect(states(bugsByState(BUGS, project))).toEqual(["New", "Testing", "Active", "Committed", "Resolved", "Closed", "Removed"])
+  })
+
+  it("counts each state's Bugs by severity, none apart, and in all", () => {
+    const active = bugsByState(BUGS).find(r => r.state === "Active")!
+    expect([...active.bySeverity]).toEqual([[1, 1], [3, 1]])
+    expect(active.total).toBe(2)
+    const added = bugsByState(BUGS).find(r => r.state === "New")!
+    expect([...added.bySeverity]).toEqual([[null, 1]])
+    expect(bugsByState(BUGS).reduce((n, r) => n + r.total, 0)).toBe(BUGS.length)
+  })
+
+  it("has no state when there is no Bug", () => {
+    expect(bugsByState([])).toEqual([])
   })
 })

@@ -7,7 +7,7 @@ import { miniBar, outcomeBar, OUTCOME_CLASS, trendChart, trendLegend, trendTable
 import { holdingOf, holdsGoLive, isClosed, UNTESTED_RULE, type CriterionResult } from "./gonogo"
 import { safeHtml } from "./html"
 import { inPlanOrder, suiteTotals, worstOf, WORST_FIRST, type Bug, type CaseRow, type Counts, type Outcome, type Person, type PlanChoice, type PlanInfo, type Result } from "./model"
-import type { BlockedRow, BugRow, OtherRow, RetestRow, WaitsOn } from "./needs"
+import { bugsByState, sameState, type BlockedRow, type BugRow, type OtherRow, type RetestRow, type WaitsOn } from "./needs"
 import type { Overview } from "./overview"
 import { isPendingReview, judgeOf, REVIEW_RULE, reviewWords, uncountedWords } from "./review"
 import { roundsCompared, runsByRound, type Movement, type RoundOutcome, type RoundRow } from "./rounds"
@@ -878,6 +878,45 @@ function bugTable(d: Draw, rows: readonly BugRow[], found: boolean): string {
   }), "po-bugs-table")
 }
 
+// The severities the totals count by: 1 up to the highest a Bug has, so a severity with no Bug still
+// reads 0, or only those a Bug has when the scale runs past 10, so the table stays narrow.
+function severityColumns(rated: readonly number[]): number[] {
+  if (!rated.length) return []
+  const low = Math.min(1, ...rated)
+  const high = Math.max(...rated)
+  return high - low < 10 ? Array.from({ length: high - low + 1 }, (_, i) => low + i) : [...new Set(rated)].sort((a, b) => a - b)
+}
+
+// The totals that open the Bugs section: how many Bugs the plan found, open and Closed, how many of the
+// open are ready for retest, how many do not meet the exit criteria and how many more are under test;
+// then the Bugs found in each state, in the order of the workflow, by severity, or by state alone when
+// no Bug has a severity, as in a Basic project. Nothing when the plan found no Bug.
+function bugTotals(d: Draw): string {
+  const { o } = d
+  const found = o.bugs.map(r => r.bug)
+  if (!found.length) return ""
+  const closed = found.filter(isClosed).length
+  const ready = o.settings.readyForRetest.trim()
+  const retest = ready ? found.filter(b => !isClosed(b) && sameState(b.state, ready)).length : 0
+  const holding = o.holding.length
+  const under = o.underTest.length
+  const words = [
+    `This plan found ${plural(found.length, "Bug")}: ${found.length - closed} open and ${closed} Closed.`,
+    retest === 0 ? "" : retest === 1 ? "1 open Bug is ready for retest." : `${retest} open Bugs are ready for retest.`,
+    holding === 0 ? "No Bug fails the exit criteria." : holding === 1 ? "1 Bug does not meet the exit criteria." : `${holding} Bugs do not meet the exit criteria.`,
+    under === 0 ? "" : under === 1 ? "1 more Bug is under test." : `${under} more Bugs are under test.`,
+  ].filter(Boolean).join(" ")
+  const rated = found.flatMap(b => (b.severity === null ? [] : [b.severity]))
+  const columns: (number | null)[] = rated.length ? [...severityColumns(rated), ...(rated.length < found.length ? [null] : [])] : []
+  const cells = (bySeverity: ReadonlyMap<number | null, number>, total: number) => columns.map(c => numCell(bySeverity.get(c) ?? 0)).join("") + numCell(total)
+  const all = new Map<number | null, number>()
+  for (const b of found) all.set(b.severity, (all.get(b.severity) ?? 0) + 1)
+  const rows = bugsByState(found, o.facts.bugStates).map(t => `<tr><th scope="row">${esc(t.state)}</th>${cells(t.bySeverity, t.total)}</tr>`)
+  const head = heads("State") + NUM_HEADS(...(columns.length ? [...columns.map(severityWords), "Total"] : ["Bugs"]))
+  return `<p class="po-totals">${words}</p><h3>${columns.length ? "By state and severity" : "By state"}</h3>` +
+    table(head, [...rows, `<tr class="po-total"><th scope="row">Total</th>${cells(all, found.length)}</tr>`], "po-states-table")
+}
+
 function bugsBody(d: Draw): string {
   const { o } = d
   const found = o.bugs.length
@@ -888,7 +927,7 @@ function bugsBody(d: Draw): string {
     ? `<p class="po-intro">Bugs the cases test or relate to, such as a fix delivered as a Bug or a defect found in use. No result of this plan names them. They do not count toward the exit criteria.</p>` +
       bugTable(d, o.underTest, false)
     : empty("No case tests a Bug that this plan did not find.")
-  return `<h3>Found by this plan</h3>${found}<h3>Under test</h3>${underTest}${othersHtml(d)}`
+  return `${bugTotals(d)}<h3>Found by this plan</h3>${found}<h3>Under test</h3>${underTest}${othersHtml(d)}`
 }
 
 function otherRow(d: Draw, r: OtherRow): string {

@@ -1621,7 +1621,11 @@ describe("the gap on each Bug", () => {
     const start = html.indexOf(`<tr class="po-bug-gap" id="po-gap-${id}">`)
     return start < 0 ? "" : html.slice(start, html.indexOf("</td></tr>", start))
   }
-  const columns = (html: string) => count(html.slice(0, html.indexOf("</thead>")), /<th scope="col"/g)
+  // The columns of the table of Bugs, which comes after the totals.
+  const columns = (html: string) => {
+    const start = html.indexOf("po-bugs-table")
+    return count(html.slice(start, html.indexOf("</thead>", start)), /<th scope="col"/g)
+  }
   const withBug = (id: number, change: Partial<Bug>): PlanFacts => {
     const facts = samplePlan()
     const edit = (b: Bug) => (b.id === id ? { ...b, ...change } : b)
@@ -1689,5 +1693,76 @@ describe("the gap on each Bug", () => {
     const bare = gapOf(bugsOf(draw(pointless, { bugsOpen: [201] })), 201)
     expect(bare).toContain(`From a failed result of ${itemLink(109, "Pay by saved card")}, Tue 12/1 UTC.</p>`)
     expect(bare).not.toContain(" on ,")
+  })
+})
+
+describe("the totals of the Bugs", () => {
+  const bugsOf = (html: string) => sectionOf(html, "bugs")
+  const head = (...names: string[]) => names.map(n => `<th scope="col" class="po-num">${n}</th>`).join("")
+  const cells = (...counts: number[]) => counts.map(n => `<td class="po-num${n ? "" : " po-zero"}">${n}</td>`).join("")
+
+  it("opens the Bugs with how many the plan found, open, ready for retest and Closed, how many do not meet the exit criteria, and how many more are under test", () => {
+    const bugs = bugsOf(page)
+    const totals = "This plan found 6 Bugs: 5 open and 1 Closed. 1 open Bug is ready for retest. 4 Bugs do not meet the exit criteria. 2 more Bugs are under test."
+    expect(bugs).toContain(`<h2 id="po-h-bugs">Bugs</h2><p class="po-totals">${totals}</p>`)
+    expect(bugs.indexOf(totals)).toBeLessThan(bugs.indexOf("<h3>Found by this plan</h3>"))
+  })
+
+  it("counts the Bugs found in each state by severity, in the order of the workflow, with a total for each", () => {
+    const bugs = bugsOf(page)
+    const table = bugs.slice(bugs.indexOf("<h3>By state and severity</h3>"), bugs.indexOf("<h3>Found by this plan</h3>"))
+    expect(table).toContain(`<thead><tr><th scope="col">State</th>${head("Severity 1", "Severity 2", "Severity 3", "No severity", "Total")}</tr></thead>`)
+    expect([...table.matchAll(/<th scope="row">([^<]+)<\/th>/g)].map(m => m[1])).toEqual(["New", "Active", "Resolved", "Closed", "Total"])
+    expect(table).toContain(`<tr><th scope="row">New</th>${cells(0, 1, 0, 1, 2)}</tr>`)
+    expect(table).toContain(`<tr><th scope="row">Active</th>${cells(1, 0, 1, 0, 2)}</tr>`)
+    expect(table).toContain(`<tr class="po-total"><th scope="row">Total</th>${cells(1, 3, 1, 1, 6)}</tr>`)
+    expect(table).toContain('class="po-table po-states-table"')
+  })
+
+  it("shows Severity 1 up to the highest severity found, so a severity with no Bug still reads 0", () => {
+    const facts = samplePlan()
+    const noCritical = { ...facts, bugs: facts.bugs.map(b => (b.severity === 1 ? { ...b, severity: 4 } : b)) }
+    expect(bugsOf(draw(noCritical))).toContain(`<th scope="col">State</th>${head("Severity 1", "Severity 2", "Severity 3", "Severity 4", "No severity", "Total")}`)
+    const rated = { ...facts, bugs: facts.bugs.map(b => ({ ...b, severity: b.severity ?? 3 })) }
+    expect(bugsOf(draw(rated))).not.toContain(">No severity</th>")
+  })
+
+  it("counts by state alone when no Bug has a severity, as in a Basic project", () => {
+    const facts = samplePlan()
+    const bugs = bugsOf(draw({ ...facts, bugs: facts.bugs.map(b => ({ ...b, severity: null })) }))
+    expect(bugs).toContain("<h3>By state</h3>")
+    expect(bugs).toContain(`<thead><tr><th scope="col">State</th>${head("Bugs")}</tr></thead>`)
+    expect(bugs).toContain(`<tr class="po-total"><th scope="row">Total</th>${cells(6)}</tr>`)
+  })
+
+  it("says when no Bug fails the exit criteria, leaves out the retest and under test counts when there are none, and gives no totals when the plan found no Bug", () => {
+    const facts = samplePlan()
+    const calm = { ...facts, bugs: facts.bugs.filter(b => b.id === 202 || b.id === 204), underTest: [] }
+    expect(bugsOf(draw(calm))).toContain('<p class="po-totals">This plan found 2 Bugs: 1 open and 1 Closed. No Bug fails the exit criteria.</p>')
+    const one = { ...facts, bugs: facts.bugs.filter(b => b.id === 203), underTest: facts.underTest.slice(0, 1) }
+    expect(bugsOf(draw(one))).toContain('<p class="po-totals">This plan found 1 Bug: 1 open and 0 Closed. 1 Bug does not meet the exit criteria. 1 more Bug is under test.</p>')
+    const none = bugsOf(draw({ ...facts, bugs: [] }))
+    expect(none).not.toContain("po-totals")
+    expect(none).not.toContain("po-states-table")
+  })
+
+  it("counts no Bug as ready for retest when the plan names no such state", () => {
+    const bugs = bugsOf(draw(samplePlan(), {}, defaultsFor("")))
+    expect(bugs).toContain("This plan found 6 Bugs: 5 open and 1 Closed. 4 Bugs do not meet the exit criteria.")
+    expect(bugs).not.toContain("ready for retest.</p>")
+  })
+
+  it("takes the project's order of its Bug states", () => {
+    const facts = { ...samplePlan(), bugStates: ["Resolved", "Active", "New", "Closed"] }
+    const bugs = bugsOf(draw(facts))
+    const table = bugs.slice(bugs.indexOf('po-states-table'), bugs.indexOf("<h3>Found by this plan</h3>"))
+    // Each state keeps its step of the workflow, so the project's order sorts only within a step.
+    expect([...table.matchAll(/<th scope="row">([^<]+)<\/th>/g)].map(m => m[1])).toEqual(["New", "Active", "Resolved", "Closed", "Total"])
+  })
+
+  it("escapes a state's name", () => {
+    const facts = samplePlan()
+    const odd = { ...facts, bugs: facts.bugs.map(b => (b.id === 205 ? { ...b, state: "<Triage>" } : b)) }
+    expect(bugsOf(draw(odd))).toContain('<th scope="row">&lt;Triage&gt;</th>')
   })
 })
