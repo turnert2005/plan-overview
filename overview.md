@@ -5,7 +5,7 @@ It does not say whether the plan meets its exit criteria, or what it still needs
 Test Plan Overview adds a **Test Plan Overview** page to the Test Plans group that answers both for one plan at a time.
 It runs on Azure DevOps Services only, not on Azure DevOps Server.
 
-![The Summary of a sample plan in the dark theme: the Word report and Excel workbook buttons, the No go verdict band with the points not run by their reason, the two unmet criteria and the What is needed band](images/screenshot-dark.png)
+![The Summary of a sample plan in the dark theme: the Word report and Excel workbook buttons, the band with its test lead's Go and the points not run by their reason, the two exit criteria not met and the What is needed band](images/screenshot-dark.png)
 
 ## What it shows
 
@@ -42,7 +42,7 @@ Each list shows its first 10 and its count, with a button to the section that ha
 
 ![The Bugs the plan found, with the three that hold the go-live first and the gap of the first one open, and a Bug its cases only test](images/screenshot-bugs-dark.png)
 
-![The builds, the configurations and a No go sign-off that replaced the same person's earlier one](images/screenshot-signoff-dark.png)
+![The builds, the configurations and a Go sign-off with two exit criteria not met, which replaced the same person's earlier sign-off](images/screenshot-signoff-dark.png)
 
 Each suite, build and changed result links to its page in Azure DevOps.
 To mark a run as a roll-up, give it a name that starts with Roll-up, and the page leaves it out when other runs have each of its points.

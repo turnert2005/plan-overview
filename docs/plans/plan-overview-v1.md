@@ -680,7 +680,7 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
 | 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done 2026-12-15 in commits bc44d77 and 4feee4a, and proved when dev copy 2.4.2 went out under `--entra` with the service principal's token and read back Valid. |
 | 87 | Name the latest sign-off that stands under the verdict, as decision 97 rules, test-first. | Done 2026-12-15 in commit c072d92, and task 88 replaced it before any release. |
-| 88 | Ask each sign-off for Go or No go, and show that decision in place of the page's own verdict, as decisions 98 to 100 rule, for the page, the printed sheet, the report and the workbook. | Done 2026-12-15 in code, and passed a live check on dev copy 2.4.3 on 2026-12-20, but not released: it waits on my word for a version above 2.4.1, and on the toolkit for layout 3. |
+| 88 | Ask each sign-off for Go or No go, and show that decision in place of the page's own verdict, as decisions 98 to 100 rule, for the page, the printed sheet, the report and the workbook. | Done 2026-12-15 in code, and passed a live check on dev copy 2.4.3 on 2026-12-20, but not released: it goes out in 2.5.0 on my word, once the toolkit reads layout 3. |
 | 89 | Say that a Bug does not meet the exit criteria, not that it holds the go-live, as decision 101 rules, on the page, the printed sheet, the report, the workbook and the listing, test-first. | Done 2026-12-16 in code, and not released: it goes out with task 88. |
 | 90 | Open the Bugs section with the totals of the Bugs, as decision 102 rules, in both views of the page and in the listing, test-first. | Done 2026-12-23 in code, and not released: it goes out with task 88. |
 
@@ -1332,3 +1332,11 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-20 | On a fresh load the band turned amber with "Go, with 5 exit criteria not met", named who decided and when, and its link opened the Sign-off section. |
 | 2026-12-20 | Withdrawing the sign-off was the second and last write, and the band went back to "Exit criteria not met". |
 | 2026-12-20 | The test sign-off and its withdrawal stay in the Discussion of plan 45. |
+| 2026-12-23 | I chose version 2.5.0 for the release of tasks 88 and 89, and the version went to 2.5.0, with its README row, in 87cfc8d. |
+| 2026-12-23 | On my word dev copy 2.5.0 went out from 87cfc8d to the sandbox only, with the service principal's token, after 963 tests passed, and read back Valid. |
+| 2026-12-23 | The hub.js it serves is the same as dev copy 2.4.3's, since only the version changed. |
+| 2026-12-23 | On my word the sandbox took one write: a Go sign-off on plan 22 as its test lead, which replaced the No go of 12/4 and stays, since the listing shows it. |
+| 2026-12-23 | Plan 22's band then read "Go, with 2 exit criteria not met", and its two sign-offs of 12/4 read Not recorded, since they were made before a sign-off recorded a decision. |
+| 2026-12-23 | The Summary, Sign-off and criteria editor screenshots were retaken from plan 22 on dev copy 2.5.0 in a throwaway window, at a 1,180 px frame in the dark theme, with the view's save blocked. |
+| 2026-12-23 | The criteria editor's opening sentence changed with task 88, so its screenshot changed too, and the Rounds screenshot keeps its image. |
+| 2026-12-23 | The Bugs screenshot from dev copy 2.5.0 lacks the totals of task 90, so it waits on a retake from a dev copy that carries them. |
