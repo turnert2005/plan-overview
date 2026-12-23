@@ -680,9 +680,9 @@ The toolchain is Sprint Timeline's. It is TypeScript strict, azure-devops-extens
 | 85 | Polish the words and layout of the report and the workbook for 2.3.0, as decisions 89 to 94 rule, test-first. | Done 2026-12-13 in commits 14d0e51, 37d3933, 9d540a3, d037be9 and ce40e2a, and both files passed my check in Word and Excel. |
 | 86 | Let the publish script take a Microsoft Entra token from Azure CLI, as task 59 chose and decision 96 rules, test-first, for P8-2. | Done 2026-12-15 in commits bc44d77 and 4feee4a, and proved when dev copy 2.4.2 went out under `--entra` with the service principal's token and read back Valid. |
 | 87 | Name the latest sign-off that stands under the verdict, as decision 97 rules, test-first. | Done 2026-12-15 in commit c072d92, and task 88 replaced it before any release. |
-| 88 | Ask each sign-off for Go or No go, and show that decision in place of the page's own verdict, as decisions 98 to 100 rule, for the page, the printed sheet, the report and the workbook. | Done 2026-12-15 in code, and passed a live check on dev copy 2.4.3 on 2026-12-20, but not released: it goes out in 2.5.0 on my word, once the toolkit reads layout 3. |
-| 89 | Say that a Bug does not meet the exit criteria, not that it holds the go-live, as decision 101 rules, on the page, the printed sheet, the report, the workbook and the listing, test-first. | Done 2026-12-16 in code, and not released: it goes out with task 88. |
-| 90 | Open the Bugs section with the totals of the Bugs, as decision 102 rules, in both views of the page and in the listing, test-first. | Done 2026-12-23 in code, and not released: it goes out with task 88. |
+| 88 | Ask each sign-off for Go or No go, and show that decision in place of the page's own verdict, as decisions 98 to 100 rule, for the page, the printed sheet, the report and the workbook. | Done 2026-12-15 in code, passed a live check on dev copy 2.4.3 on 2026-12-20, and released in public 2.5.0 on 2026-12-23. |
+| 89 | Say that a Bug does not meet the exit criteria, not that it holds the go-live, as decision 101 rules, on the page, the printed sheet, the report, the workbook and the listing, test-first. | Done 2026-12-16 in code, and released in public 2.5.0 on 2026-12-23. |
+| 90 | Open the Bugs section with the totals of the Bugs, as decision 102 rules, in both views of the page and in the listing, test-first. | Done 2026-12-23 in code, and released in public 2.5.0 on 2026-12-23. |
 
 ## After 1.0.0
 
@@ -1343,3 +1343,9 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-23 | On my word dev copy 2.5.1 went out from 0afc42d to the sandbox only, with the service principal's token, after 975 tests passed, read back Valid, and serves a hub.js that matches that build and carries the totals of task 90. |
 | 2026-12-23 | On my word the Bugs screenshot was retaken from plan 22 on dev copy 2.5.1 in a throwaway window, with the view's save blocked, and the sandbox took no write. |
 | 2026-12-23 | It opens with the totals of task 90, 4 Bugs found, all open, 3 that do not meet the exit criteria and 1 more under test, then their count by state and severity. |
+| 2026-12-23 | The toolkit reports that it reads a sign-off entry with or without its Decision line, and that nothing in it reads the report or the workbook, so layout 3 needed no change there. |
+| 2026-12-23 | On my word main moved on GitHub from 343d908 to 8a3fac0, carrying the version, the totals of the Bugs, the retaken screenshots and the row of dev copy 2.5.1. |
+| 2026-12-23 | Checkpoint 3 passed in a fresh clone at 8a3fac0, where all 975 tests passed, hub.js matched dev copy 2.5.1's, the scopes and the page policy were those of e4fbcc7, and the other eleven files matched the tree. |
+| 2026-12-23 | On my word public 2.5.0 was published from that clone with the service principal's token, and the listing read back Valid at version 2.5.0. |
+| 2026-12-23 | Checkpoint 4 passed, because the package on the Marketplace, its five screenshots and the hub.js it serves all match the clean build at 8a3fac0. |
+| 2026-12-23 | On my word the tag v2.5.0 was pushed at 8a3fac0, and GitHub then held only main and the tags v2.1.0, v2.3.0, v2.4.0, v2.4.1 and v2.5.0. |
