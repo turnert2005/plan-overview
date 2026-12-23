@@ -1340,3 +1340,4 @@ The review of 2026-12-04 suggested these, and decision 21 keeps them out of 1.0.
 | 2026-12-23 | The Summary, Sign-off and criteria editor screenshots were retaken from plan 22 on dev copy 2.5.0 in a throwaway window, at a 1,180 px frame in the dark theme, with the view's save blocked. |
 | 2026-12-23 | The criteria editor's opening sentence changed with task 88, so its screenshot changed too, and the Rounds screenshot keeps its image. |
 | 2026-12-23 | The Bugs screenshot from dev copy 2.5.0 lacks the totals of task 90, so it waits on a retake from a dev copy that carries them. |
+| 2026-12-23 | On my word dev copy 2.5.1 went out from 0afc42d to the sandbox only, with the service principal's token, after 975 tests passed, read back Valid, and serves a hub.js that matches that build and carries the totals of task 90. |
