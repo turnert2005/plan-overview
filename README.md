@@ -143,6 +143,7 @@ Sign-offs held in the extension's data storage with no entry in the Discussion a
 
 | Version | Date | Description |
 |---------|------|-------------|
+| 2.5.0 | 2026-12-23 | Leaves Go or No go to the people who sign off: the page says whether the plan meets its exit criteria, each sign-off records its signer's decision, a No go that stands holds the page at No go, a Bug is said not to meet the exit criteria rather than to hold the go-live, and a sign-off made before 2.5.0 gives no decision until its signer signs off again. |
 | 2.4.1 | 2026-12-16 | Retakes the listing's screenshots so they show the 2.4.0 orders, the reasons not run and the gap, with no change to the page. |
 | 2.4.0 | 2026-12-15 | Puts what needs action first in each list that is not in date or round order, ranks the Bugs by state and then priority, groups the points not run by the reason tagged on their Test Case, and opens a Bug's row to show its gap: when it counts as fixed, the cases it holds or now passes, and what it does today. |
 | 2.3.0 | 2026-12-14 | Adds a Word report and an Excel workbook of the plan beside Refresh, puts runs in rounds by name or by the owner's round dates and compares each case round to round, opens a case's row to list each of its results, counts a Bug's cases by each point's latest result, says what a blocked point waits on from its latest result, and reads a date stored at midnight UTC as the day it names. |

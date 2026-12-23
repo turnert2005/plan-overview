@@ -2,7 +2,7 @@
   "manifestVersion": 1,
   "id": "plan-overview",
   "publisher": "scott-turner",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "name": "Test Plan Overview",
   "description": "See whether a test plan meets its exit criteria and what it still needs: the go/no-go, the open Bugs, the blocked cases and the retest queue, on a Test Plan Overview page in Test Plans.",
   "categories": ["Azure Test Plans"],
